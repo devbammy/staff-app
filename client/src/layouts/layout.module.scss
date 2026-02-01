@@ -1,0 +1,187 @@
+@use '../variables' as *;
+
+.staffLayout {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 20% 80%;
+  align-items: start;
+  justify-content: space-between;
+
+  nav {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: 100vh;
+    background-color: var(--card);
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: scroll;
+    border-right: 1px solid var(--grayAlt);
+
+    h1 {
+      color: var(--card);
+      margin-bottom: 2rem;
+      font-size: 1.4rem;
+
+      span {
+        color: var(--bright);
+      }
+    }
+
+    .logo {
+      width: 150px;
+      margin-bottom: 1rem;
+      img {
+        object-fit: contain;
+      }
+    }
+
+    a {
+      width: 100%;
+      padding: 0.4rem 1rem;
+      margin: 0.4rem 0;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      border-radius: 1rem;
+      transition: background 0.3s ease;
+
+      span {
+        color: var(--gray);
+      }
+
+      img {
+        width: 20px;
+        height: 20px;
+        opacity: 0.4;
+        transition: opacity 0.3s ease;
+      }
+
+      &:hover {
+        background: #07689f30;
+      }
+
+      &.active {
+        color: var(--blue);
+        background-color: #07689f30;
+
+        span {
+          color: var(--blue);
+        }
+
+        img {
+          opacity: 1;
+        }
+      }
+    }
+  }
+
+  .main {
+    width: 100%;
+  }
+
+  .imprint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12px;
+    color: var(--bright);
+    border-top: 1px solid var(--bright);
+    gap: 0.5rem;
+
+    a {
+      width: max-content;
+      padding: 0;
+      margin: 0;
+
+      &:hover {
+        color: var(--bright);
+        background-color: transparent;
+      }
+    }
+
+    @include sm {
+      font-size: 0.85rem;
+    }
+  }
+
+  @include md {
+    grid-template-columns: 30% 70%;
+
+    nav {
+      h1 {
+        font-size: 1.2rem;
+      }
+
+      a {
+        font-size: 0.95rem;
+
+        img {
+          width: 26px;
+          height: 26px;
+        }
+      }
+    }
+  }
+
+  @include sm {
+    grid-template-columns: 1fr;
+
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      top: auto;
+      height: auto;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0.5rem 0.3rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      background-color: var(--text);
+      z-index: 1000;
+
+      h1,
+      .imprint {
+        display: none;
+      }
+
+      a {
+        flex-direction: column;
+        font-size: 0.75rem;
+        margin: 0;
+        padding: 0.5rem;
+
+        img {
+          width: 22px;
+          height: 22px;
+          opacity: 0.6;
+        }
+
+        span {
+          display: none;
+        }
+
+        &.active {
+          border: none;
+          color: var(--bright);
+
+          img {
+            opacity: 1;
+          }
+        }
+      }
+    }
+
+    .main {
+      margin-bottom: 5rem;
+    }
+  }
+}

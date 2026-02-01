@@ -1,0 +1,153 @@
+@use '../../variables' as *;
+
+// Animation specific to the payroll generation modal
+@keyframes modalScaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4); // Slate-900 with alpha
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.payrollModal {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  animation: modalScaleUp 0.3s ease-out;
+
+  .modalHeader {
+    margin-bottom: 2rem;
+
+    h3 {
+      font-size: 1.5rem;
+      color: #0f172a;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    p {
+      font-size: 0.9rem;
+      color: #64748b;
+      line-height: 1.5;
+      margin: 0;
+    }
+  }
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  .formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #1e293b;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+    }
+
+    select,
+    input {
+      width: 100%;
+      padding: 12px 16px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      color: #0f172a;
+      font-family: inherit;
+      transition: all 0.2s ease;
+
+      &:focus {
+        outline: none;
+        border-color: #0f172a;
+        background: #fff;
+        box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.05);
+      }
+    }
+
+    /* Native month picker styling */
+    input[type='month'] {
+      cursor: pointer;
+      &::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        filter: invert(0.2); // Makes the icon subtle
+      }
+    }
+  }
+}
+
+.modalActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 1rem;
+
+  .submitBtn {
+    padding: 14px;
+    background: #0f172a;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      transform 0.1s;
+
+    &:hover {
+      background: #334155;
+    }
+
+    &:active {
+      transform: scale(0.98);
+    }
+
+    &:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+      transform: none;
+    }
+  }
+
+  .cancelLink {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.9rem;
+    padding: 8px;
+    text-align: center;
+
+    &:hover {
+      color: #64748b;
+      text-decoration: underline;
+    }
+  }
+}

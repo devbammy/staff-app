@@ -1,0 +1,119 @@
+@use '../../../variables' as *;
+
+.createStaffPage {
+  min-height: 100vh;
+  padding-bottom: 4rem;
+
+  .container {
+    width: 95%;
+    max-width: 850px;
+    margin: 3rem auto;
+  }
+
+  .formCard {
+    background: white;
+    border-radius: 24px;
+    padding: 3rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+  }
+
+  .formHeader {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 1.5rem;
+
+    .iconCircle {
+      width: 56px;
+      height: 56px;
+      background: #eff6ff;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+    }
+
+    h2 {
+      font-size: 1.6rem;
+      color: #0f172a;
+      margin: 0;
+    }
+    p {
+      color: #64748b;
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+  }
+
+  .formGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr; // Two columns
+    gap: 1.5rem;
+
+    @media (max-width: 600px) {
+      grid-template-columns: 1fr; // Stack on mobile
+    }
+  }
+
+  .formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    input,
+    select {
+      padding: 12px 16px;
+      background: #fcfcfd;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+
+      &:focus {
+        outline: none;
+        border-color: #0f172a;
+        background: white;
+        box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.05);
+      }
+    }
+  }
+
+  .formActions {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #f1f5f9;
+
+    .submitBtn {
+      width: 100%;
+      background: #0f172a;
+      color: white;
+      padding: 14px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+
+      &:hover {
+        background: #1e293b;
+        transform: translateY(-1px);
+      }
+
+      &:disabled {
+        background: #cbd5e1;
+        cursor: not-allowed;
+      }
+    }
+  }
+}

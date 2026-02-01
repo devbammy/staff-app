@@ -1,0 +1,199 @@
+@use '../../../variables' as *;
+
+.payrollPage {
+  background: #f8fafc;
+  min-height: 100vh;
+
+  .content {
+    width: 95%;
+    max-width: 1300px;
+    margin: 2rem auto;
+  }
+
+  .pageHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 2.5rem;
+
+    .badge {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: 0.1rem;
+    }
+
+    h2 {
+      font-size: 1.8rem;
+      color: #0f172a;
+      margin: 4px 0;
+    }
+    p {
+      color: #64748b;
+      font-size: 0.95rem;
+    }
+
+    .headerActions {
+      display: flex;
+      gap: 12px;
+
+      button {
+        padding: 12px 20px;
+        border-radius: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+      }
+
+      .generateBtn {
+        background: #0f172a;
+        color: white;
+        &:hover {
+          background: #334155;
+        }
+      }
+
+      .historyBtn {
+        background: #fff;
+        color: #475569;
+        border: 1px solid #e2e8f0;
+        &:hover {
+          background: #f1f5f9;
+        }
+      }
+    }
+  }
+
+  .tableWrapper {
+    background: #fff;
+    border-radius: 20px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+  }
+
+  .modernTable {
+    width: 100%;
+    border-collapse: collapse;
+
+    th {
+      background: #fcfcfd;
+      padding: 16px 24px;
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: #94a3b8;
+      font-weight: 700;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    td {
+      padding: 18px 24px;
+      border-bottom: 1px solid #f8fafc;
+    }
+
+    .staffCell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      .avatar {
+        width: 38px;
+        height: 38px;
+        background: #f1f5f9;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #475569;
+      }
+      .name {
+        font-weight: 600;
+        color: #1e293b;
+        margin: 0;
+      }
+      .dept {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin: 0;
+      }
+    }
+
+    .monthText {
+      font-weight: 500;
+      color: #475569;
+    }
+
+    .amountText {
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      color: #0f172a;
+      font-size: 1rem;
+    }
+
+    .statusBadge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      &.paid {
+        background: #e6ffed;
+        color: #1a7f37;
+      }
+      &.pending {
+        background: #fff4e5;
+        color: #b76e00;
+      }
+    }
+
+    .dateText {
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+    .alignRight {
+      text-align: right;
+    }
+
+    .actionGroup {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+
+      button {
+        padding: 6px 14px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.8rem;
+        cursor: pointer;
+        border: none;
+      }
+
+      .viewBtn {
+        background: #f1f5f9;
+        color: #475569;
+        &:hover {
+          background: #e2e8f0;
+        }
+      }
+
+      .payBtn {
+        background: #10b981;
+        color: white;
+        &:hover {
+          background: #059669;
+        }
+      }
+    }
+  }
+
+  .emptyCard {
+    background: #fff;
+    padding: 4rem;
+    text-align: center;
+    border-radius: 20px;
+    color: #94a3b8;
+  }
+}

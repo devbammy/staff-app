@@ -1,0 +1,188 @@
+@use '../../../variables' as *;
+
+.tasks {
+  width: 100%;
+  height: 100%;
+  // padding: 20px;
+
+  .pageHeader {
+    width: 95%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 1rem auto;
+
+    h3 {
+      font-size: 1.5rem;
+      color: var(--text);
+    }
+
+    .headerActions {
+      display: flex;
+      gap: 1rem;
+
+      select {
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid #ddd;
+      }
+
+      .createBtn {
+        background: var(--text);
+        color: #fff;
+        padding: 8px 16px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+        font-weight: 500;
+      }
+    }
+  }
+
+  .taskGrid {
+    width: 95%;
+    margin: 1rem auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); // 3 Cards per row
+    gap: 1.5rem;
+
+    // Responsive: 2 columns on tablets, 1 on mobile
+    @media (max-width: 1024px) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    @media (max-width: 600px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .taskCard {
+    background: #fff;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    border: 1px solid #eee;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s;
+
+    &:hover {
+      transform: translateY(-4px);
+    }
+
+    .cardHeader {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+
+      h4 {
+        margin: 0;
+        font-size: 1.1rem;
+        color: var(--text);
+        flex: 1;
+      }
+
+      .statusBadge {
+        font-size: 0.75rem;
+        padding: 4px 8px;
+        border-radius: 20px;
+        text-transform: capitalize;
+        font-weight: 600;
+
+        &.pending {
+          background: #fff4e5;
+          color: #b76e00;
+        }
+        &.in-progress {
+          background: #e5f1ff;
+          color: #004b9e;
+        }
+        &.completed {
+          background: #e6ffed;
+          color: #1a7f37;
+        }
+      }
+    }
+
+    .cardBody {
+      margin-bottom: 1.5rem;
+      p {
+        margin: 5px 0;
+        font-size: 0.9rem;
+        color: #666;
+        strong {
+          color: #333;
+        }
+      }
+    }
+
+    .cardActions {
+      border-top: 1px solid #eee;
+      padding-top: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+
+      select {
+        width: 100%;
+        padding: 6px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+      }
+
+      .btnGroup {
+        display: flex;
+        gap: 8px;
+
+        button {
+          flex: 1;
+          padding: 8px;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+          font-size: 0.85rem;
+          color: white;
+
+          &.viewBtn {
+            background: var(--blue);
+          }
+          &.deleteBtn {
+            background: var(--bright);
+          }
+        }
+      }
+    }
+  }
+
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    margin: 3rem 0;
+
+    button {
+      background: #fff;
+      border: 1px solid #ddd;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      &:hover:not(:disabled) {
+        background: var(--text);
+        color: white;
+      }
+    }
+  }
+
+  .empty,
+  .loading {
+    text-align: center;
+    margin-top: 50px;
+    color: #666;
+  }
+}

@@ -1,0 +1,174 @@
+@use '../../variables' as *;
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modernModal {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  animation: fadeInScale 0.3s ease-out;
+
+  .modalHeader {
+    margin-bottom: 2rem;
+
+    h3 {
+      font-size: 1.5rem;
+      color: #0f172a;
+      margin: 0 0 8px 0;
+      font-weight: 700;
+    }
+
+    p {
+      font-size: 0.9rem;
+      color: #64748b;
+      line-height: 1.5;
+      margin: 0;
+    }
+  }
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  .formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    select,
+    input,
+    textarea {
+      width: 100%;
+      padding: 12px 16px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      color: #0f172a;
+      font-family: inherit;
+      transition: all 0.2s;
+
+      &:focus {
+        outline: none;
+        border-color: #0f172a;
+        background: #fff;
+        box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.05);
+      }
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 100px;
+    }
+  }
+}
+
+.starPicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+
+  span {
+    font-size: 1.8rem;
+    cursor: pointer;
+    transition:
+      transform 0.2s,
+      color 0.2s;
+
+    &:hover {
+      transform: scale(1.2);
+    }
+  }
+
+  .starActive {
+    color: #f59e0b; // Amber-500
+  }
+
+  .starInactive {
+    color: #e2e8f0; // Slate-200
+  }
+
+  .ratingText {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #64748b;
+    margin-left: 8px;
+    cursor: default;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+.modalActions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 1rem;
+
+  button {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+  }
+
+  /* Specific Publish Button */
+  [type='submit'] {
+    background: #0f172a;
+    color: white;
+
+    &:hover {
+      background: #334155;
+    }
+  }
+
+  /* Secondary Cancel Button */
+  .btn {
+    background: transparent;
+    color: #94a3b8;
+
+    &:hover {
+      color: #475569;
+      background: #f1f5f9;
+    }
+  }
+}
