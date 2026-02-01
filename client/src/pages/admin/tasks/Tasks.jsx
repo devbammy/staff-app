@@ -22,8 +22,6 @@ const Tasks = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailsModal, setShowDetailsModal] = useState(null);
 
-  console.log(tasks);
-
   const [newTask, setNewTask] = useState({
     title: '',
     description: '',

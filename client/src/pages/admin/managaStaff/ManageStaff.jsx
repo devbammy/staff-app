@@ -79,7 +79,10 @@ const ManageStaff = () => {
 
   // === DELETE STAFF ===
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this staff?')) return;
+    if (typeof window !== 'undefined') {
+      if (!window.confirm('Are you sure...')) return;
+    }
+
     try {
       await deleteStaff(id);
       toast.success('Staff deleted successfully');
@@ -94,9 +97,9 @@ const ManageStaff = () => {
   const handleEdit = (staff) => {
     setEditingId(staff._id);
     setEditData({
-      name: staff.name,
-      email: staff.email,
-      role: staff.role,
+      name: staff.name ?? '',
+      email: staff.email ?? '',
+      role: staff.role ?? '',
     });
   };
 
@@ -174,15 +177,24 @@ const ManageStaff = () => {
               <tbody>
                 {currentItems &&
                   currentItems?.map((staff, index) => (
-                    <tr key={staff._id}>
+                    <tr key={staff._id ?? staff.email}>
                       <td>{indexOfFirstItem + index + 1}</td>
                       <td>{staff.name}</td>
                       <td>{staff.email}</td>
                       <td>{staff.role}</td>
-                      <td>{staff.salary - staff.deductions}</td>
                       <td>
-                        {new Date(staff.createdAt).toLocaleDateString('en-GB')}
+                        {(Number(staff.salary) || 0) -
+                          (Number(staff.deductions) || 0)}
                       </td>
+
+                      <td>
+                        {staff.createdAt
+                          ? new Date(staff.createdAt).toLocaleDateString(
+                              'en-GB',
+                            )
+                          : '—'}
+                      </td>
+
                       <td>
                         <button
                           className={styles.editBtn}

@@ -30,8 +30,8 @@ const Payroll = () => {
     try {
       const res = await getAllPayrolls();
       if (res.success) {
-        setPayrolls(res?.data?.payrolls);
-        setPayrollsCount(res?.data?.count);
+        setPayrolls(res?.data?.payrolls ?? []);
+        setPayrollsCount(res?.data?.count ?? 0);
       }
     } catch {
       toast.error('Error fetching payrolls');
@@ -75,7 +75,10 @@ const Payroll = () => {
   };
 
   const handleMarkPaid = async (id) => {
-    if (!window.confirm('Mark this salary as paid?')) return;
+    if (typeof window !== 'undefined') {
+      if (!window.confirm('Mark this salary as paid?')) return;
+    }
+
     try {
       const res = await markSalaryPaid(id);
       if (res.success) {
@@ -87,7 +90,8 @@ const Payroll = () => {
     }
   };
 
-  const pendingPayments = payrolls?.filter((p) => p.status !== 'paid').length;
+  const pendingPayments =
+    payrolls?.filter((p) => p.status !== 'paid').length ?? 0;
 
   if (loading) return <Loader text="Synchronizing financial records..." />;
 
@@ -142,7 +146,7 @@ const Payroll = () => {
               </thead>
               <tbody>
                 {payrolls.map((pay) => (
-                  <tr key={pay._id}>
+                  <tr key={pay._id ?? `${pay.staff?._id}-${pay.month}`}>
                     <td>
                       <div className={styles.staffCell}>
                         <div className={styles.avatar}>
@@ -210,7 +214,7 @@ const Payroll = () => {
           handleGeneratePayroll={handleGeneratePayroll}
           newPayroll={newPayroll}
           setNewPayroll={setNewPayroll}
-          staffList={staffList}
+          staffList={staffList ?? []}
           setShowModal={setShowModal}
         />
       )}

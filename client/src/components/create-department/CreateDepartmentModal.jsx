@@ -14,7 +14,9 @@ const CreateDepartmentModal = () => {
   const [teamLeadId, setTeamLeadId] = useState('');
   const [memberIds, setMemberIds] = useState([]);
 
-  const managers = staff?.filter((s) => s.role === 'manager');
+  const managers = Array.isArray(staff)
+    ? staff.filter((s) => s.role === 'manager')
+    : [];
 
   const handleSubmit = async () => {
     await addDepartment({ name, teamLeadId, memberIds });
@@ -59,7 +61,7 @@ const CreateDepartmentModal = () => {
           <div className={styles.formGroup}>
             <label>Add Members</label>
             <MultiSelect
-              options={staff}
+              options={staff ?? []}
               value={memberIds}
               onChange={setMemberIds}
               labelKey="name"
