@@ -192,7 +192,7 @@ const ManageAttendance = () => {
                   </thead>
 
                   <tbody>
-                    {paginatedRecords.map((a, index) => (
+                    {paginatedRecords?.map((a, index) => (
                       <tr key={a._id}>
                         <td>{startIndex + index + 1}</td>
                         <td>{a.staff?.name || 'N/A'}</td>

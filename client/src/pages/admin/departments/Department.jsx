@@ -21,7 +21,9 @@ const Department = () => {
       </header>
 
       <main className={styles.contentCard}>
-        <DepartmentTable departments={departments} loading={loading} />
+        {departments && (
+          <DepartmentTable departments={departments} loading={loading} />
+        )}
       </main>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import AdminHeader from '../../../components/AdminHeader';
 import { getAllStaff, deleteStaff, updateStaff } from '../../../api/admin';
 import { toast } from 'sonner';
@@ -7,9 +7,9 @@ import Loader from '../../../components/Loader';
 import EditStaffModal from '../../../components/edit-staff-modal/EditStaffModal';
 
 const ManageStaff = () => {
+  // === STATE ===
   const [staffList, setStaffList] = useState([]);
   const [staffCount, setStaffCount] = useState(0);
-  const [filteredStaff, setFilteredStaff] = useState([]);
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -17,83 +17,86 @@ const ManageStaff = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
 
-  // pagination states
+  // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
   // === FETCH STAFF ===
-  const fetchStaff = async () => {
+  const fetchStaff = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getAllStaff();
-      const data = res?.data.staff || [];
+      // Defensive check for production API structure
+      const data = res?.data?.staff || res?.staff || [];
+      const count = res?.data?.count ?? data.length;
 
       setStaffList(data);
-      setFilteredStaff(data);
-      setStaffCount(res?.data?.count);
+      setStaffCount(count);
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to fetch staff');
+      console.error('Fetch Error:', err);
+      toast.error('Failed to fetch staff records');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchStaff();
-  }, []);
+  }, [fetchStaff]);
 
-  // === COMBINED FILTER + SEARCH ===
-  useEffect(() => {
-    let filtered = staffList;
+  // === DERIVED STATE (The Production Fix) ===
+  // useMemo ensures that filtering happens immediately when staffList updates
+  const filteredStaff = useMemo(() => {
+    let result = staffList;
 
-    // filter by staff type
+    // Apply Filter
     if (filterType !== 'all') {
-      filtered = filtered.filter(
-        (staff) => staff.role?.toLowerCase() === filterType.toLowerCase(),
+      result = result.filter(
+        (s) => s.role?.toLowerCase() === filterType.toLowerCase(),
       );
     }
 
-    // apply search
+    // Apply Search
     if (searchTerm.trim()) {
       const value = searchTerm.toLowerCase();
-      filtered = filtered.filter(
-        (staff) =>
-          staff.name?.toLowerCase().includes(value) ||
-          staff.email?.toLowerCase().includes(value) ||
-          staff.role?.toLowerCase().includes(value),
+      result = result.filter(
+        (s) =>
+          s.name?.toLowerCase().includes(value) ||
+          s.email?.toLowerCase().includes(value) ||
+          s.role?.toLowerCase().includes(value),
       );
     }
 
-    setFilteredStaff(filtered);
-    setCurrentPage(1); // reset pagination when filtering/searching
-  }, [searchTerm, filterType, staffList]);
+    return result;
+  }, [staffList, filterType, searchTerm]);
+
+  // Reset page to 1 whenever filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterType]);
 
   // === PAGINATION LOGIC ===
+  const totalPages = Math.ceil(filteredStaff.length / itemsPerPage);
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = filteredStaff.slice(indexOfFirstItem, indexOfLastItem);
-  const totalPages = Math.ceil(filteredStaff.length / itemsPerPage);
 
   const goToPage = (pageNum) => setCurrentPage(pageNum);
 
-  // === DELETE STAFF ===
+  // === ACTIONS ===
   const handleDelete = async (id) => {
-    if (typeof window !== 'undefined') {
-      if (!window.confirm('Are you sure...')) return;
-    }
+    if (!window.confirm('Are you sure you want to delete this staff member?'))
+      return;
 
     try {
       await deleteStaff(id);
       toast.success('Staff deleted successfully');
       fetchStaff();
     } catch (err) {
-      console.error(err);
       toast.error('Failed to delete staff');
     }
   };
 
-  // === OPEN EDIT FORM ===
   const handleEdit = (staff) => {
     setEditingId(staff._id);
     setEditData({
@@ -103,12 +106,10 @@ const ManageStaff = () => {
     });
   };
 
-  // === HANDLE INPUTS ===
   const handleChange = (e) => {
     setEditData({ ...editData, [e.target.name]: e.target.value });
   };
 
-  // === SUBMIT EDIT ===
   const handleUpdate = async (e) => {
     e.preventDefault();
     try {
@@ -118,7 +119,6 @@ const ManageStaff = () => {
       setEditingId(null);
       fetchStaff();
     } catch (err) {
-      console.error(err);
       toast.error('Failed to update staff');
     } finally {
       setUpdating(false);
@@ -131,10 +131,8 @@ const ManageStaff = () => {
 
       <div className={styles.topBar}>
         <div className={styles.left}>
-          <h3>Staff ({staffCount})</h3>
+          <h3>Staff ({filteredStaff.length})</h3>
           <select
-            name="filterStaff"
-            id="filterStaff"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
           >
@@ -147,19 +145,20 @@ const ManageStaff = () => {
         <div className={styles.search}>
           <input
             type="text"
-            placeholder="Search staff..."
+            placeholder="Search by name, email, or role..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
       </div>
 
-      {/* === STAFF TABLE === */}
       <div className={styles.staffTable}>
         {loading ? (
-          <Loader text="Loading staff records..." />
+          <Loader text="Syncing staff database..." />
         ) : filteredStaff.length === 0 ? (
-          <p>No staff records found.</p>
+          <div className={styles.emptyState}>
+            <p>No staff records found matching your criteria.</p>
+          </div>
         ) : (
           <>
             <table>
@@ -169,33 +168,37 @@ const ManageStaff = () => {
                   <th>Name</th>
                   <th>Email</th>
                   <th>Role</th>
-                  <th>Epx. Pay</th>
+                  <th>Exp. Pay</th>
                   <th>Date Joined</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {currentItems &&
-                  currentItems?.map((staff, index) => (
-                    <tr key={staff._id ?? staff.email}>
-                      <td>{indexOfFirstItem + index + 1}</td>
-                      <td>{staff.name}</td>
-                      <td>{staff.email}</td>
-                      <td>{staff.role}</td>
-                      <td>
-                        {(Number(staff.salary) || 0) -
-                          (Number(staff.deductions) || 0)}
-                      </td>
-
-                      <td>
-                        {staff.createdAt
-                          ? new Date(staff.createdAt).toLocaleDateString(
-                              'en-GB',
-                            )
-                          : '—'}
-                      </td>
-
-                      <td>
+                {currentItems.map((staff, index) => (
+                  <tr key={staff._id || index}>
+                    <td>{indexOfFirstItem + index + 1}</td>
+                    <td>{staff.name}</td>
+                    <td>{staff.email}</td>
+                    <td>
+                      <span
+                        className={`${styles.roleBadge} ${styles[staff.role?.toLowerCase()]}`}
+                      >
+                        {staff.role}
+                      </span>
+                    </td>
+                    <td>
+                      {(
+                        (Number(staff.salary) || 0) -
+                        (Number(staff.deductions) || 0)
+                      ).toLocaleString()}
+                    </td>
+                    <td>
+                      {staff.createdAt
+                        ? new Date(staff.createdAt).toLocaleDateString('en-GB')
+                        : '—'}
+                    </td>
+                    <td>
+                      <div className={styles.actionBtns}>
                         <button
                           className={styles.editBtn}
                           onClick={() => handleEdit(staff)}
@@ -208,13 +211,13 @@ const ManageStaff = () => {
                         >
                           Delete
                         </button>
-                      </td>
-                    </tr>
-                  ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
 
-            {/* === PAGINATION === */}
             {totalPages > 1 && (
               <div className={styles.pagination}>
                 <button
@@ -223,7 +226,6 @@ const ManageStaff = () => {
                 >
                   Prev
                 </button>
-
                 {Array.from({ length: totalPages }, (_, i) => (
                   <button
                     key={i + 1}
@@ -233,7 +235,6 @@ const ManageStaff = () => {
                     {i + 1}
                   </button>
                 ))}
-
                 <button
                   onClick={() => goToPage(currentPage + 1)}
                   disabled={currentPage === totalPages}
@@ -246,7 +247,6 @@ const ManageStaff = () => {
         )}
       </div>
 
-      {/* === EDIT MODAL === */}
       {editingId && (
         <EditStaffModal
           updating={updating}
