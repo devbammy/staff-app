@@ -31,27 +31,30 @@ const AdminDashboard = () => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [staffRes, taskRes, attendanceRes, ticketRes, weekAttendanceRes] =
-          await Promise.all([
-            getAllStaff(),
-            getTasks(),
-            getPendingAttendance(),
-            getAllTickets(),
-            getAttendanceForWeek(),
-          ]);
+        const results = await Promise.allSettled([
+          getAllStaff(),
+          getTasks(),
+          getPendingAttendance(),
+          getAllTickets(),
+          getAttendanceForWeek(),
+        ]);
+
+        // Extract values safely
+        const [staffRes, taskRes, attendanceRes, ticketRes, weekRes] =
+          results.map((r) => (r.status === 'fulfilled' ? r.value : null));
 
         setSummary({
-          staffCount: staffRes?.data?.staff?.length || 0,
-          taskCount: taskRes?.data?.count || 0,
-          pendingAttendance: attendanceRes?.data?.count || 0,
-          ticketCount: ticketRes?.data?.tickets?.length || 0,
+          staffCount: staffRes?.data?.staff?.length ?? 0,
+          taskCount: taskRes?.data?.count ?? 0,
+          pendingAttendance: attendanceRes?.data?.count ?? 0,
+          ticketCount: ticketRes?.data?.tickets?.length ?? 0,
         });
 
         setRecentTasks(taskRes?.data?.tasks?.slice(-5).reverse() || []);
 
-        if (weekAttendanceRes.success) {
+        if (weekRes.success) {
           const chartData = buildWeeklyAttendanceChartData(
-            weekAttendanceRes.data.attendances,
+            weekRes.data.attendances,
           );
           setSummaryData(chartData);
         }
