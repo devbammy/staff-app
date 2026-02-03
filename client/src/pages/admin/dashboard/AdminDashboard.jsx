@@ -43,8 +43,10 @@ const AdminDashboard = () => {
         const [staffRes, taskRes, attendanceRes, ticketRes, weekRes] =
           results.map((r) => (r.status === 'fulfilled' ? r.value : null));
 
+        console.log(staffRes);
+
         setSummary({
-          staffCount: staffRes?.data?.staff?.length ?? 0,
+          staffCount: staffRes?.data?.count ?? 0,
           taskCount: taskRes?.data?.count ?? 0,
           pendingAttendance: attendanceRes?.data?.count ?? 0,
           ticketCount: ticketRes?.data?.tickets?.length ?? 0,
