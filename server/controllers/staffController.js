@@ -1,6 +1,7 @@
 // controllers/staffController.js
 import Staff from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
+import { getCookieOptions } from '../utils/cookieUtils.js';
 
 // Staff login
 export const staffLogin = async (req, res) => {
@@ -24,12 +25,8 @@ export const staffLogin = async (req, res) => {
     const staffToken = generateToken(staff._id, staff.role);
 
     // 2. Set cookie
-    res.cookie('staffToken', staffToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: process.env.NODE_ENV === 'production' ? 'None' : 'Lax',
-      maxAge: 1 * 60 * 60 * 1000,
-    });
+    // 2. Set cookie
+    res.cookie('staffToken', staffToken, getCookieOptions());
 
     // 3. Sanitize Response (Hide the password!)
     const staffData = staff.toObject();

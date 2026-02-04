@@ -4,6 +4,7 @@ import Staff from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
+import { getCookieOptions } from '../utils/cookieUtils.js';
 
 export const adminLogin = async (req, res) => {
   try {
@@ -27,12 +28,8 @@ export const adminLogin = async (req, res) => {
       );
 
       // Optionally set cookie
-      res.cookie('adminToken', adminToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-        maxAge: 1 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      // Optionally set cookie
+      res.cookie('adminToken', adminToken, getCookieOptions());
 
       return res.status(200).json({
         role: 'admin',

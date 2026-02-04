@@ -28,6 +28,8 @@ import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
 dotenv.config();
 
 const app = express();
+// Trust the proxy (Render/Heroku/Vercel) to ensure secure cookies work
+app.set('trust proxy', 1);
 
 /**
  * 🚀 Bootstrap services in correct order
