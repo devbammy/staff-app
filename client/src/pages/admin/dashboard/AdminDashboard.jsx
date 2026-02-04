@@ -31,17 +31,33 @@ const AdminDashboard = () => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const results = await Promise.allSettled([
-          getAllStaff(),
-          getTasks(),
-          getPendingAttendance(),
-          getAllTickets(),
-          getAttendanceForWeek(),
-        ]);
 
-        // Extract values safely
+        // handleResponse never throws, so we don't strictly need Promise.allSettled for crash protection,
+        // but parallel execution is good.
+        // We must check .success on each result.
         const [staffRes, taskRes, attendanceRes, ticketRes, weekRes] =
-          results.map((r) => (r.status === 'fulfilled' ? r.value : null));
+          await Promise.all([
+            getAllStaff(),
+            getTasks(),
+            getPendingAttendance(),
+            getAllTickets(),
+            getAttendanceForWeek(),
+          ]);
+
+        // 🔍 DEBUGGING: Log failures specifically
+        if (!staffRes.success)
+          console.error('❌ Staff Fetch Failed:', staffRes.message);
+        if (!taskRes.success)
+          console.error('❌ Tasks Fetch Failed:', taskRes.message);
+        if (!attendanceRes.success)
+          console.error('❌ Attendance Fetch Failed:', attendanceRes.message);
+        if (!ticketRes.success)
+          console.error('❌ Ticket Fetch Failed:', ticketRes.message);
+
+        // Optional: Show toast if CRITICAL data fails
+        if (!staffRes.success || !taskRes.success) {
+          toast.error('Some dashboard data failed to load. Check console.');
+        }
 
         setSummary({
           staffCount: staffRes?.data?.count ?? 0,
@@ -59,6 +75,7 @@ const AdminDashboard = () => {
           setSummaryData(chartData);
         }
       } catch (err) {
+        console.error('🔥 Dashboard Fatal Error:', err);
         toast.error('Failed to load dashboard metrics');
       } finally {
         setLoading(false);
