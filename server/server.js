@@ -98,7 +98,7 @@ const KEEP_ALIVE =
   process.env.KEEP_ALIVE === 'true' || process.env.NODE_ENV === 'production';
 
 const PING_URL =
-  process.env.PING_URL || 'https://stafflo-f8fb.onrender.com/keep-alive';
+  process.env.PING_URL || 'https://staff-app-82pg.onrender.com/keep-alive';
 
 if (KEEP_ALIVE) {
   setInterval(
