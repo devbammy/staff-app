@@ -176,7 +176,6 @@ const Tasks = () => {
                   <div className={styles.cardBody}>
                     <p>
                       <strong>Assigned To:</strong>{' '}
-                      {task?.assignedTo?.name || 'Unassigned'}
                       {typeof task?.assignedTo === 'object' &&
                       task?.assignedTo !== null
                         ? task?.assignedTo?.name
