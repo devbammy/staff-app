@@ -72,7 +72,11 @@ const MyTasks = () => {
               tasks.map((task) => (
                 <div
                   key={task._id}
-                  className={`${styles.taskCard} ${styles[task.status]}`}
+                  className={
+                    task?.assignedBy === 'Manager'
+                      ? `${styles.taskCard} ${styles.systemAdmin}`
+                      : styles.taskCard
+                  }
                 >
                   <div className={styles.cardTop}>
                     <div className={styles.titleArea}>

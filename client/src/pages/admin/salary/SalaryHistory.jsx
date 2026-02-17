@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import { getAllStaff, getSalaryHistory } from '../../../api/admin';
-import styles from './salaryhistory.module.scss';
-import AdminHeader from '../../../components/AdminHeader';
-import Loader from '../../../components/Loader';
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { getAllStaff, getSalaryHistory } from "../../../api/admin";
+import styles from "./salaryhistory.module.scss";
+import AdminHeader from "../../../components/AdminHeader";
+import Loader from "../../../components/Loader";
 
 const SalaryHistory = () => {
   const [staffList, setStaffList] = useState([]);
@@ -11,20 +11,20 @@ const SalaryHistory = () => {
   const [filtered, setFiltered] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filters, setFilters] = useState({
-    staff: '',
-    reason: '',
-    startDate: '',
-    endDate: '',
+    staff: "",
+    reason: "",
+    startDate: "",
+    endDate: "",
   });
 
   const fetchStaff = async () => {
     try {
       const res = await getAllStaff();
-      const data = res?.data || [];
+      const data = res?.data.staff || [];
       setStaffList(data);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to fetch staff');
+      toast.error("Failed to fetch staff");
     }
   };
 
@@ -41,7 +41,7 @@ const SalaryHistory = () => {
         setRecords(res?.data?.records || []);
         setFiltered(res?.data?.records || []);
       } catch (err) {
-        toast.error('Error loading salary records');
+        toast.error("Error loading salary records");
       } finally {
         setLoading(false);
       }

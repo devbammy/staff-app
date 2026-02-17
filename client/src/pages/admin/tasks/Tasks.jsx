@@ -163,7 +163,14 @@ const Tasks = () => {
           <div className={styles.taskGrid}>
             {currentTasks &&
               currentTasks.map((task) => (
-                <div key={task._id} className={styles.taskCard}>
+                <div
+                  key={task._id}
+                  className={
+                    task?.assignedBy === 'Manager'
+                      ? `${styles.taskCard} ${styles.systemAdmin}`
+                      : styles.taskCard
+                  }
+                >
                   <div className={styles.cardHeader}>
                     <h4>{task?.title}</h4>
                     <span
