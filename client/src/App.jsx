@@ -1,12 +1,43 @@
 import { Link } from 'react-router-dom';
 import { assets } from './assets';
 import styles from './app.module.scss';
+import { useState } from 'react';
 
 const App = () => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const videoSrc =
+    'https://www.youtube.com/embed/aYC5FkWAyrk?si=GldrSOJItVHfUmCq';
+
   return (
     <div className={styles.landingPage}>
       {/* Background Glows for Modern Feel */}
       <div className={styles.glow} />
+
+      {isOpen && (
+        <div className={styles.modalOverlay} onClick={() => setIsOpen(false)}>
+          <div
+            className={styles.modalContent}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className={styles.closeBtn}
+              onClick={() => setIsOpen(false)}
+            >
+              &times;
+            </button>
+            <div className={styles.videoWrapper}>
+              <iframe
+                src={videoSrc}
+                title="YouTube video player"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              ></iframe>
+            </div>
+          </div>
+        </div>
+      )}
 
       <header className={styles.navbar}>
         <div className={styles.logo}>
@@ -39,7 +70,12 @@ const App = () => {
             <Link to="/staff/login" className={styles.mainCta}>
               Get Started
             </Link>
-            <button className={styles.secondaryCta}>View Demo</button>
+            <button
+              className={styles.secondaryCta}
+              onClick={() => setIsOpen(true)}
+            >
+              View Demo
+            </button>
           </div>
 
           <div className={styles.trustLeads}>
