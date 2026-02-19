@@ -28,6 +28,8 @@ import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
 dotenv.config();
 
 const app = express();
+// Trust the proxy (Render/Heroku/Vercel) to ensure secure cookies work
+app.set('trust proxy', 1);
 
 /**
  * 🚀 Bootstrap services in correct order
@@ -96,7 +98,7 @@ const KEEP_ALIVE =
   process.env.KEEP_ALIVE === 'true' || process.env.NODE_ENV === 'production';
 
 const PING_URL =
-  process.env.PING_URL || 'https://stafflo-f8fb.onrender.com/keep-alive';
+  process.env.PING_URL || 'https://staff-app-82pg.onrender.com/keep-alive';
 
 if (KEEP_ALIVE) {
   setInterval(

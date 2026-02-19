@@ -1,19 +1,17 @@
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import { getAllLeaves, updateLeaveStatus } from '../../../api/admin';
-import { formatDate } from '../../../components/formatHelper';
-import Loader from '../../../components/Loader';
-import styles from './leaves.module.scss';
-import AdminHeader from '../../../components/AdminHeader';
-import LeaveModal from '../../../components/leave-modal/LeaveModal';
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { getAllLeaves, updateLeaveStatus } from "../../../api/admin";
+import { formatDate } from "../../../components/formatHelper";
+import Loader from "../../../components/Loader";
+import styles from "./leaves.module.scss";
+import AdminHeader from "../../../components/AdminHeader";
+import LeaveModal from "../../../components/leave-modal/LeaveModal";
 
 const Leaves = () => {
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState(null);
-
-  console.log(selectedLeave);
 
   const fetchLeaves = async () => {
     try {
@@ -24,7 +22,7 @@ const Leaves = () => {
         setLeaves(res.data.leaves);
       }
     } catch (err) {
-      toast.error('Failed to fetch leaves');
+      toast.error("Failed to fetch leaves");
     } finally {
       setLoading(false);
     }
@@ -44,13 +42,13 @@ const Leaves = () => {
         fetchLeaves();
       }
     } catch (err) {
-      toast.error('Failed to update status');
+      toast.error("Failed to update status");
     } finally {
       setUpdating(false);
     }
   };
 
-  const pendingCount = leaves?.filter((l) => l.status === 'pending').length;
+  const pendingCount = leaves?.filter((l) => l.status === "pending").length;
 
   if (loading) return <Loader text="Fetching leave records..." />;
 
@@ -91,14 +89,14 @@ const Leaves = () => {
                     <td>
                       <div className={styles.staffInfo}>
                         <div className={styles.avatar}>
-                          {leave.staff?.name?.charAt(0) || 'S'}
+                          {leave.staff?.name?.charAt(0) || "S"}
                         </div>
                         <div>
                           <p className={styles.name}>
-                            {leave.staff?.name || 'Unknown'}
+                            {leave.staff?.name || "Unknown"}
                           </p>
                           <p className={styles.dept}>
-                            {leave.staff?.department?.name || 'General'}
+                            {leave.staff?.department?.name || "General"}
                           </p>
                         </div>
                       </div>
@@ -136,12 +134,12 @@ const Leaves = () => {
                         >
                           Details
                         </button>
-                        {leave.status === 'pending' && (
+                        {leave.status === "pending" && (
                           <div className={styles.quickActions}>
                             <button
                               className={styles.approveBtn}
                               onClick={() =>
-                                handleStatusChange(leave._id, 'approved')
+                                handleStatusChange(leave._id, "approved")
                               }
                               disabled={updating}
                             >
@@ -150,7 +148,7 @@ const Leaves = () => {
                             <button
                               className={styles.rejectBtn}
                               onClick={() =>
-                                handleStatusChange(leave._id, 'rejected')
+                                handleStatusChange(leave._id, "rejected")
                               }
                               disabled={updating}
                             >

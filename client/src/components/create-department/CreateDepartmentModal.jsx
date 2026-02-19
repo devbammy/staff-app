@@ -13,14 +13,29 @@ const CreateDepartmentModal = () => {
   const [name, setName] = useState('');
   const [teamLeadId, setTeamLeadId] = useState('');
   const [memberIds, setMemberIds] = useState([]);
+  const [creating, setCreating] = useState(false);
 
   const managers = Array.isArray(staff)
     ? staff.filter((s) => s.role === 'manager')
     : [];
 
   const handleSubmit = async () => {
-    await addDepartment({ name, teamLeadId, memberIds });
-    setIsOpen(false); // Close on success
+    if (!name.trim()) return toast.error('Name is required');
+
+    try {
+      setCreating(true);
+      await addDepartment({ name, teamLeadId, memberIds });
+
+      setName('');
+      setTeamLeadId('');
+      setMemberIds([]);
+      setIsOpen(false);
+      toast.success('Department created!');
+    } catch (error) {
+      toast.error(err.message || 'Failed to create department');
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
@@ -75,8 +90,12 @@ const CreateDepartmentModal = () => {
             >
               Cancel
             </button>
-            <button className={styles.submitBtn} onClick={handleSubmit}>
-              Create Department
+            <button
+              className={styles.submitBtn}
+              onClick={handleSubmit}
+              disabled={creating}
+            >
+              {creating ? 'Creating department...' : 'Create Department'}
             </button>
           </div>
         </Modal>

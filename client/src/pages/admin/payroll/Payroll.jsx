@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import AdminHeader from '../../../components/AdminHeader';
-import { toast } from 'sonner';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import AdminHeader from "../../../components/AdminHeader";
+import { toast } from "sonner";
 import {
   getAllPayrolls,
   generatePayroll,
   markSalaryPaid,
   getAllStaff,
-} from '../../../api/admin';
-import { formatDate } from '../../../components/formatHelper';
+} from "../../../api/admin";
+import { formatDate } from "../../../components/formatHelper";
 
-import styles from './payroll.module.scss';
-import Loader from '../../../components/Loader';
-import GeneratePayrollModal from '../../../components/generate-payroll-modal/GeneratePayrollModal';
-import ViewPayrollModal from '../../../components/view-payroll/ViewPayrollModal';
+import styles from "./payroll.module.scss";
+import Loader from "../../../components/Loader";
+import GeneratePayrollModal from "../../../components/generate-payroll-modal/GeneratePayrollModal";
+import ViewPayrollModal from "../../../components/view-payroll/ViewPayrollModal";
 
 const Payroll = () => {
   const nav = useNavigate();
@@ -24,7 +24,7 @@ const Payroll = () => {
   const [generating, setGenerating] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState(null);
-  const [newPayroll, setNewPayroll] = useState({ staffId: '', month: '' });
+  const [newPayroll, setNewPayroll] = useState({ staffId: "", month: "" });
 
   const fetchPayrolls = async () => {
     try {
@@ -34,7 +34,7 @@ const Payroll = () => {
         setPayrollsCount(res?.data?.count ?? 0);
       }
     } catch {
-      toast.error('Error fetching payrolls');
+      toast.error("Error fetching payrolls");
     } finally {
       setLoading(false);
     }
@@ -45,7 +45,7 @@ const Payroll = () => {
       const res = await getAllStaff();
       if (res.success) setStaffList(res.data.staff);
     } catch {
-      toast.error('Failed to load staff list');
+      toast.error("Failed to load staff list");
     }
   };
 
@@ -57,45 +57,43 @@ const Payroll = () => {
   const handleGeneratePayroll = async (e) => {
     e.preventDefault();
     if (!newPayroll.staffId || !newPayroll.month)
-      return toast.error('Required fields missing');
+      return toast.error("Required fields missing");
     try {
       setGenerating(true);
       const res = await generatePayroll(newPayroll.staffId, newPayroll.month);
       if (res.success) {
-        toast.success('Payroll generated');
+        toast.success("Payroll generated");
         await fetchPayrolls();
         setShowModal(false);
-        setNewPayroll({ staffId: '', month: '' });
+        setNewPayroll({ staffId: "", month: "" });
       }
     } catch (error) {
-      toast.error('Error generating payroll');
+      toast.error("Error generating payroll");
     } finally {
       setGenerating(false);
     }
   };
 
   const handleMarkPaid = async (id) => {
-    if (typeof window !== 'undefined') {
-      if (!window.confirm('Mark this salary as paid?')) return;
+    if (typeof window !== "undefined") {
+      if (!window.confirm("Mark this salary as paid?")) return;
     }
 
     try {
       const res = await markSalaryPaid(id);
       if (res.success) {
-        toast.success('Salary updated to Paid');
+        toast.success("Salary updated to Paid");
         fetchPayrolls();
       }
     } catch {
-      toast.error('Failed to update payment status');
+      toast.error("Failed to update payment status");
     }
   };
 
   const pendingPayments =
-    payrolls?.filter((p) => p.status !== 'paid').length ?? 0;
+    payrolls?.filter((p) => p.status !== "paid").length ?? 0;
 
   if (loading) return <Loader text="Synchronizing financial records..." />;
-
-  console.log(selectedPayroll);
 
   return (
     <div className={styles.payrollPage}>
@@ -114,7 +112,7 @@ const Payroll = () => {
           <div className={styles.headerActions}>
             <button
               className={styles.historyBtn}
-              onClick={() => nav('/admin/salary-history')}
+              onClick={() => nav("/admin/salary-history")}
             >
               History
             </button>
@@ -154,10 +152,10 @@ const Payroll = () => {
                         </div>
                         <div>
                           <p className={styles.name}>
-                            {pay.staff?.name || '—'}
+                            {pay.staff?.name || "—"}
                           </p>
                           <p className={styles.dept}>
-                            {pay.staff?.department?.name || '—'}
+                            {pay.staff?.department?.name || "—"}
                           </p>
                         </div>
                       </div>
@@ -179,7 +177,7 @@ const Payroll = () => {
                     </td>
                     <td>
                       <span className={styles.dateText}>
-                        {pay.paidAt ? formatDate(pay.paidAt) : 'Pending'}
+                        {pay.paidAt ? formatDate(pay.paidAt) : "Pending"}
                       </span>
                     </td>
                     <td className={styles.alignRight}>
@@ -190,7 +188,7 @@ const Payroll = () => {
                         >
                           View
                         </button>
-                        {pay.status !== 'paid' && (
+                        {pay.status !== "paid" && (
                           <button
                             className={styles.payBtn}
                             onClick={() => handleMarkPaid(pay._id)}

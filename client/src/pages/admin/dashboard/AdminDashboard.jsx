@@ -31,7 +31,11 @@ const AdminDashboard = () => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [staffRes, taskRes, attendanceRes, ticketRes, weekAttendanceRes] =
+
+        // handleResponse never throws, so we don't strictly need Promise.allSettled for crash protection,
+        // but parallel execution is good.
+        // We must check .success on each result.
+        const [staffRes, taskRes, attendanceRes, ticketRes, weekRes] =
           await Promise.all([
             getAllStaff(),
             getTasks(),
@@ -40,22 +44,38 @@ const AdminDashboard = () => {
             getAttendanceForWeek(),
           ]);
 
+        // 🔍 DEBUGGING: Log failures specifically
+        if (!staffRes.success)
+          console.error('❌ Staff Fetch Failed:', staffRes.message);
+        if (!taskRes.success)
+          console.error('❌ Tasks Fetch Failed:', taskRes.message);
+        if (!attendanceRes.success)
+          console.error('❌ Attendance Fetch Failed:', attendanceRes.message);
+        if (!ticketRes.success)
+          console.error('❌ Ticket Fetch Failed:', ticketRes.message);
+
+        // Optional: Show toast if CRITICAL data fails
+        if (!staffRes.success || !taskRes.success) {
+          toast.error('Some dashboard data failed to load. Check console.');
+        }
+
         setSummary({
-          staffCount: staffRes?.data?.staff?.length || 0,
-          taskCount: taskRes?.data?.count || 0,
-          pendingAttendance: attendanceRes?.data?.count || 0,
-          ticketCount: ticketRes?.data?.tickets?.length || 0,
+          staffCount: staffRes?.data?.count ?? 0,
+          taskCount: taskRes?.data?.count ?? 0,
+          pendingAttendance: attendanceRes?.data?.count ?? 0,
+          ticketCount: ticketRes?.data?.tickets?.length ?? 0,
         });
 
         setRecentTasks(taskRes?.data?.tasks?.slice(-5).reverse() || []);
 
-        if (weekAttendanceRes.success) {
+        if (weekRes.success) {
           const chartData = buildWeeklyAttendanceChartData(
-            weekAttendanceRes.data.attendances,
+            weekRes.data.attendances,
           );
           setSummaryData(chartData);
         }
       } catch (err) {
+        console.error('🔥 Dashboard Fatal Error:', err);
         toast.error('Failed to load dashboard metrics');
       } finally {
         setLoading(false);
