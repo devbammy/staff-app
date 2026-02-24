@@ -119,6 +119,7 @@
 
         span {
           background: linear-gradient(to right, #60a5fa, #c084fc);
+          background-clip: text;
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
         }
@@ -247,5 +248,72 @@
         display: block;
       }
     }
+  }
+
+  .modalOverlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(2, 6, 23, 0.85); // Dark semi-transparent
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.3s ease;
+
+    .modalContent {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      background: #1e293b;
+      border-radius: 20px;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+
+      .closeBtn {
+        position: absolute;
+        top: -40px;
+        right: 0;
+        background: none;
+        border: none;
+        color: white;
+        font-size: 2rem;
+        cursor: pointer;
+        transition: 0.2s;
+        &:hover {
+          color: var(--blue);
+        }
+      }
+
+      .videoWrapper {
+        position: relative;
+        padding-bottom: 56.25%; // 16:9 Aspect Ratio
+        height: 0;
+        overflow: hidden;
+        border-radius: 12px;
+
+        iframe {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+        }
+      }
+    }
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
