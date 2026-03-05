@@ -5,12 +5,17 @@ import { useStaffAuth } from '../../../context/StaffAuthContext';
 import { formatCurrency, formatDate } from '../../../components/formatHelper';
 import StaffHeader from '../../../components/StaffHeader';
 import Loader from '../../../components/Loader';
+import { Eye, EyeSlash } from 'iconsax-reactjs';
 import styles from './payroll.module.scss';
 
 const Payroll = () => {
   const { staff } = useStaffAuth();
   const [payrolls, setPayrolls] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const toggleVisibility = () => setIsVisible(!isVisible);
+  const maskValue = (value) => (isVisible ? formatCurrency(value) : '••••••');
 
   useEffect(() => {
     const fetchPayrolls = async () => {
@@ -43,21 +48,43 @@ const Payroll = () => {
             <h1>Payroll History</h1>
             <p>View and track your monthly earnings and disbursements.</p>
           </div>
-
           <div className={styles.highlightCard}>
             <div className={styles.mainStat}>
-              <span>Estimated Net Pay</span>
-              <h2>{formatCurrency(netSalary)}</h2>
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              >
+                <span>Estimated Net Pay</span>
+                <button
+                  onClick={toggleVisibility}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  aria-label={isVisible ? 'Hide salary' : 'Show salary'}
+                >
+                  {isVisible ? (
+                    <EyeSlash size={16} color="#ffffff" />
+                  ) : (
+                    <Eye size="16" color="#ffffff" />
+                  )}
+                </button>
+              </div>
+              <h2>{maskValue(netSalary)}</h2>
             </div>
+
             <div className={styles.subStats}>
               <div className={styles.miniStat}>
                 <label>Base Salary</label>
-                <span>{formatCurrency(staff.salary)}</span>
+                <span>{maskValue(staff.salary)}</span>
               </div>
               <div className={styles.miniStat}>
                 <label>Deductions</label>
                 <span className={styles.negative}>
-                  -{formatCurrency(staff.deductions)}
+                  {isVisible
+                    ? `-${formatCurrency(staff.deductions)}`
+                    : '••••••'}
                 </span>
               </div>
             </div>

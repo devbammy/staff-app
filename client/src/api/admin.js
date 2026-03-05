@@ -11,9 +11,11 @@ export const adminLogin = (credentials) => {
 export const registerStaff = (credentials) => {
   return handleResponse(api.post('/admin/create-staff', credentials));
 };
+
 export const getAllStaff = () => {
   return handleResponse(api.get('/admin/get-all-staff'));
 };
+
 export const getSingleStaff = (id) => {
   return handleResponse(api.get(`/admin/get-staff/${id}`));
 };
@@ -60,8 +62,10 @@ export const getPendingAttendance = () => {
 export const changeAttendanceStatus = (id, status) => {
   return handleResponse(api.put(`/attendance/${id}/confirm`, { status }));
 };
-export const bulkAttendanceStatus = (ids, status) => {
-  return handleResponse(api.get(`/attendance/${ids}/pending`, { status }));
+export const bulkAttendanceStatus = (attendanceIds, status) => {
+  return handleResponse(
+    api.put('/attendance/bulk-confirm', { attendanceIds, status }),
+  );
 };
 
 export const exportAttendance = (staffId) => {

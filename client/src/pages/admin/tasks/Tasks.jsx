@@ -162,7 +162,7 @@ const Tasks = () => {
           {/* Card Grid Container */}
           <div className={styles.taskGrid}>
             {currentTasks &&
-              currentTasks.map((task) => (
+              currentTasks.toReversed().map((task) => (
                 <div
                   key={task._id}
                   className={

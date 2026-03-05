@@ -9,10 +9,11 @@ import {
   getMyPayRoll,
   getMyAttendance,
 } from '../../../api/staff';
-import StaffHeader from '../../../components/StaffHeader';
-import styles from './dashboard.module.scss';
-import Loader from '../../../components/Loader';
 import { formatCurrency } from '../../../components/formatHelper';
+import { Eye, EyeSlash } from 'iconsax-reactjs';
+import StaffHeader from '../../../components/StaffHeader';
+import Loader from '../../../components/Loader';
+import styles from './dashboard.module.scss';
 
 const StaffDashboard = () => {
   const { staff } = useStaffAuth();
@@ -29,6 +30,7 @@ const StaffDashboard = () => {
   const [recentReviews, setRecentReviews] = useState([]);
   const [recentLeaves, setRecentLeaves] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -71,6 +73,11 @@ const StaffDashboard = () => {
 
   if (loading) return <Loader text="Setting up your workspace..." />;
 
+  // mask salary
+
+  const toggleVisibility = () => setIsVisible(!isVisible);
+  const maskValue = (value) => (isVisible ? formatCurrency(value) : '••••••');
+
   return (
     <div className={styles.staffDashboardPage}>
       <StaffHeader />
@@ -94,8 +101,19 @@ const StaffDashboard = () => {
             </p>
           </div>
           <div className={styles.payPreview}>
-            <span>Net Take-home</span>
-            <h2>{formatCurrency(staff?.salary - (staff?.deductions || 0))}</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span>Net Take-home</span>
+              <span
+                onClick={toggleVisibility}
+                className={styles.iconButton}
+                type="button"
+                aria-label={isVisible ? 'Hide salary' : 'Show salary'}
+              >
+                {isVisible ? <EyeSlash size={14} /> : <Eye size={14} />}
+              </span>
+            </div>
+
+            <h2>{maskValue(staff?.salary - (staff?.deductions || 0))}</h2>
           </div>
         </header>
 

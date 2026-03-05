@@ -37,7 +37,7 @@ export const clockIn = async (req, res) => {
           date: startOfDay,
           status: 'weekend',
         },
-        { upsert: true, new: true }
+        { upsert: true, new: true },
       );
 
       return res.status(400).json({
@@ -303,7 +303,7 @@ export const confirmAttendance = async (req, res) => {
     const attendance = await Attendance.findByIdAndUpdate(
       id,
       { status },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     ).populate('staff', 'name email');
 
     if (attendance && status === 'absent') {
@@ -312,7 +312,7 @@ export const confirmAttendance = async (req, res) => {
           attendance.staff._id,
           attendance.date,
           500,
-          'Absent'
+          'Absent',
         );
       }
     }
@@ -368,18 +368,38 @@ export const listPendingAttendances = async (req, res) => {
 export const bulkConfirmAttendance = async (req, res) => {
   const { attendanceIds, status } = req.body;
 
-  const records = await Attendance.find({ _id: { $in: attendanceIds } });
-
-  for (const record of records) {
-    record.status = status;
-    await record.save();
-
-    if (status === 'absent') {
-      await handleSalaryDeduction(record.staff, record.date, 500, 'Absent');
-    }
+  if (!attendanceIds || !Array.isArray(attendanceIds)) {
+    return res
+      .status(400)
+      .json({ success: false, message: 'Invalid IDs provided' });
   }
 
-  res.status(200).json({ success: true, message: 'Processed bulk update' });
+  try {
+    // 1. Update all attendance records in one command
+    await Attendance.updateMany(
+      { _id: { $in: attendanceIds } },
+      { $set: { status: status } },
+    );
+
+    // 2. Handle deductions only if status is absent
+    if (status === 'absent') {
+      const records = await Attendance.find({ _id: { $in: attendanceIds } });
+
+      // Run all deduction logic in parallel
+      await Promise.all(
+        records.map((record) =>
+          handleSalaryDeduction(record.staff, record.date, 500, 'Absent'),
+        ),
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: `Successfully updated ${attendanceIds.length} records`,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
 // ✅ Get all attendance records for a specific staff (the logged-in user)
@@ -550,7 +570,7 @@ export const exportFilteredAttendance = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader(
       'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
     res.status(200).send(Buffer.from(buffer));
   } catch (error) {
