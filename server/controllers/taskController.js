@@ -92,14 +92,16 @@ export const viewTasks = async (req, res) => {
       filter.department = department._id;
     }
 
-    const tasks = await Task.find(filter).populate({
-      path: 'assignedTo',
-      select: 'name email department',
-      populate: {
-        path: 'department',
-        select: 'name',
-      },
-    });
+    const tasks = await Task.find(filter)
+      .populate({
+        path: 'assignedTo',
+        select: 'name email department',
+        populate: {
+          path: 'department',
+          select: 'name',
+        },
+      })
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
