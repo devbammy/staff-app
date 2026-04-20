@@ -22,6 +22,10 @@ const StaffHeader = () => {
   const [notifications, setNotifications] = useState([]);
   const [showNotification, setShowNotification] = useState(false);
 
+  const canClockIn = attendance?.canClockIn ?? false;
+  const canClockOut = attendance?.canClockOut ?? false;
+  const status = attendance?.status;
+
   const greeting =
     new Date().getHours() < 12
       ? 'Good morning'
@@ -31,9 +35,12 @@ const StaffHeader = () => {
 
   // 🔁 Fetch attendance state
   const refreshAttendance = async () => {
-    const data = await getTodayAttendance();
-
-    setAttendance(data.data);
+    try {
+      const data = await getTodayAttendance();
+      setAttendance(data?.data || null);
+    } catch (err) {
+      setAttendance(null);
+    }
   };
 
   useEffect(() => {
@@ -85,26 +92,24 @@ const StaffHeader = () => {
     }
   };
 
-  const disabledReason = loading
-    ? 'Processing...'
-    : !attendance
-      ? 'Loading attendance'
-      : !attendance.canClockIn && !attendance.canClockOut
-        ? 'Attendance not open'
-        : null;
+  const isDisabled = loading || !attendance || (!canClockIn && !canClockOut);
+
+  const isClosed =
+    attendance && !canClockIn && !canClockOut && status !== 'weekend';
 
   const buttonLabel = loading
     ? 'Loading...'
-    : attendance?.canClockOut
+    : canClockOut
       ? 'Clock Out'
-      : attendance &&
-          !attendance.canClockIn &&
-          !attendance.canClockOut &&
-          attendance.status !== 'weekend'
-        ? 'Closed'
-        : 'Clock In';
+      : canClockIn
+        ? 'Clock In'
+        : isClosed
+          ? 'Closed'
+          : 'Clock In';
 
-  const buttonIcon = attendance?.canClockOut ? assets.clockOut : assets.clockIn;
+  const buttonIcon = canClockOut ? assets.clockOut : assets.clockIn;
+
+  const actionFn = canClockOut ? clockOut : canClockIn ? clockIn : null;
 
   return (
     <>
@@ -118,10 +123,8 @@ const StaffHeader = () => {
 
         <button
           className={`btn ${styles.btn}`}
-          disabled={disabledReason}
-          onClick={() =>
-            handleAction(attendance?.canClockOut ? clockOut : clockIn)
-          }
+          disabled={isDisabled}
+          onClick={() => actionFn && handleAction(actionFn)}
         >
           <img src={buttonIcon} alt={buttonLabel} />
           <p>{buttonLabel}</p>

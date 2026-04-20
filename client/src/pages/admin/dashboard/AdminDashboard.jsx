@@ -5,7 +5,6 @@ import { assets } from '../../../assets';
 import {
   getAllStaff,
   getTasks,
-  getPendingAttendance,
   getAllTickets,
   getAttendanceForWeek,
 } from '../../../api/admin';
@@ -20,7 +19,6 @@ const AdminDashboard = () => {
   const [summary, setSummary] = useState({
     staffCount: 0,
     taskCount: 0,
-    pendingAttendance: 0,
     ticketCount: 0,
   });
   const [summaryData, setSummaryData] = useState(null);
@@ -35,22 +33,19 @@ const AdminDashboard = () => {
         // handleResponse never throws, so we don't strictly need Promise.allSettled for crash protection,
         // but parallel execution is good.
         // We must check .success on each result.
-        const [staffRes, taskRes, attendanceRes, ticketRes, weekRes] =
-          await Promise.all([
-            getAllStaff(),
-            getTasks(),
-            getPendingAttendance(),
-            getAllTickets(),
-            getAttendanceForWeek(),
-          ]);
+        const [staffRes, taskRes, ticketRes, weekRes] = await Promise.all([
+          getAllStaff(),
+          getTasks(),
+          getAllTickets(),
+          getAttendanceForWeek(),
+        ]);
 
         // 🔍 DEBUGGING: Log failures specifically
         if (!staffRes.success)
           console.error('❌ Staff Fetch Failed:', staffRes.message);
         if (!taskRes.success)
           console.error('❌ Tasks Fetch Failed:', taskRes.message);
-        if (!attendanceRes.success)
-          console.error('❌ Attendance Fetch Failed:', attendanceRes.message);
+
         if (!ticketRes.success)
           console.error('❌ Ticket Fetch Failed:', ticketRes.message);
 
@@ -62,7 +57,6 @@ const AdminDashboard = () => {
         setSummary({
           staffCount: staffRes?.data?.count ?? 0,
           taskCount: taskRes?.data?.count ?? 0,
-          pendingAttendance: attendanceRes?.data?.count ?? 0,
           ticketCount: ticketRes?.data?.tickets?.length ?? 0,
         });
 
@@ -86,6 +80,8 @@ const AdminDashboard = () => {
   }, []);
 
   if (loading) return <Loader text="Assembling your dashboard..." />;
+
+  console.log(summary);
 
   return (
     <div className={styles.dashboardPage}>
@@ -113,14 +109,6 @@ const AdminDashboard = () => {
               <h3>{summary?.taskCount}</h3>
             </div>
             <img src={assets.taskColored} alt="tasks" />
-          </div>
-
-          <div className={`${styles.metricCard} ${styles.orange}`}>
-            <div className={styles.metricInfo}>
-              <span>Pending Attendance</span>
-              <h3>{summary?.pendingAttendance}</h3>
-            </div>
-            <img src={assets.pending} alt="pending" />
           </div>
 
           <div className={`${styles.metricCard} ${styles.green}`}>

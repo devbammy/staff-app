@@ -13,131 +13,154 @@ const getLagosNow = () => {
 export const clockIn = async (req, res) => {
   try {
     const staffId = req.staff.id;
+    const { lat, lng, accuracy } = req.body;
 
     const now = getLagosNow();
 
     const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
+    startOfDay.setUTCHours(0, 0, 0, 0);
 
-    const endOfDay = new Date(now);
-    endOfDay.setHours(23, 59, 59, 999);
-
-    const day = now.getDay();
-
-    // 🚫 WEEKENDS
-    if (day === 0 || day === 6) {
-      await Attendance.findOneAndUpdate(
-        {
-          staff: staffId,
-          date: {
-            $gte: startOfDay,
-            $lte: endOfDay,
-          },
-        },
-        {
-          staff: staffId,
-          date: startOfDay,
-          status: 'weekend',
-        },
-        { upsert: true, new: true },
-      );
-
+    // 🔒 Validate location input
+    if (lat == null || lng == null) {
       return res.status(400).json({
         success: false,
-        message: 'Weekend — attendance not required.',
+        message: 'Location required to clock in',
       });
     }
 
-    // ⏰ Time windows (Lagos time)
-    const start = new Date(startOfDay);
-    start.setUTCHours(7, 30, 0, 0); // 08:30 Lagos
+    // 📍 Distance check
+    const distance = getDistanceInMeters(
+      lat,
+      lng,
+      OFFICE_LOCATION.lat,
+      OFFICE_LOCATION.lng,
+    );
+
+    const isLocationValid = distance <= OFFICE_LOCATION.radiusMeters;
+
+    if (!isLocationValid) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are outside the allowed work location',
+        distance,
+      });
+    }
+
+    // ⏰ Time windows (Lagos time — values are UTC)
+    const clockInOpens = new Date(startOfDay);
+    clockInOpens.setUTCHours(7, 30, 0, 0); // 08:30 Lagos
 
     const lateStart = new Date(startOfDay);
-    lateStart.setUTCHours(8, 15, 0, 0); // 09:15 Lagos
+    lateStart.setUTCHours(20, 15, 0, 0); // 09:15 Lagos
 
-    const lateEnd = new Date(startOfDay);
-    lateEnd.setUTCHours(8, 30, 0, 0); // 09:30 Lagos
-
-    // Already exists?
-    // 🔎 Existing attendance check
-    const existing = await Attendance.findOne({
-      staff: staffId,
-      date: {
-        $gte: startOfDay,
-        $lte: endOfDay,
-      },
-    });
-
-    if (existing) {
-      if (existing.status === 'absent') {
-        return res.status(400).json({
-          success: false,
-          message: 'Attendance closed. You were marked absent.',
-        });
-      }
-
-      return res.status(400).json({
-        success: false,
-        message: 'Attendance already recorded for today.',
-      });
-    }
-
-    // ⛔ Before clock-in opens
-    if (now < start) {
+    // ⛔ Too early
+    if (now < clockInOpens) {
       return res.status(400).json({
         success: false,
         message: 'Clock-in opens at 8:30 AM.',
       });
     }
 
-    // 🟡 LATE WINDOW
-    if (now >= lateStart && now <= lateEnd) {
-      const record = await Attendance.create({
-        staff: staffId,
-        date: startOfDay,
-        clockInTime: now,
-        status: 'late',
-      });
+    // 🗓️ Weekend handling
+    const day = now.getDay();
+    if (day === 0 || day === 6) {
+      const weekendRecord = await Attendance.findOneAndUpdate(
+        { staff: staffId, date: startOfDay },
+        {
+          $set: {
+            staff: staffId,
+            date: startOfDay,
+            status: 'weekend',
+          },
+        },
+        { new: true, upsert: true },
+      );
 
-      return res.status(201).json({
+      return res.status(200).json({
         success: true,
-        message: 'Clock-in recorded. Marked as late.',
-        attendance: record,
+        message: 'Weekend recorded.',
+        attendance: weekendRecord,
+        state: {
+          canClockIn: false,
+          canClockOut: false,
+          status: 'weekend',
+        },
       });
     }
 
-    // ❌ ABSENT (after late window)
-    if (now > lateEnd) {
-      const record = await Attendance.create({
-        staff: staffId,
-        date: startOfDay,
-        status: 'absent',
-      });
-
-      await handleSalaryDeduction(staffId, startOfDay, 500, 'Absent');
-
-      return res.status(400).json({
-        success: false,
-        message: 'Attendance closed. Marked absent.',
-        attendance: record,
-      });
-    }
-
-    // ✅ ON TIME
-    const attendance = await Attendance.create({
+    // 🔎 Duplicate check — must come before the upsert
+    const existing = await Attendance.findOne({
       staff: staffId,
       date: startOfDay,
-      clockInTime: now,
-      status: 'pending',
     });
+
+    if (existing?.clockInTime) {
+      return res.status(400).json({
+        success: false,
+        message: 'Attendance already recorded for today.',
+      });
+    }
+
+    if (existing?.status === 'absent') {
+      return res.status(400).json({
+        success: false,
+        message: 'Attendance closed. You were marked absent.',
+      });
+    }
+
+    // 🟡 Resolve status from time window
+    // On time: 08:30–09:14  |  Late: 09:15 onwards
+    const status = now >= lateStart ? 'late' : 'pending';
+
+    const attendance = await Attendance.findOneAndUpdate(
+      { staff: staffId, date: startOfDay },
+      {
+        $setOnInsert: {
+          staff: staffId,
+          date: startOfDay,
+          status,
+          clockInTime: now,
+          location: { lat, lng, accuracy },
+          isLocationValid,
+        },
+      },
+      { new: true, upsert: true },
+    );
+
+    // 💸 Salary deduction for late arrivals
+    if (status === 'late') {
+      await handleSalaryDeduction(staffId, startOfDay, 500, 'Late arrival');
+    }
+
+    const state = {
+      status: attendance.status,
+      clockInTime: attendance.clockInTime,
+      clockOutTime: attendance.clockOutTime,
+      canClockIn: !attendance.clockInTime,
+      canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
+    };
+
+    const message =
+      status === 'late'
+        ? 'Clock-in recorded. Marked as late.'
+        : 'Clock-in recorded successfully.';
 
     return res.status(201).json({
       success: true,
-      message: 'Clock-in recorded.',
+      message,
       attendance,
+      state,
     });
   } catch (error) {
     console.error('❌ Clock-in error:', error);
+
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Attendance already recorded for today.',
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: 'Server error',
@@ -149,13 +172,14 @@ export const clockIn = async (req, res) => {
 export const clockOut = async (req, res) => {
   try {
     const staffId = req.staff.id;
-    const now = new Date();
+
+    const now = getLagosNow();
 
     const startOfDay = new Date(now);
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    startOfDay.setHours(0, 0, 0, 0);
 
     const endOfDay = new Date(now);
-    endOfDay.setUTCHours(23, 59, 59, 999);
+    endOfDay.setHours(18, 59, 59, 999);
 
     const attendance = await Attendance.findOne({
       staff: staffId,
@@ -186,7 +210,6 @@ export const clockOut = async (req, res) => {
       });
     }
 
-    // Optional safety: prevent clock-out before clock-in
     if (!attendance.clockInTime) {
       return res.status(400).json({
         success: false,
@@ -203,10 +226,18 @@ export const clockOut = async (req, res) => {
 
     await attendance.save();
 
+    const state = {
+      status: attendance.status,
+      clockInTime: attendance.clockInTime,
+      clockOutTime: attendance.clockOutTime,
+      canClockIn: !attendance.clockInTime,
+      canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
+    };
     return res.status(200).json({
       success: true,
       message: 'Clock-out recorded',
       attendance,
+      state,
     });
   } catch (error) {
     console.error('❌ Clock-out error:', error);
@@ -288,119 +319,6 @@ export const getTodayAttendance = async (req, res) => {
   } catch (error) {
     console.error('❌ Attendance state error:', error);
     res.status(500).json({ message: 'Server error' });
-  }
-};
-
-export const confirmAttendance = async (req, res) => {
-  try {
-    const { id } = req.params; // attendance id
-    const { status } = req.body; // 'present' or 'absent'
-
-    if (!['present', 'absent'].includes(status)) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Invalid status' });
-    }
-
-    const attendance = await Attendance.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true, runValidators: true },
-    ).populate('staff', 'name email');
-
-    if (attendance && status === 'absent') {
-      if (status === 'absent') {
-        await handleSalaryDeduction(
-          attendance.staff._id,
-          attendance.date,
-          500,
-          'Absent',
-        );
-      }
-    }
-
-    if (!attendance)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Attendance not found' });
-
-    return res.status(200).json({
-      success: true,
-      message: `Attendance marked ${status}`,
-      attendance,
-    });
-  } catch (error) {
-    console.error('❌ Confirm attendance error:', error);
-    return res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
-export const listPendingAttendances = async (req, res) => {
-  try {
-    const { date } = req.query;
-    let filter = { status: 'pending' };
-
-    if (date) {
-      // 1. Create the date object
-      const d = new Date(date);
-
-      // 2. Force it to UTC Midnight to match the database records
-      d.setUTCHours(0, 0, 0, 0);
-
-      filter.date = d;
-    }
-
-    const pending = await Attendance.find(filter)
-      .populate('staff', 'name email department role')
-      .sort({ createdAt: -1 });
-
-    return res.status(200).json({
-      success: true,
-      count: pending.length,
-      attendances: pending,
-    });
-  } catch (error) {
-    console.error('❌ List pending attendances error:', error);
-    return res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
-// ✅ Bulk confirm (approve/reject) multiple attendances
-// Refactored bulkConfirmAttendance
-export const bulkConfirmAttendance = async (req, res) => {
-  const { attendanceIds, status } = req.body;
-
-  if (!attendanceIds || !Array.isArray(attendanceIds)) {
-    return res
-      .status(400)
-      .json({ success: false, message: 'Invalid IDs provided' });
-  }
-
-  try {
-    // 1. Update all attendance records in one command
-    await Attendance.updateMany(
-      { _id: { $in: attendanceIds } },
-      { $set: { status: status } },
-    );
-
-    // 2. Handle deductions only if status is absent
-    if (status === 'absent') {
-      const records = await Attendance.find({ _id: { $in: attendanceIds } });
-
-      // Run all deduction logic in parallel
-      await Promise.all(
-        records.map((record) =>
-          handleSalaryDeduction(record.staff, record.date, 500, 'Absent'),
-        ),
-      );
-    }
-
-    res.status(200).json({
-      success: true,
-      message: `Successfully updated ${attendanceIds.length} records`,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
   }
 };
 

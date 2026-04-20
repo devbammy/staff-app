@@ -56,18 +56,6 @@ export const getAllAttendances = (filters = {}) => {
   return handleResponse(api.get(`/attendance/attendances?${params}`));
 };
 
-export const getPendingAttendance = () => {
-  return handleResponse(api.get('/attendance/pending'));
-};
-export const changeAttendanceStatus = (id, status) => {
-  return handleResponse(api.put(`/attendance/${id}/confirm`, { status }));
-};
-export const bulkAttendanceStatus = (attendanceIds, status) => {
-  return handleResponse(
-    api.put('/attendance/bulk-confirm', { attendanceIds, status }),
-  );
-};
-
 export const exportAttendance = (staffId) => {
   return api.get(`/attendance/export/${staffId}`, {
     responseType: 'blob',

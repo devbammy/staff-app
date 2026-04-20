@@ -11,7 +11,6 @@ import ManageStaff from '../pages/admin/managaStaff/ManageStaff';
 import Payroll from '../pages/admin/payroll/Payroll';
 import Reviews from '../pages/admin/reviews/Reviews';
 import CreateSfaff from '../pages/admin/createStaff/CreateSfaff';
-import PendingAttendance from '../pages/admin/manageAttendance/PendingAttendance';
 import Notification from '../pages/admin/notification/Notification';
 import Tasks from '../pages/admin/tasks/Tasks';
 import Leaves from '../pages/admin/leaves/Leaves';
@@ -63,7 +62,6 @@ const AppRoutes = () => {
           }
         >
           <Route index element={<AdminDashboard />} />
-          <Route path="pending-attendance" element={<PendingAttendance />} />
           <Route path="manage-attendance" element={<ManageAttendance />} />
           <Route path="staff" element={<ManageStaff />} />
           <Route path="tasks" element={<Tasks />} />

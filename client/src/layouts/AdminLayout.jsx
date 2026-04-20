@@ -35,11 +35,6 @@ const AdminLayout = () => {
       group: 'Operations',
       links: [
         {
-          name: 'Pending Attendance',
-          to: '/admin/pending-attendance',
-          icon: CalendarTick,
-        },
-        {
           name: 'Attendance Logs',
           to: '/admin/manage-attendance',
           icon: ReceiptItem,
