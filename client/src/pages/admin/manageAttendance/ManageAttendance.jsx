@@ -103,8 +103,36 @@ const ManageAttendance = () => {
   };
 
   // === PAGINATION BUTTONS ===
+  // === PAGINATION LOGIC ===
   const renderPagination = () => {
     if (totalPages <= 1) return null;
+
+    const getPageNumbers = () => {
+      const pageNumbers = [];
+      const threshold = 2; // How many pages to show around the current page
+
+      for (let i = 1; i <= totalPages; i++) {
+        // Always show first and last pages
+        // Show pages within the 'threshold' range of the current page
+        if (
+          i === 1 ||
+          i === totalPages ||
+          (i >= currentPage - threshold && i <= currentPage + threshold)
+        ) {
+          pageNumbers.push(i);
+        } else if (
+          i === currentPage - threshold - 1 ||
+          i === currentPage + threshold + 1
+        ) {
+          // Add ellipsis placeholder
+          pageNumbers.push('...');
+        }
+      }
+      // Remove duplicate ellipses if any
+      return [...new Set(pageNumbers)];
+    };
+
+    const pages = getPageNumbers();
 
     return (
       <div className={styles.pagination}>
@@ -115,18 +143,17 @@ const ManageAttendance = () => {
           Prev
         </button>
 
-        {[...Array(totalPages)].map((_, index) => {
-          const page = index + 1;
-          return (
-            <button
-              key={page}
-              onClick={() => setCurrentPage(page)}
-              className={currentPage === page ? styles.activePage : ''}
-            >
-              {page}
-            </button>
-          );
-        })}
+        {pages.map((page, index) => (
+          <button
+            key={index}
+            onClick={() => typeof page === 'number' && setCurrentPage(page)}
+            className={currentPage === page ? styles.activePage : ''}
+            style={{ cursor: page === '...' ? 'default' : 'pointer' }}
+            disabled={page === '...'}
+          >
+            {page}
+          </button>
+        ))}
 
         <button
           onClick={() =>
