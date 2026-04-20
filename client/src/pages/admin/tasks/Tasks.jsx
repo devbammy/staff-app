@@ -198,6 +198,10 @@ const Tasks = () => {
                       {task?.assignedBy || 'Unassigned'}
                     </p>
                     <p>
+                      <strong>Creation Date:</strong>{' '}
+                      {task?.createdAt ? formatDate(task?.createdAt) : '—'}
+                    </p>
+                    <p>
                       <strong>Due Date:</strong>{' '}
                       {task?.dueDate ? formatDate(task?.dueDate) : '—'}
                     </p>
