@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import AdminHeader from '../../../components/AdminHeader';
 import { registerStaff, getDepartments } from '../../../api/admin';
 import styles from './createStaff.module.scss';
+import { assets } from '../../../assets';
 
 const CreateStaff = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -121,6 +122,7 @@ const CreateStaff = () => {
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     <img
+                      style={{ width: '20px' }}
                       src={showPassword ? assets.eye_hidden : assets.eye}
                       alt="toggle"
                     />
