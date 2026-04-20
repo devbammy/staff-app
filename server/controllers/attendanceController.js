@@ -1,6 +1,8 @@
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
+import { OFFICE_LOCATION } from '../config/location.js';
+import { getDistanceInMeters } from '../utils/getDistance.js';
 
 // helper: get today's midnight date object
 // 🕒 Utility: returns today's date (UTC midnight)
