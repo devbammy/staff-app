@@ -5,6 +5,7 @@ import { registerStaff, getDepartments } from '../../../api/admin';
 import styles from './createStaff.module.scss';
 
 const CreateStaff = () => {
+  const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -105,14 +106,26 @@ const CreateStaff = () => {
               {/* Row 2 */}
               <div className={styles.formGroup}>
                 <label>Access Password</label>
-                <input
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="••••••••"
-                  required
-                />
+                <div className={styles.passwordWrapper}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="••••••••"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className={styles.eyeBtn}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    <img
+                      src={showPassword ? assets.eye_hidden : assets.eye}
+                      alt="toggle"
+                    />
+                  </button>
+                </div>
               </div>
 
               <div className={styles.formGroup}>
