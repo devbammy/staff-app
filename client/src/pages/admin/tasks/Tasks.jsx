@@ -237,18 +237,57 @@ const Tasks = () => {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className={styles.pagination}>
+              {/* Prev Button */}
               <button
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
               >
                 Prev
               </button>
-              <span>
-                Page {currentPage} of {totalPages}
-              </span>
+
+              {/* Logic for Page Numbers */}
+              {(() => {
+                const pages = [];
+                const range = 1; // Number of pages to show on either side of current page
+
+                for (let i = 1; i <= totalPages; i++) {
+                  // Show first page, last page, and pages around the current page
+                  if (
+                    i === 1 ||
+                    i === totalPages ||
+                    (i >= currentPage - range && i <= currentPage + range)
+                  ) {
+                    pages.push(
+                      <button
+                        key={i}
+                        onClick={() => setCurrentPage(i)}
+                        className={currentPage === i ? styles.activePage : ''}
+                      >
+                        {i}
+                      </button>,
+                    );
+                  }
+                  // Add ellipsis if there's a gap
+                  else if (
+                    i === currentPage - range - 1 ||
+                    i === currentPage + range + 1
+                  ) {
+                    pages.push(
+                      <span key={`sep-${i}`} style={{ padding: '0 5px' }}>
+                        ...
+                      </span>,
+                    );
+                  }
+                }
+                return pages;
+              })()}
+
+              {/* Next Button */}
               <button
                 disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(p + 1, totalPages))
+                }
               >
                 Next
               </button>

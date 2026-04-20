@@ -102,7 +102,6 @@ const ManageAttendance = () => {
     }
   };
 
-  // === PAGINATION BUTTONS ===
   // === PAGINATION LOGIC ===
   const renderPagination = () => {
     if (totalPages <= 1) return null;
