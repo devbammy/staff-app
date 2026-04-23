@@ -124,7 +124,18 @@ const StaffHeader = () => {
         <button
           className={`btn ${styles.btn}`}
           disabled={isDisabled}
-          onClick={() => actionFn && handleAction(actionFn)}
+          onClick={() => {
+            if (!actionFn) return;
+
+            if (canClockOut) {
+              const confirmLogout = window.confirm(
+                'Are you sure you want to clock out?',
+              );
+              if (!confirmLogout) return;
+            }
+
+            handleAction(actionFn);
+          }}
         >
           <img src={buttonIcon} alt={buttonLabel} />
           <p>{buttonLabel}</p>
