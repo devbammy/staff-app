@@ -5,14 +5,19 @@ import Leave from '../models/Leave.js';
 export const applyLeave = async (req, res) => {
   try {
     const { leaveType, startDate, endDate, reason } = req.body;
-    const { id } = req.params;
 
-    if (!id) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
+    // Identity comes from the authenticated session only, never the URL [SEC-03]
+    const id = req.staff.id;
 
     const start = new Date(startDate);
     const end = new Date(endDate);
+
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid start and end dates are required',
+      });
+    }
 
     if (start > end) {
       return res.status(400).json({

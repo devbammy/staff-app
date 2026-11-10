@@ -37,8 +37,8 @@ export const getMyPayRoll = (id) => {
 };
 
 // leaves
-export const applyForLeave = (id, data) => {
-  return handleResponse(api.post(`/leave/${id}/apply`, data));
+export const applyForLeave = (data) => {
+  return handleResponse(api.post(`/leave/apply`, data));
 };
 export const getMyLeaves = () => {
   return handleResponse(api.get(`/leave/my-leaves`));

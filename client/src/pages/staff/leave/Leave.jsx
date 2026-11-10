@@ -1,14 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useStaffAuth } from '../../../context/StaffAuthContext';
 import { applyForLeave } from '../../../api/staff';
 import StaffHeader from '../../../components/StaffHeader';
 import styles from './leave.module.scss';
 
 const Leave = () => {
   const nav = useNavigate();
-  const { staff } = useStaffAuth();
   const [formData, setFormData] = useState({
     leaveType: '',
     startDate: '',
@@ -38,17 +36,17 @@ const Leave = () => {
     if (dayCount <= 0) return toast.error('Invalid date range selected');
 
     setLoading(true);
-    try {
-      const res = await applyForLeave(staff._id, formData);
-      toast.success(res.message || 'Leave request submitted successfully');
-      nav('/staff/leave-status');
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || 'Failed to submit leave request'
-      );
-    } finally {
-      setLoading(false);
+    // handleResponse never throws, so branch on success (UI-01)
+    const res = await applyForLeave(formData);
+    setLoading(false);
+
+    if (!res.success) {
+      toast.error(res.message || 'Failed to submit leave request');
+      return;
     }
+
+    toast.success(res.message || 'Leave request submitted successfully');
+    nav('/staff/leave-status');
   };
 
   return (
