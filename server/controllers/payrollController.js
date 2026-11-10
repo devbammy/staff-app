@@ -83,10 +83,19 @@ export const markSalaryPaid = async (req, res) => {
   }
 };
 
-// ✅ Get staff payroll history
+// ✅ Get the logged-in staff member's payroll history.
+// Staff may only ever read their own records [SEC-04]. GET /payroll/me ignores
+// params; the legacy GET /payroll/:staffId is allowed only for the caller's own id.
 export const getStaffPayroll = async (req, res) => {
   try {
-    const { staffId } = req.params;
+    const staffId = req.staff.id;
+
+    if (req.params.staffId && req.params.staffId !== String(staffId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only view your own payroll',
+      });
+    }
 
     const payrolls = await Payroll.find({ staff: staffId })
       .populate({

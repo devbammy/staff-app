@@ -41,7 +41,7 @@ const StaffDashboard = () => {
             getMyTasks(),
             getMyLeaves(),
             getMyReviews(),
-            getMyPayRoll(staff?._id),
+            getMyPayRoll(),
             getMyAttendance(),
           ]);
 

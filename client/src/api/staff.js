@@ -32,8 +32,8 @@ export const getMyReviews = () => {
 };
 
 // payroll
-export const getMyPayRoll = (id) => {
-  return handleResponse(api.get(`/payroll/${id}`));
+export const getMyPayRoll = () => {
+  return handleResponse(api.get(`/payroll/me`));
 };
 
 // leaves

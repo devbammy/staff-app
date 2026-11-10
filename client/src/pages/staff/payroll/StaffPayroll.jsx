@@ -20,7 +20,7 @@ const Payroll = () => {
   useEffect(() => {
     const fetchPayrolls = async () => {
       try {
-        const res = await getMyPayRoll(staff._id);
+        const res = await getMyPayRoll();
         if (res.success) {
           setPayrolls(res.data.payrolls || []);
         }

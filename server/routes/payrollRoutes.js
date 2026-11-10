@@ -17,7 +17,9 @@ router.put('/:payrollId/pay', isAdmin, markSalaryPaid);
 router.get('/all', isAdmin, getAllPayrolls);
 router.get('/salary-history', isAdmin, getAllSalaryHistory);
 
-// Staff
+// Staff (own records only) [SEC-04]
+router.get('/me', isStaff, getStaffPayroll);
+// Deprecated: kept for older clients; returns 403 unless :staffId is the caller
 router.get('/:staffId', isStaff, getStaffPayroll);
 
 export default router;
