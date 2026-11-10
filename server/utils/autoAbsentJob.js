@@ -111,75 +111,83 @@ export default function startAutoAbsentJob() {
       });
 
       for (const staff of allStaff) {
-        const staffId = staff._id.toString();
-        const record = recordMap.get(staffId);
+        // Isolate failures per staff member so one bad record can't abort the run [BUG-03]
+        try {
+          const staffId = staff._id.toString();
+          const record = recordMap.get(staffId);
 
-        // 🏖️ Check leave
-        const onLeave = await Leave.findOne({
-          staff: staffId,
-          status: 'approved',
-          startDate: { $lte: endOfDay },
-          endDate: { $gte: startOfDay },
-        });
+          // 🏖️ Check leave
+          const onLeave = await Leave.findOne({
+            staff: staffId,
+            status: 'approved',
+            startDate: { $lte: endOfDay },
+            endDate: { $gte: startOfDay },
+          });
 
-        if (onLeave) {
-          // Optional: create leave record if none exists
+          if (onLeave) {
+            // Optional: create leave record if none exists
+            if (!record) {
+              await Attendance.create({
+                staff: staffId,
+                date: startOfDay,
+                status: 'leave',
+              });
+            }
+            continue;
+          }
+
+          // ✅ Case 1: No record at all → ABSENT
           if (!record) {
             await Attendance.create({
               staff: staffId,
               date: startOfDay,
-              status: 'leave',
+              status: 'absent',
+              salaryDeducted: true,
             });
-          }
-          continue;
-        }
 
-        // ✅ Case 1: No record at all → ABSENT
-        if (!record) {
-          await Attendance.create({
-            staff: staffId,
-            date: startOfDay,
-            status: 'absent',
-            salaryDeducted: true,
-          });
-
-          await handleSalaryDeduction(
-            staffId,
-            startOfDay,
-            500,
-            'Absent (no clock-in)',
-          );
-
-          console.log(`💸 ${staff.name} marked absent (no record).`);
-          continue;
-        }
-
-        // ✅ Case 2: Record exists but NO clock-in → ABSENT
-        if (!record.clockInTime) {
-          await Attendance.findOneAndUpdate(
-            { staff: staffId, date: startOfDay },
-            {
-              $set: {
-                status: 'absent',
-                salaryDeducted: true,
-              },
-            },
-          );
-
-          if (!record.salaryDeducted) {
             await handleSalaryDeduction(
               staffId,
               startOfDay,
               500,
               'Absent (no clock-in)',
             );
+
+            console.log(`💸 ${staff.name} marked absent (no record).`);
+            continue;
           }
 
-          console.log(`💸 ${staff.name} updated to absent.`);
-          continue;
-        }
+          // ✅ Case 2: Record exists but NO clock-in → ABSENT
+          if (!record.clockInTime) {
+            await Attendance.findOneAndUpdate(
+              { staff: staffId, date: startOfDay },
+              {
+                $set: {
+                  status: 'absent',
+                  salaryDeducted: true,
+                },
+              },
+            );
 
-        // ✅ Case 3: Already clocked in → do nothing
+            if (!record.salaryDeducted) {
+              await handleSalaryDeduction(
+                staffId,
+                startOfDay,
+                500,
+                'Absent (no clock-in)',
+              );
+            }
+
+            console.log(`💸 ${staff.name} updated to absent.`);
+            continue;
+          }
+
+          // ✅ Case 3: Already clocked in → do nothing
+        } catch (staffErr) {
+          console.error(
+            `❌ Auto-absent failed for staff ${staff._id} (${staff.name}):`,
+            staffErr,
+          );
+        }
       }
 
       console.log('✅ Auto-absent job completed.');

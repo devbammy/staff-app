@@ -16,9 +16,20 @@ const attendanceSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ['present', 'late', 'absent', 'pending', 'weekend'],
+      enum: ['present', 'late', 'absent', 'pending', 'weekend', 'leave'],
       default: 'pending',
     },
+
+    // Whether a ₦ penalty has already been written to SalaryHistory for this day
+    salaryDeducted: { type: Boolean, default: false },
+
+    // Clock-in geolocation as reported by the device (client-supplied, see SEC-12)
+    location: {
+      lat: Number,
+      lng: Number,
+      accuracy: Number,
+    },
+    isLocationValid: Boolean,
 
     clockInTime: Date,
     clockOutTime: Date,
