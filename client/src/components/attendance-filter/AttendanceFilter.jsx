@@ -45,7 +45,9 @@ const AttendanceFilter = ({
       <select name="status" value={filters.status} onChange={handleChange}>
         <option value="">All Status</option>
         <option value="present">Present</option>
+        <option value="late">Late</option>
         <option value="absent">Absent</option>
+        <option value="leave">On Leave</option>
         <option value="pending">Pending</option>
       </select>
 

@@ -51,7 +51,7 @@ export const clockIn = async (req, res) => {
     clockInOpens.setUTCHours(7, 30, 0, 0); // 08:30 Lagos
 
     const lateStart = new Date(startOfDay);
-    lateStart.setUTCHours(20, 15, 0, 0); // 09:15 Lagos
+    lateStart.setUTCHours(8, 15, 0, 0); // 09:15 Lagos (UTC+1) [BUG-02: was 20:15]
 
     // ⛔ Too early
     if (now < clockInOpens) {
@@ -110,7 +110,7 @@ export const clockIn = async (req, res) => {
 
     // 🟡 Resolve status from time window
     // On time: 08:30–09:14  |  Late: 09:15 onwards
-    const status = now >= lateStart ? 'late' : 'pending';
+    const status = now >= lateStart ? 'late' : 'present';
 
     const attendance = await Attendance.findOneAndUpdate(
       { staff: staffId, date: startOfDay },

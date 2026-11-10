@@ -38,10 +38,13 @@ const MyAttendance = () => {
 
   // Summary logic for a quick snapshot
   const summary = useMemo(() => {
-    const lastFive = attendances.slice(0, 5);
+    const lastSeven = attendances.slice(0, 7);
     return {
-      present: lastFive.filter((r) => r.status === 'present').length,
-      late: lastFive.filter((r) => r.status === 'pending').length, // Assuming pending might mean late/flagged
+      // Late arrivals still attended, so they count toward "present"
+      present: lastSeven.filter(
+        (r) => r.status === 'present' || r.status === 'late',
+      ).length,
+      late: lastSeven.filter((r) => r.status === 'late').length,
     };
   }, [attendances]);
 
