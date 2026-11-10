@@ -45,8 +45,9 @@ export const getMyLeaves = () => {
 };
 
 // attendance
-export const clockIn = () => {
-  return handleResponse(api.post(`/attendance/clock-in`));
+// coords: { lat, lng, accuracy } — required by the server geofence check
+export const clockIn = (coords) => {
+  return handleResponse(api.post(`/attendance/clock-in`, coords));
 };
 export const clockOut = () => {
   return handleResponse(api.post(`/attendance/clock-out`));

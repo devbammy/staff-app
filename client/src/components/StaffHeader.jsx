@@ -13,6 +13,38 @@ import { toast } from 'sonner';
 import Notification from './Notification';
 import styles from './comps.module.scss';
 
+// Resolve the device position for the clock-in geofence check [BUG-01]
+const getCurrentCoords = () =>
+  new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) {
+      reject(new Error('Location is not supported on this device or browser.'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        resolve({
+          lat: coords.latitude,
+          lng: coords.longitude,
+          accuracy: coords.accuracy,
+        }),
+      (err) => {
+        const messages = {
+          1: 'Location permission denied. Allow location access for this site to clock in.',
+          2: 'Your location could not be determined. Check that location services are on.',
+          3: 'Getting your location timed out. Please try again.',
+        };
+        reject(new Error(messages[err.code] || 'Could not get your location.'));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  });
+
+const clockInWithLocation = async () => {
+  const coords = await getCurrentCoords();
+  return clockIn(coords);
+};
+
 const StaffHeader = () => {
   const nav = useNavigate();
   const { logout, staff } = useStaffAuth();
@@ -109,7 +141,11 @@ const StaffHeader = () => {
 
   const buttonIcon = canClockOut ? assets.clockOut : assets.clockIn;
 
-  const actionFn = canClockOut ? clockOut : canClockIn ? clockIn : null;
+  const actionFn = canClockOut
+    ? clockOut
+    : canClockIn
+      ? clockInWithLocation
+      : null;
 
   return (
     <>
