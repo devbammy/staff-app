@@ -9,17 +9,17 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 
 ## Phase 0: Emergency (security and money). Do this before anything else.
 
-- [ ] **SEC-01** Regenerate the Twilio 2FA recovery codes. Delete `client/src/assets/twilio_2FA_recovery_code.txt`. Purge it from history with `git filter-repo` and force-push. *(The owner has to do this. It's destructive, so confirm first.)*
-- [ ] **SEC-02** Untrack `client/.env`, harden both `.gitignore` files, and commit the `.env.example` files.
+- [~] **SEC-01** Deleted `client/src/assets/twilio_2FA_recovery_code.txt` from the tree (21a3859). **Still open (owner):** regenerate the Twilio recovery codes, then purge the file from history with `git filter-repo` and force-push. That step is destructive, so confirm first.
+- [x] **SEC-02** Untrack `client/.env`, harden both `.gitignore` files, and commit the `.env.example` files. (21a3859)
 - [ ] Rotate `JWT_SECRET`, `ADMIN_PASSWORD`, and the Cloudinary keys if anyone outside the core team ever had repo access.
-- [ ] **BUG-01** Send geolocation on clock-in (`StaffHeader.jsx` → `api/staff.js`).
-- [ ] **BUG-02** Fix `lateStart` (`20:15` → `08:15` UTC) and set `present` for on-time arrivals.
-- [ ] **BUG-03** Add `leave` to the Attendance enum. Isolate errors for each staff member in `autoAbsentJob`.
-- [ ] **BUG-11** Add `location`, `isLocationValid`, and `salaryDeducted` to the Attendance schema.
+- [x] **BUG-01** Send geolocation on clock-in (`StaffHeader.jsx` → `api/staff.js`). (b1c7a29)
+- [x] **BUG-02** Fix `lateStart` (`20:15` → `08:15` UTC) and set `present` for on-time arrivals. (d552d6d)
+- [x] **BUG-03** Add `leave` to the Attendance enum. Isolate errors for each staff member in `autoAbsentJob`. (ca01331)
+- [x] **BUG-11** Add `location`, `isLocationValid`, and `salaryDeducted` to the Attendance schema. (ca01331)
 - [ ] Query production for wrongful `absent` records and ₦500 deductions since the geofence release. Agree a backfill plan with HR or Finance. **Don't change money data without sign-off.**
-- [ ] **SEC-03** Leave apply uses `req.staff.id`.
-- [ ] **SEC-04** Payroll read is scoped to the current user (`/payroll/me`).
-- [ ] **SEC-05** Tickets get ownership checks, and the server sets `senderRole`.
+- [x] **SEC-03** Leave apply uses `req.staff.id`. New route `POST /leave/apply`; the old `/:id/apply` path stays as an alias that ignores the param. (493a72a)
+- [x] **SEC-04** Payroll read is scoped to the current user (`/payroll/me`). The legacy `/:staffId` route returns 403 unless the ID is the caller's. (1a027b6)
+- [x] **SEC-05** Tickets get ownership checks, and the server sets `senderRole`. (f5646c5)
 
 **Exit criteria:** staff can clock in. No staff member can read or write another staff member's data. No secrets remain in the repo or its history.
 
@@ -27,12 +27,12 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 
 ### Backend
 - [ ] BUG-04, BUG-05: payroll deductions come from `SalaryHistory` by month. Remove `Staff.deductions`.
-- [ ] BUG-06: split the staff and admin ticket reply routes.
+- [x] BUG-06: split the staff and admin ticket reply routes. Admin replies now use `PUT /tickets/admin/reply/:ticketId`. (f5646c5)
 - [ ] BUG-07, BUG-19: the Task `assignedBy` becomes an ObjectId plus `assignedByRole`. Write a migration for existing rows.
 - [ ] BUG-08: delete the dead `/tasks/teamlead/*` routes.
 - [ ] BUG-09, BUG-10: one `attendancePolicy` plus one `Africa/Lagos` time helper. Run the cron jobs with the `timezone` option.
 - [ ] BUG-12: record who reviewed a leave. Reverse absences and deductions when a leave is approved after the fact.
-- [ ] BUG-13: validate leave dates.
+- [~] BUG-13: validate leave dates. Invalid dates are rejected (493a72a). Still to do: block past dates and check against leave balances.
 - [ ] BUG-14, BUG-15, BUG-17: make `Staff.department` the single source of truth for department membership.
 - [ ] BUG-16: soft-delete or terminate staff instead of hard-deleting.
 - [ ] BUG-18, BUG-20, BUG-21, BUG-22, BUG-23.
@@ -165,4 +165,5 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-10: Phase 0 code fixes on branch `fix/phase-0-emergency`: SEC-02, SEC-03, SEC-04, SEC-05, BUG-01, BUG-02, BUG-03, BUG-06, BUG-11. SEC-01 is partly done (file removed; code regeneration and history purge still open). The leave form also no longer shows false success (UI-01, leave page only). Verified: every server route module imports, and the client lint and build pass for the touched files. Not yet verified against a running database.
 - 2026-11-10: initial audit. Created TASKS.md, CLAUDE.md, docs/AUDIT.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, the README, and the env examples. No app code changed.
