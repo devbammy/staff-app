@@ -1,5 +1,14 @@
 import Ticket from '../models/Ticket.js';
 
+// Staff may only act on tickets they created [SEC-05]
+const isTicketOwner = (ticket, req) =>
+  Boolean(req.staff) && ticket.createdBy?.toString() === String(req.staff.id);
+
+const forbidden = (res) =>
+  res
+    .status(403)
+    .json({ success: false, message: 'Not authorized for this ticket' });
+
 // Create new ticket
 export const createTicket = async (req, res) => {
   try {
@@ -67,7 +76,9 @@ export const getMyTickets = async (req, res) => {
 export const replyTicket = async (req, res) => {
   try {
     const { ticketId } = req.params;
-    const { message, senderRole } = req.body;
+    const { message } = req.body;
+    // Role comes from the authenticated principal, never the body [SEC-05]
+    const senderRole = req.admin ? 'admin' : 'staff';
 
     if (!message)
       return res
@@ -79,6 +90,10 @@ export const replyTicket = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: 'Ticket not found' });
+
+    if (senderRole === 'staff' && !isTicketOwner(ticket, req)) {
+      return forbidden(res);
+    }
 
     ticket.messages.push({ senderRole, message });
     await ticket.save();
@@ -105,6 +120,8 @@ export const resolveTicket = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: 'Ticket not found' });
+
+    if (!isTicketOwner(ticket, req)) return forbidden(res);
 
     if (ticket.status === 'closed')
       return res
@@ -136,6 +153,8 @@ export const closeTicket = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: 'Ticket not found' });
+
+    if (!isTicketOwner(ticket, req)) return forbidden(res);
 
     ticket.status = 'closed';
     await ticket.save();

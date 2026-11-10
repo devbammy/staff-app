@@ -127,7 +127,7 @@ export const getAllTickets = () => {
 };
 
 export const replyTicketAsAdmin = (ticketId, data) => {
-  return handleResponse(api.put(`/tickets/reply/${ticketId}`, data));
+  return handleResponse(api.put(`/tickets/admin/reply/${ticketId}`, data));
 };
 
 // ===================== REPORTS =====================

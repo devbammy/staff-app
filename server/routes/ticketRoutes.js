@@ -21,6 +21,8 @@ router.put('/close/:ticketId', isStaff, closeTicket);
 
 // admin routes
 router.get('/all', isAdmin, getAllTickets);
-router.put('/reply/:ticketId', isAdmin, replyTicket);
+// Separate path: the old duplicate PUT /reply/:ticketId was shadowed by the
+// isStaff route above, so admins could never reply [BUG-06]
+router.put('/admin/reply/:ticketId', isAdmin, replyTicket);
 
 export default router;
