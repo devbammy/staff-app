@@ -2,3 +2,6 @@ node_modules
 .env
 
  
+# Environment files (keep templates)
+.env.*
+!.env.example
