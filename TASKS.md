@@ -1,0 +1,168 @@
+# TASKS.md: StarTech Staff → full HRIS upgrade
+
+This is the working backlog for the session-to-session upgrade. Bug details and fix notes are in [`docs/AUDIT.md`](docs/AUDIT.md), and the target design is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+**Status keys:** `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked (say why)
+**Rules:** work top-down. Finish a phase's "exit criteria" before starting the next phase. Tick boxes in the same commit as the work, and add the date and commit hash to `## Log`.
+
+---
+
+## Phase 0: Emergency (security and money). Do this before anything else.
+
+- [ ] **SEC-01** Regenerate the Twilio 2FA recovery codes. Delete `client/src/assets/twilio_2FA_recovery_code.txt`. Purge it from history with `git filter-repo` and force-push. *(The owner has to do this. It's destructive, so confirm first.)*
+- [ ] **SEC-02** Untrack `client/.env`, harden both `.gitignore` files, and commit the `.env.example` files.
+- [ ] Rotate `JWT_SECRET`, `ADMIN_PASSWORD`, and the Cloudinary keys if anyone outside the core team ever had repo access.
+- [ ] **BUG-01** Send geolocation on clock-in (`StaffHeader.jsx` → `api/staff.js`).
+- [ ] **BUG-02** Fix `lateStart` (`20:15` → `08:15` UTC) and set `present` for on-time arrivals.
+- [ ] **BUG-03** Add `leave` to the Attendance enum. Isolate errors for each staff member in `autoAbsentJob`.
+- [ ] **BUG-11** Add `location`, `isLocationValid`, and `salaryDeducted` to the Attendance schema.
+- [ ] Query production for wrongful `absent` records and ₦500 deductions since the geofence release. Agree a backfill plan with HR or Finance. **Don't change money data without sign-off.**
+- [ ] **SEC-03** Leave apply uses `req.staff.id`.
+- [ ] **SEC-04** Payroll read is scoped to the current user (`/payroll/me`).
+- [ ] **SEC-05** Tickets get ownership checks, and the server sets `senderRole`.
+
+**Exit criteria:** staff can clock in. No staff member can read or write another staff member's data. No secrets remain in the repo or its history.
+
+## Phase 1: Stabilize (fix the remaining audited bugs)
+
+### Backend
+- [ ] BUG-04, BUG-05: payroll deductions come from `SalaryHistory` by month. Remove `Staff.deductions`.
+- [ ] BUG-06: split the staff and admin ticket reply routes.
+- [ ] BUG-07, BUG-19: the Task `assignedBy` becomes an ObjectId plus `assignedByRole`. Write a migration for existing rows.
+- [ ] BUG-08: delete the dead `/tasks/teamlead/*` routes.
+- [ ] BUG-09, BUG-10: one `attendancePolicy` plus one `Africa/Lagos` time helper. Run the cron jobs with the `timezone` option.
+- [ ] BUG-12: record who reviewed a leave. Reverse absences and deductions when a leave is approved after the fact.
+- [ ] BUG-13: validate leave dates.
+- [ ] BUG-14, BUG-15, BUG-17: make `Staff.department` the single source of truth for department membership.
+- [ ] BUG-16: soft-delete or terminate staff instead of hard-deleting.
+- [ ] BUG-18, BUG-20, BUG-21, BUG-22, BUG-23.
+- [ ] SEC-08, SEC-09: admin logout endpoint. Clear cookies with the correct options.
+- [ ] SEC-10, SEC-11: input validation with whitelisted fields on every write endpoint.
+- [ ] SEC-13: `helmet`, rate limiting, a body size limit, and a central JSON error handler.
+- [ ] SEC-14, SEC-15.
+
+### Frontend
+- [ ] UI-01: one `handleResponse` convention. Audit every call site.
+- [ ] UI-02: move the data providers inside the protected layouts.
+- [ ] UI-03 through UI-10.
+- [ ] Remove the unused `@reduxjs/toolkit`, `react-redux`, and `react-hot-toast` packages.
+
+**Exit criteria:** every finding in AUDIT §1–4 is closed or deliberately deferred, with a note.
+
+## Phase 2: Foundation (make it safe to grow)
+
+> **Open decisions.** Record each answer in `docs/DECISIONS.md` before starting the work it affects.
+> - D1: Move to TypeScript (recommended, incrementally, server first)? Or stay on JS with JSDoc?
+> - D2: Stay on MongoDB with transactions (replica set or Atlas)? Or move to PostgreSQL? Payroll and leave ledgers are relational and need ACID. **Recommendation: Postgres + Prisma**, migrated module by module. Staying on Mongo is viable if we use transactions everywhere money moves.
+> - D3: Where does the backend run? Render free tier (sleeps, keep-alive hack) or a paid instance with a separate worker for the cron jobs?
+> - D4: Email provider for notifications (Resend, SES, or Brevo).
+> - D5: Is this one company (StarTech) only, or multi-tenant SaaS later? This changes the data model for every module.
+
+- [ ] Testing: Vitest + Supertest + `mongodb-memory-server` on the server. Vitest + React Testing Library on the client. Write regression tests for every P0 and P1 bug first.
+- [ ] CI with GitHub Actions: lint, typecheck, test, and build on every PR.
+- [ ] Root workspace: `package.json` with npm workspaces and shared scripts (`dev`, `test`, `lint`). Add Prettier and ESLint on the server.
+- [ ] Server restructure: `routes → controllers → services → models`, with validation middleware (zod) and an `AppError` class (see ARCHITECTURE.md).
+- [ ] Auth rebuild:
+  - [ ] A single `User` collection for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern).
+  - [ ] An httpOnly cookie only, plus `GET /auth/me`. No tokens in `localStorage`.
+  - [ ] Password reset by email, forced change on first login, and a password policy.
+  - [ ] Optional 2FA (TOTP) for admin roles.
+  - [ ] Login rate limiting and account lockout.
+- [ ] Audit log: who changed what and when, for every HR or money write. It must be immutable and filterable in the admin UI.
+- [ ] Pagination, sorting, and filtering on every list endpoint. Use a standard response envelope.
+- [ ] Config instead of constants: penalties, attendance windows, office locations, and leave policies stored in a `Settings` collection and editable by HR.
+- [ ] Move the cron jobs to a worker or queue (Agenda, BullMQ, or `node-cron` in a separate process with a lock).
+- [ ] Observability: structured logs (pino), Sentry on both sides, and a `/health` endpoint that checks the database.
+- [ ] Client data layer: TanStack Query, route-based code splitting, and an axios 401 interceptor.
+- [ ] Design system: tokens, plus accessible base components (Button, Input, Select, Modal, Table, Toast, EmptyState) and a responsive layout. *(Decide whether to keep SCSS modules or adopt Tailwind and shadcn/ui.)*
+
+**Exit criteria:** CI is green, there are tests on the core flows, RBAC is in place, and the audit log is live.
+
+## Phase 3: HR modules (what makes it a full HRIS)
+
+Each module ships with: model, migrations, API, validation, tests, UI, permissions, and audit logging.
+
+### 3.1 Core HR / Employee records
+- [ ] Full employee profile: personal details, emergency contacts, next of kin, bank details (encrypted at rest), pension PFA and RSA PIN, tax ID, NHF.
+- [ ] Employment details: job title, grade or level, employment type (full-time, contract, SIWES/intern, part-time), start date, probation end, reporting line (`managerId`), work location.
+- [ ] Employment lifecycle: probation → confirmed → promoted, transferred, suspended → exit. Keep a dated history.
+- [ ] Org chart, generated from reporting lines.
+- [ ] Document vault on Cloudinary or S3: offer letter, ID, certificates, signed policies. Include expiry tracking and per-role visibility.
+- [ ] Employee self-service: update personal fields through an approval request handled by HR.
+- [ ] Bulk import and export (CSV or XLSX).
+
+### 3.2 Attendance and time
+- [ ] Shifts and work schedules (per department or per person), including remote and hybrid days.
+- [ ] Several office geofences, IP allow-listing, and an optional QR kiosk check-in.
+- [ ] Public holiday calendar (Nigeria, editable).
+- [ ] Missed clock-out handling with auto-close plus a flag.
+- [ ] Attendance correction requests: staff submit, the manager or HR approves, and every change is audited.
+- [ ] Overtime tracking.
+- [ ] Timesheets for contract or hourly staff.
+
+### 3.3 Leave management
+- [ ] Leave policies per type: entitlement, accrual (monthly or yearly), carry-over cap, eligibility after probation, gender-specific types (maternity and paternity, per Nigerian Labour Act guidance).
+- [ ] Leave balance ledger: accrual, usage, adjustments, and expiry.
+- [ ] Multi-level approval: line manager → HR.
+- [ ] Working-day calculation that excludes weekends and holidays.
+- [ ] Team leave calendar and clash warnings.
+- [ ] Cancellation and recall flows.
+- [ ] Attachments, such as a sick note.
+
+### 3.4 Payroll
+- [ ] Salary structure: basic, housing, transport, other allowances.
+- [ ] Statutory deductions, configurable and versioned: PAYE (current Nigerian tax law, **with bands confirmed by an accountant**), pension (employee and employer contributions), NHF, NSITF.
+- [ ] Other deductions and earnings: lateness and absence penalties (from policy), loans and advances, bonuses, reimbursements.
+- [ ] Payroll runs: draft → review → approve (finance) → locked. Locked runs can't be edited, only corrected with adjustments.
+- [ ] Payslips as PDF, emailed to staff and downloadable.
+- [ ] Bank payment schedule export.
+- [ ] Payroll reports: by department, statutory remittance summaries.
+
+### 3.5 Performance
+- [ ] Review cycles (quarterly or annual) with templates.
+- [ ] Goals and OKRs per employee, linked to the review.
+- [ ] Competency ratings plus self-review, manager review, and optional 360 peer feedback.
+- [ ] Calibration view for HR.
+- [ ] Performance improvement plans (PIPs).
+- [ ] Connect the existing task and recommendation data as inputs.
+
+### 3.6 Recruitment and onboarding
+- [ ] Job requisitions → approval → posting.
+- [ ] Applicant tracking: pipeline stages, interview scheduling, scorecards.
+- [ ] Offer letter generation.
+- [ ] Onboarding checklists (IT, documents, policy sign-off, buddy) and an employee record created from the hired candidate.
+- [ ] Offboarding checklists: asset return, exit interview, final pay.
+
+### 3.7 Engagement and communication
+- [ ] Announcements with targeting (all staff, a department, a role) and read receipts (existing feature, to be rebuilt).
+- [ ] Email and in-app notification centre, with per-user preferences.
+- [ ] Policy acknowledgement tracking for the HR policy PDFs already in `client/public`.
+- [ ] Helpdesk tickets with categories, assignee, SLA, and internal notes (existing feature, to be rebuilt).
+- [ ] Pulse surveys and anonymous feedback.
+- [ ] Birthdays and work anniversaries.
+
+### 3.8 Assets and expenses
+- [ ] Asset register: laptops and so on, assigned to employees, returned at exit.
+- [ ] Expense claims with receipts → approval → paid through payroll.
+
+### 3.9 Reports and analytics
+- [ ] HR dashboard: headcount, turnover, attendance rate, leave utilisation, payroll cost trends.
+- [ ] Department dashboards for managers.
+- [ ] Exportable reports (XLSX or PDF) and scheduled email reports.
+
+**Exit criteria (per module):** end-to-end tests pass, an HR user can complete the main flow without developer help, and permissions are verified.
+
+## Phase 4: Polish and launch
+- [ ] Mobile-first responsive pass. Consider a PWA for clock-in.
+- [ ] Accessibility audit (WCAG 2.2 AA).
+- [ ] Performance pass: indexes, query plans, bundle size.
+- [ ] Data protection: NDPA (Nigeria Data Protection Act) review, retention policy, data export and deletion requests, encryption of sensitive fields.
+- [ ] Backups and a restore drill.
+- [ ] User guide for HR and staff.
+- [ ] Staging environment, a runbook, and a rollback plan.
+
+---
+
+## Log
+<!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-10: initial audit. Created TASKS.md, CLAUDE.md, docs/AUDIT.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, the README, and the env examples. No app code changed.
