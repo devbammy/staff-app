@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import app from '../app.js';
+import Leave from '../models/Leave.js';
+import Payroll from '../models/Payroll.js';
+import Ticket from '../models/Ticket.js';
+import Attendance from '../models/Attendance.js';
+import { adminCookie, createStaff, staffCookie } from './helpers.js';
+
+describe('SEC-03 leave apply uses the session identity', () => {
+  it('files leave for the caller even when another id is in the URL', async () => {
+    const alice = await createStaff();
+    const bob = await createStaff();
+
+    const res = await request(app)
+      .post(`/api/leave/${bob._id}/apply`)
+      .set('Cookie', staffCookie(alice))
+      .send({
+        leaveType: 'casual leave',
+        startDate: '2030-01-07',
+        endDate: '2030-01-08',
+        reason: 'x',
+      });
+
+    expect(res.status).toBe(201);
+    const leaves = await Leave.find();
+    expect(leaves).toHaveLength(1);
+    expect(leaves[0].staff.toString()).toBe(alice._id.toString());
+  });
+
+  it('rejects invalid dates', async () => {
+    const alice = await createStaff();
+    const res = await request(app)
+      .post('/api/leave/apply')
+      .set('Cookie', staffCookie(alice))
+      .send({ leaveType: 'casual leave', startDate: 'nope', endDate: '' });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('SEC-04 payroll reads are scoped to the caller', () => {
+  it('returns own payroll on /me and 403 for someone else', async () => {
+    const alice = await createStaff();
+    const bob = await createStaff();
+    await Payroll.create({
+      staff: bob._id,
+      month: '2030-01',
+      baseSalary: 1,
+      netSalary: 1,
+    });
+
+    const me = await request(app)
+      .get('/api/payroll/me')
+      .set('Cookie', staffCookie(alice));
+    expect(me.status).toBe(200);
+    expect(me.body.payrolls).toHaveLength(0);
+
+    const other = await request(app)
+      .get(`/api/payroll/${bob._id}`)
+      .set('Cookie', staffCookie(alice));
+    expect(other.status).toBe(403);
+  });
+});
+
+describe('SEC-05 / BUG-06 tickets', () => {
+  const makeTicket = (owner) =>
+    Ticket.create({
+      title: 't',
+      createdBy: owner._id,
+      messages: [{ senderRole: 'staff', message: 'hi' }],
+    });
+
+  it("blocks staff from replying to or closing someone else's ticket", async () => {
+    const alice = await createStaff();
+    const bob = await createStaff();
+    const ticket = await makeTicket(bob);
+
+    for (const path of ['reply', 'resolve', 'close']) {
+      const res = await request(app)
+        .put(`/api/tickets/${path}/${ticket._id}`)
+        .set('Cookie', staffCookie(alice))
+        .send({ message: 'x' });
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it('ignores a client-supplied senderRole', async () => {
+    const bob = await createStaff();
+    const ticket = await makeTicket(bob);
+    await request(app)
+      .put(`/api/tickets/reply/${ticket._id}`)
+      .set('Cookie', staffCookie(bob))
+      .send({ message: 'x', senderRole: 'admin' })
+      .expect(200);
+
+    const saved = await Ticket.findById(ticket._id);
+    expect(saved.messages.at(-1).senderRole).toBe('staff');
+  });
+
+  it('lets an admin reply on the admin route', async () => {
+    const bob = await createStaff();
+    const ticket = await makeTicket(bob);
+    await request(app)
+      .put(`/api/tickets/admin/reply/${ticket._id}`)
+      .set('Cookie', adminCookie())
+      .send({ message: 'on it' })
+      .expect(200);
+
+    const saved = await Ticket.findById(ticket._id);
+    expect(saved.messages.at(-1).senderRole).toBe('admin');
+  });
+});
+
+describe('BUG-03 / BUG-11 attendance schema', () => {
+  it("accepts 'leave' status and keeps location + salaryDeducted", async () => {
+    const alice = await createStaff();
+    const rec = await Attendance.create({
+      staff: alice._id,
+      date: new Date(Date.UTC(2030, 0, 7)),
+      status: 'leave',
+      salaryDeducted: true,
+      location: { lat: 1, lng: 2, accuracy: 3 },
+      isLocationValid: true,
+    });
+    const saved = await Attendance.findById(rec._id).lean();
+    expect(saved.status).toBe('leave');
+    expect(saved.salaryDeducted).toBe(true);
+    expect(saved.location).toEqual({ lat: 1, lng: 2, accuracy: 3 });
+  });
+});
