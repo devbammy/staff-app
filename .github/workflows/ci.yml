@@ -36,7 +36,7 @@ jobs:
       - run: npm run smoke
 
   client:
-    name: Client (lint, build)
+    name: Client (typecheck, lint, tests, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -49,7 +49,9 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run build
         env:
           VITE_BACKEND_URL: https://example.invalid/api
