@@ -62,32 +62,41 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 
 ## Phase 2: Foundation (make it safe to grow)
 
-> **Open decisions.** Record each answer in `docs/DECISIONS.md` before starting the work it affects.
-> - D1: Move to TypeScript (recommended, incrementally, server first)? Or stay on JS with JSDoc?
-> - D2: Stay on MongoDB with transactions (replica set or Atlas)? Or move to PostgreSQL? Payroll and leave ledgers are relational and need ACID. **Recommendation: Postgres + Prisma**, migrated module by module. Staying on Mongo is viable if we use transactions everywhere money moves.
-> - D3: Where does the backend run? Render free tier (sleeps, keep-alive hack) or a paid instance with a separate worker for the cron jobs?
-> - D4: Email provider for notifications (Resend, SES, or Brevo).
-> - D5: Is this one company (StarTech) only, or multi-tenant SaaS later? This changes the data model for every module.
+> **Decisions taken 2026-11-11** (details in `docs/DECISIONS.md`): stay on MongoDB · single company now, tenant-ready for multi-company later · TypeScript everywhere · complete UI overhaul (Tailwind v4 + Radix/shadcn-style components + TanStack Query) · Render free tier stays · Resend later (log-only email until the key is set).
+>
+> **Order:** 2A (server foundation) comes first, so the new UI in 2B is built against the final auth and API shapes instead of being rewired twice.
 
-- [~] Testing: the server harness is done, with regression tests for the P0 and P1 bugs (Phase 1). Still to do: Vitest + React Testing Library on the client, and coverage reporting.
-- [ ] CI with GitHub Actions: lint, typecheck, test, and build on every PR.
-- [ ] Root workspace: `package.json` with npm workspaces and shared scripts (`dev`, `test`, `lint`). Add Prettier and ESLint on the server.
-- [ ] Server restructure: `routes → controllers → services → models`, with validation middleware (zod) and an `AppError` class (see ARCHITECTURE.md).
-- [ ] Auth rebuild:
-  - [ ] A single `User` collection for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern).
-  - [ ] An httpOnly cookie only, plus `GET /auth/me`. No tokens in `localStorage`.
-  - [ ] Password reset by email, forced change on first login, and a password policy.
-  - [ ] Optional 2FA (TOTP) for admin roles.
-  - [ ] Login rate limiting and account lockout.
-- [ ] Audit log: who changed what and when, for every HR or money write. It must be immutable and filterable in the admin UI.
-- [ ] Pagination, sorting, and filtering on every list endpoint. Use a standard response envelope.
-- [ ] Config instead of constants: penalties, attendance windows, office locations, and leave policies stored in a `Settings` collection and editable by HR.
-- [ ] Move the cron jobs to a worker or queue (Agenda, BullMQ, or `node-cron` in a separate process with a lock).
-- [ ] Observability: structured logs (pino), Sentry on both sides, and a `/health` endpoint that checks the database.
-- [ ] Client data layer: TanStack Query, route-based code splitting, and an axios 401 interceptor.
-- [ ] Design system: tokens, plus accessible base components (Button, Input, Select, Modal, Table, Toast, EmptyState) and a responsive layout. *(Decide whether to keep SCSS modules or adopt Tailwind and shadcn/ui.)*
+### 2A: Server foundation
+- [ ] **TypeScript server** (D1): every file converted, `strict` on, run with `tsx` (no build step, so no Render change), `npm run typecheck`. Typed models, typed `req.staff`/`req.admin`, typed services.
+- [ ] Shared `AppError` + async error flow; controllers throw, the error handler formats.
+- [ ] **Tenant-ready data** (D5): `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
+- [ ] **Transactions where money moves** (D2): payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
+- [ ] **Auth rebuild:**
+  - [ ] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.
+  - [ ] An httpOnly cookie only, plus `GET /auth/me`. Stop returning tokens in the body; no tokens in `localStorage` (SEC-07).
+  - [ ] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
+  - [ ] Account lockout after repeated failures (rate limiting is done).
+  - [ ] Optional TOTP 2FA for admin roles.
+- [ ] **Email service** (D4): a provider interface with a log-only default and a Resend provider enabled by `RESEND_API_KEY`.
+- [ ] **Audit log:** who changed what and when, for every HR or money write. Append-only, with an admin API to filter it.
+- [ ] **Pagination, sorting and filtering** on every list endpoint, with a standard `{ data, meta }` envelope.
+- [ ] **Settings collection:** attendance windows, penalties, office geofences and leave rules, editable by HR, replacing the constants in `config/*Policy.js`.
+- [ ] **Jobs on the free tier** (D3): a boot-time catch-up for missed absent and weekend runs, plus a run lock so two overlapping runs can't double-process.
+- [ ] Observability: structured logs (pino) and a `/api/health` endpoint that checks the database. Sentry is optional later.
+- [ ] Server ESLint + Prettier; a root `package.json` with workspace scripts (`dev`, `test`, `lint`, `typecheck`).
+- [ ] **CI** (GitHub Actions): typecheck, lint, test and build for both apps on every PR. Committed now; it starts running once the branch is pushed.
 
-**Exit criteria:** CI is green, there are tests on the core flows, RBAC is in place, and the audit log is live.
+### 2B: UI overhaul (D6)
+- [ ] **Design direction:** a new visual language (type, colour, spacing, motion, light and dark themes) that looks nothing like the current UI. Show it to the owner for sign-off on the shell and two key screens before rebuilding the rest.
+- [ ] **Client foundation:** TypeScript, Tailwind v4, Radix-based component library in `src/components/ui`, TanStack Query data layer, React Hook Form + zod, route-level code splitting, and a typed API client generated from the server's zod schemas where possible.
+- [ ] **App shell:** collapsible sidebar, top bar, command palette (⌘K), notification centre, responsive mobile navigation and a role-aware menu.
+- [ ] **Screens rebuilt** (same URLs): auth (staff and admin login, forgot password) · staff (dashboard, attendance with clock-in, tasks, leave, payroll, reviews, tickets, reports, profile, rules) · team lead (dashboard, tasks, notifications) · admin (dashboard, staff, departments, attendance, tasks, leave, payroll and salary history, reviews, tickets, reports, announcements, insights, audit log, settings).
+- [ ] Accessibility (UI-12): keyboard navigation, focus states, labelled controls, real buttons, accessible dialogs in place of `window.confirm`.
+- [ ] Client tests: Vitest + React Testing Library on core flows (login, clock-in, leave apply, payroll generate).
+- [ ] Remove SCSS modules, iconsax, Chart.js and the old pages once nothing uses them.
+- [ ] Landing page (UI-11): an honest internal-portal entry page in the new design. **The owner approves the copy.**
+
+**Exit criteria:** CI is green, both apps are TypeScript, RBAC and the audit log are live, every screen runs on the new UI, and the old UI code is gone.
 
 ## Phase 3: HR modules (what makes it a full HRIS)
 
