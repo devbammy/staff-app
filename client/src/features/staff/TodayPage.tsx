@@ -5,7 +5,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { EmptyState, ErrorNote, Skeleton, Surface, SurfaceHeader } from '@/components/ui/misc';
+import {
+  EmptyState,
+  ErrorNote,
+  Skeleton,
+  Surface,
+  SurfaceHeader,
+} from '@/components/ui/misc';
 import { DayRibbon } from '@/features/attendance/DayRibbon';
 import {
   useAttendancePolicy,
@@ -48,7 +54,9 @@ const ClockPanel = () => {
   const clockOut = useClockOut();
   const [confirmOut, setConfirmOut] = useState(false);
 
-  const record = mine.data?.attendances.find((a) => a.date.slice(0, 10) === policy.data?.workDate);
+  const record = mine.data?.attendances.find(
+    (a) => a.date.slice(0, 10) === policy.data?.workDate,
+  );
   const state = today.data;
   const w = policy.data;
 
@@ -61,7 +69,12 @@ const ClockPanel = () => {
     );
   }
   if (today.isError || policy.isError || !state || !w) {
-    return <ErrorNote error={today.error ?? policy.error} onRetry={() => (today.refetch(), policy.refetch())} />;
+    return (
+      <ErrorNote
+        error={today.error ?? policy.error}
+        onRetry={() => (today.refetch(), policy.refetch())}
+      />
+    );
   }
 
   const onClockIn = () =>
@@ -92,7 +105,8 @@ const ClockPanel = () => {
     headline = "You're on approved leave today.";
   } else if (state.status === 'absent') {
     headline = "You've been marked absent today.";
-    detail = 'If you were on leave or this is wrong, raise it with HR from the help desk.';
+    detail =
+      'If you were on leave or this is wrong, raise it with HR from the help desk.';
   } else if (record?.clockInTime) {
     headline = `Clocked in at ${formatTime(record.clockInTime)}`;
     detail = record.clockOutTime
@@ -102,7 +116,9 @@ const ClockPanel = () => {
         : 'On time.';
   } else if (state.canClockIn) {
     const late = now >= new Date(w.window.lateAt);
-    headline = late ? `Clock in by ${w.times.clockInCloses}` : `Clock in by ${w.times.lateAfter} to be on time`;
+    headline = late
+      ? `Clock in by ${w.times.clockInCloses}`
+      : `Clock in by ${w.times.lateAfter} to be on time`;
     detail = late
       ? `It's after ${w.times.lateAfter}, so clocking in now counts as late (${formatNaira(w.penalties.late)} deduction).`
       : null;
@@ -124,18 +140,29 @@ const ClockPanel = () => {
           {detail ? <p className="text-sm text-muted">{detail}</p> : null}
         </div>
         {state.canClockIn ? (
-          <Button variant="primary" size="lg" className="w-full sm:w-auto" loading={clockIn.isPending} onClick={onClockIn}>
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full sm:w-auto"
+            loading={clockIn.isPending}
+            onClick={onClockIn}
+          >
             Clock in
           </Button>
         ) : state.canClockOut ? (
-          <Button size="lg" className="w-full sm:w-auto" onClick={() => setConfirmOut(true)}>
+          <Button
+            size="lg"
+            className="w-full sm:w-auto"
+            onClick={() => setConfirmOut(true)}
+          >
             Clock out
           </Button>
         ) : null}
       </div>
       {state.canClockIn ? (
         <p className="text-sm text-muted">
-          Clock-in uses your location. It works within {w.offices[0]?.radiusMeters ?? 1000} m of{' '}
+          Clock-in uses your location. It works within{' '}
+          {w.offices[0]?.radiusMeters ?? 1000} m of{' '}
           {w.offices.length > 1 ? 'any StarTech office' : 'the office'}.
         </p>
       ) : null}
@@ -169,7 +196,8 @@ const NeedsYou = () => {
   }, [tasks.data, leaves.data, notes.data]);
 
   const loading = tasks.isPending || leaves.isPending || notes.isPending;
-  const empty = !loading && !items.open.length && !items.pending.length && !items.unread.length;
+  const empty =
+    !loading && !items.open.length && !items.pending.length && !items.unread.length;
   const todayKey = lagosNow().dateKey;
 
   return (
@@ -181,12 +209,17 @@ const NeedsYou = () => {
           <Skeleton className="h-5 w-1/2" />
         </div>
       ) : empty ? (
-        <EmptyState title="You're all caught up">New tasks and announcements will show up here.</EmptyState>
+        <EmptyState title="You're all caught up">
+          New tasks and announcements will show up here.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {items.unread.map((n) => (
             <li key={n._id}>
-              <Link to="/staff/announcements" className="flex items-start gap-3 px-5 py-3.5 hover:bg-surface-2">
+              <Link
+                to="/staff/announcements"
+                className="flex items-start gap-3 px-5 py-3.5 hover:bg-surface-2"
+              >
                 <Megaphone className="mt-0.5 size-4 shrink-0 text-adire" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-[560]">{n.title}</span>
@@ -199,12 +232,19 @@ const NeedsYou = () => {
             const overdue = t.dueDate && t.dueDate.slice(0, 10) < todayKey;
             return (
               <li key={t._id}>
-                <Link to="/staff/tasks" className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
+                <Link
+                  to="/staff/tasks"
+                  className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
+                >
                   <ListChecks className="size-4 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-[560]">{t.title}</span>
-                    <span className={overdue ? 'text-sm text-absent' : 'text-sm text-muted'}>
-                      {t.dueDate ? `${overdue ? 'Was due' : 'Due'} ${formatWorkDate(t.dueDate)}` : 'No due date'}
+                    <span
+                      className={overdue ? 'text-sm text-absent' : 'text-sm text-muted'}
+                    >
+                      {t.dueDate
+                        ? `${overdue ? 'Was due' : 'Due'} ${formatWorkDate(t.dueDate)}`
+                        : 'No due date'}
                       {t.assignedByName ? `, from ${t.assignedByName}` : ''}
                     </span>
                   </span>
@@ -215,7 +255,10 @@ const NeedsYou = () => {
           })}
           {items.pending.map((l) => (
             <li key={l._id}>
-              <Link to="/staff/leave" className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
+              <Link
+                to="/staff/leave"
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
+              >
                 <CalendarDays className="size-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-[560]">{sentence(l.leaveType)}</span>
@@ -266,7 +309,10 @@ const ThisMonth = () => {
         id="this-month"
         title="This month"
         action={
-          <Link to="/staff/my-attendance" className="inline-flex items-center text-sm text-adire hover:underline">
+          <Link
+            to="/staff/my-attendance"
+            className="inline-flex items-center text-sm text-adire hover:underline"
+          >
             History
             <ChevronRight className="size-4" aria-hidden />
           </Link>
@@ -279,10 +325,17 @@ const ThisMonth = () => {
       ) : (
         <div className="flex flex-col gap-5 p-5">
           {/* Proportion bar: the month at a glance */}
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden>
+          <div
+            className="flex h-2.5 overflow-hidden rounded-full bg-ink/[0.06]"
+            aria-hidden
+          >
             {rows.map((r) =>
               r.value ? (
-                <div key={r.status} className={tone[r.status]} style={{ width: `${(r.value / total) * 100}%` }} />
+                <div
+                  key={r.status}
+                  className={tone[r.status]}
+                  style={{ width: `${(r.value / total) * 100}%` }}
+                />
               ) : null,
             )}
           </div>
@@ -305,7 +358,8 @@ const ThisMonth = () => {
           </div>
           {deductions.data?.items.length ? (
             <p className="-mt-3 text-sm text-muted">
-              {plural(deductions.data.items.length, 'penalty', 'penalties')} from late or missed clock-ins.
+              {plural(deductions.data.items.length, 'penalty', 'penalties')} from late or
+              missed clock-ins.
             </p>
           ) : null}
         </div>

@@ -33,5 +33,8 @@ export const initTheme = () => {
   applyTheme();
   window
     .matchMedia('(prefers-color-scheme: dark)')
-    .addEventListener('change', () => getThemeChoice() === 'system' && applyTheme('system'));
+    .addEventListener(
+      'change',
+      () => getThemeChoice() === 'system' && applyTheme('system'),
+    );
 };

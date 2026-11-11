@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/shell/AppShell';
 import { homeFor } from '@/components/shell/nav';
@@ -12,11 +12,15 @@ import {
 } from '@/features/auth/pages';
 import type { Permission, Session } from '@/lib/types';
 
-const TodayPage = lazy(() => import('@/features/staff/TodayPage').then((m) => ({ default: m.TodayPage })));
+const TodayPage = lazy(() =>
+  import('@/features/staff/TodayPage').then((m) => ({ default: m.TodayPage })),
+);
 const OverviewPage = lazy(() =>
   import('@/features/admin/OverviewPage').then((m) => ({ default: m.OverviewPage })),
 );
-const Placeholder = lazy(() => import('./Placeholder').then((m) => ({ default: m.Placeholder })));
+const Placeholder = lazy(() =>
+  import('./Placeholder').then((m) => ({ default: m.Placeholder })),
+);
 
 const PageFallback = () => (
   <div className="flex flex-col gap-4" aria-busy>
@@ -34,8 +38,14 @@ const RequireSession = () => {
   useSessionEvents();
   const { data: session, isPending } = useSession();
   const location = useLocation();
-  if (isPending) return <div className="p-8"><PageFallback /></div>;
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (isPending)
+    return (
+      <div className="p-8">
+        <PageFallback />
+      </div>
+    );
+  if (!session)
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (session.mustChangePassword) return <Navigate to="/change-password" replace />;
   return <Outlet />;
 };
@@ -45,6 +55,19 @@ const Gate = ({ allow }: { allow: (s: Session) => boolean }) => {
   const { data: session } = useSession();
   if (!session) return null;
   return allow(session) ? <Outlet /> : <Navigate to={homeFor(session)} replace />;
+};
+
+/** A lazily loaded screen: page(() => import('…'), 'ExportName') */
+const page = <M extends Record<string, unknown>>(
+  load: () => Promise<M>,
+  name: keyof M,
+) => {
+  const C = lazy(() => load().then((m) => ({ default: m[name] as ComponentType })));
+  return (
+    <Lazy>
+      <C />
+    </Lazy>
+  );
 };
 
 const perm = (p: Permission) => (s: Session) => can(s, p);
@@ -72,19 +95,77 @@ export const router = createBrowserRouter([
           {
             element: <Gate allow={isEmployee} />,
             children: [
-              { path: '/staff', element: <Lazy><TodayPage /></Lazy> },
-              { path: '/staff/tasks', element: soon('Tasks') },
-              { path: '/staff/my-attendance', element: soon('Attendance') },
-              { path: '/staff/leave', element: soon('Leave') },
-              { path: '/staff/leave-status', element: <Navigate to="/staff/leave" replace /> },
-              { path: '/staff/payroll', element: soon('Pay') },
-              { path: '/staff/reviews', element: soon('Reviews') },
-              { path: '/staff/tickets', element: soon('Help desk') },
-              { path: '/staff/tickets/:id', element: soon('Help desk') },
-              { path: '/staff/my-reports', element: soon('Reports') },
-              { path: '/staff/rules', element: soon('Policies') },
-              { path: '/staff/announcements', element: soon('Announcements') },
-              { path: '/staff/profile', element: soon('Profile') },
+              {
+                path: '/staff',
+                element: (
+                  <Lazy>
+                    <TodayPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: '/staff/tasks',
+                element: page(() => import('@/features/staff/TasksPage'), 'TasksPage'),
+              },
+              {
+                path: '/staff/my-attendance',
+                element: page(
+                  () => import('@/features/staff/AttendancePage'),
+                  'AttendancePage',
+                ),
+              },
+              {
+                path: '/staff/leave',
+                element: page(() => import('@/features/staff/LeavePage'), 'LeavePage'),
+              },
+              {
+                path: '/staff/leave-status',
+                element: <Navigate to="/staff/leave" replace />,
+              },
+              {
+                path: '/staff/payroll',
+                element: page(() => import('@/features/staff/PayPage'), 'PayPage'),
+              },
+              {
+                path: '/staff/reviews',
+                element: page(
+                  () => import('@/features/staff/ReviewsPage'),
+                  'ReviewsPage',
+                ),
+              },
+              {
+                path: '/staff/tickets',
+                element: page(
+                  () => import('@/features/helpdesk/StaffHelpDeskPage'),
+                  'StaffHelpDeskPage',
+                ),
+              },
+              {
+                path: '/staff/tickets/:id',
+                element: page(
+                  () => import('@/features/helpdesk/StaffHelpDeskPage'),
+                  'StaffTicketPage',
+                ),
+              },
+              {
+                path: '/staff/my-reports',
+                element: page(() => import('@/features/staff/MorePages'), 'ReportsPage'),
+              },
+              {
+                path: '/staff/rules',
+                element: page(() => import('@/features/staff/MorePages'), 'PoliciesPage'),
+              },
+              {
+                path: '/staff/announcements',
+                element: page(
+                  () => import('@/features/staff/MorePages'),
+                  'AnnouncementsPage',
+                ),
+              },
+              {
+                path: '/staff/profile',
+                element: page(() => import('@/features/staff/MorePages'), 'ProfilePage'),
+              },
             ],
           },
           {
@@ -98,20 +179,82 @@ export const router = createBrowserRouter([
           {
             element: <Gate allow={(s) => s.isAdmin} />,
             children: [
-              { path: '/admin', element: <Lazy><OverviewPage /></Lazy> },
-              { element: <Gate allow={perm('staff:read')} />, children: [{ path: '/admin/staff', element: soon('People') }, { path: '/admin/add-staff', element: <Navigate to="/admin/staff?new=1" replace /> }] },
-              { element: <Gate allow={perm('departments:manage')} />, children: [{ path: '/admin/departments', element: soon('Departments') }] },
-              { element: <Gate allow={perm('attendance:read')} />, children: [{ path: '/admin/manage-attendance', element: soon('Attendance') }] },
-              { element: <Gate allow={perm('leave:approve')} />, children: [{ path: '/admin/leaves', element: soon('Leave requests') }] },
-              { element: <Gate allow={perm('payroll:read')} />, children: [{ path: '/admin/payroll', element: soon('Payroll') }, { path: '/admin/salary-history', element: <Navigate to="/admin/payroll?tab=deductions" replace /> }] },
-              { element: <Gate allow={perm('reviews:manage')} />, children: [{ path: '/admin/reviews', element: soon('Reviews') }] },
-              { element: <Gate allow={perm('tasks:manage')} />, children: [{ path: '/admin/tasks', element: soon('Tasks') }] },
-              { element: <Gate allow={perm('tickets:manage')} />, children: [{ path: '/admin/manage-tickets', element: soon('Help desk') }] },
-              { element: <Gate allow={perm('announcements:manage')} />, children: [{ path: '/admin/notification', element: soon('Announcements') }] },
-              { element: <Gate allow={perm('reports:read')} />, children: [{ path: '/admin/manage-reports', element: soon('Reports') }] },
-              { element: <Gate allow={perm('insights:read')} />, children: [{ path: '/admin/recommendations', element: soon('Insights') }] },
-              { element: <Gate allow={perm('audit:read')} />, children: [{ path: '/admin/audit-log', element: soon('Audit log') }] },
-              { element: <Gate allow={perm('settings:manage')} />, children: [{ path: '/admin/settings', element: soon('Settings') }] },
+              {
+                path: '/admin',
+                element: (
+                  <Lazy>
+                    <OverviewPage />
+                  </Lazy>
+                ),
+              },
+              {
+                element: <Gate allow={perm('staff:read')} />,
+                children: [
+                  { path: '/admin/staff', element: soon('People') },
+                  {
+                    path: '/admin/add-staff',
+                    element: <Navigate to="/admin/staff?new=1" replace />,
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('departments:manage')} />,
+                children: [{ path: '/admin/departments', element: soon('Departments') }],
+              },
+              {
+                element: <Gate allow={perm('attendance:read')} />,
+                children: [
+                  { path: '/admin/manage-attendance', element: soon('Attendance') },
+                ],
+              },
+              {
+                element: <Gate allow={perm('leave:approve')} />,
+                children: [{ path: '/admin/leaves', element: soon('Leave requests') }],
+              },
+              {
+                element: <Gate allow={perm('payroll:read')} />,
+                children: [
+                  { path: '/admin/payroll', element: soon('Payroll') },
+                  {
+                    path: '/admin/salary-history',
+                    element: <Navigate to="/admin/payroll?tab=deductions" replace />,
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('reviews:manage')} />,
+                children: [{ path: '/admin/reviews', element: soon('Reviews') }],
+              },
+              {
+                element: <Gate allow={perm('tasks:manage')} />,
+                children: [{ path: '/admin/tasks', element: soon('Tasks') }],
+              },
+              {
+                element: <Gate allow={perm('tickets:manage')} />,
+                children: [{ path: '/admin/manage-tickets', element: soon('Help desk') }],
+              },
+              {
+                element: <Gate allow={perm('announcements:manage')} />,
+                children: [
+                  { path: '/admin/notification', element: soon('Announcements') },
+                ],
+              },
+              {
+                element: <Gate allow={perm('reports:read')} />,
+                children: [{ path: '/admin/manage-reports', element: soon('Reports') }],
+              },
+              {
+                element: <Gate allow={perm('insights:read')} />,
+                children: [{ path: '/admin/recommendations', element: soon('Insights') }],
+              },
+              {
+                element: <Gate allow={perm('audit:read')} />,
+                children: [{ path: '/admin/audit-log', element: soon('Audit log') }],
+              },
+              {
+                element: <Gate allow={perm('settings:manage')} />,
+                children: [{ path: '/admin/settings', element: soon('Settings') }],
+              },
             ],
           },
           { path: '*', element: soon('Page not found') },

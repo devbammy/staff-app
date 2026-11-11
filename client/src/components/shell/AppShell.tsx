@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Command } from 'cmdk';
-import { LogOut, Menu as MenuIcon, Monitor, Moon, MoreHorizontal, Search, SunMedium } from 'lucide-react';
+import {
+  LogOut,
+  Menu as MenuIcon,
+  Monitor,
+  Moon,
+  MoreHorizontal,
+  Search,
+  SunMedium,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/misc';
@@ -45,7 +53,13 @@ const NavItemLink = ({ item, onClick }: { item: NavItem; onClick?: () => void })
   </NavLink>
 );
 
-const NavList = ({ session, onNavigate }: { session: Session; onNavigate?: () => void }) => (
+const NavList = ({
+  session,
+  onNavigate,
+}: {
+  session: Session;
+  onNavigate?: () => void;
+}) => (
   <nav aria-label="Main" className="flex flex-col gap-6">
     {navFor(session).map((group) => (
       <div key={group.label} className="flex flex-col gap-0.5">
@@ -157,7 +171,9 @@ const CommandPalette = ({
             className="h-10 w-full rounded-control border border-line bg-surface px-3 outline-none focus:border-adire"
           />
           <Command.List className="max-h-[50vh] overflow-y-auto">
-            <Command.Empty className="px-3 py-6 text-sm text-muted">No matching page.</Command.Empty>
+            <Command.Empty className="px-3 py-6 text-sm text-muted">
+              No matching page.
+            </Command.Empty>
             {groups.map((g) => (
               <Command.Group
                 key={g.label}
@@ -233,7 +249,9 @@ export const AppShell = () => {
         >
           <Search className="size-4" aria-hidden />
           Go to
-          <kbd className="ml-auto rounded border border-line px-1.5 text-[11px]">Ctrl K</kbd>
+          <kbd className="ml-auto rounded border border-line px-1.5 text-[11px]">
+            Ctrl K
+          </kbd>
         </button>
         <NavList session={session} />
       </aside>
@@ -269,7 +287,10 @@ export const AppShell = () => {
 
         <main
           id="main"
-          className={cn('mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8', hasTabs && 'pb-28 lg:pb-8')}
+          className={cn(
+            'mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8',
+            hasTabs && 'pb-28 lg:pb-8',
+          )}
         >
           <Outlet />
         </main>
@@ -314,7 +335,11 @@ export const AppShell = () => {
         </DialogContent>
       </Dialog>
 
-      <CommandPalette session={session} open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <CommandPalette
+        session={session}
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+      />
     </div>
   );
 };

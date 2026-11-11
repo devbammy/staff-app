@@ -57,9 +57,11 @@ export const formatNaira = (n: number | null | undefined) =>
 /** 'YYYY-MM' → 'October 2030' */
 export const formatMonthKey = (key: string) => {
   const [y, m] = key.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(y, m - 1, 1)),
-  );
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
 };
 
 /** Lagos calendar parts for now (or an instant). */
@@ -99,10 +101,12 @@ export const daysBetween = (start: DateLike, end: DateLike) => {
   return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
 };
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
 
 /** 'annual leave' → 'Annual leave' (sentence case, not title case) */
-export const sentence = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
+export const sentence = (s?: string) =>
+  s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
 
 /** Work-date range: '15 Nov 2030' for one day, else '15 Nov to 19 Nov 2030' */
 export const formatRange = (start: DateLike, end: DateLike) => {
@@ -125,3 +129,7 @@ export const formatWhen = (v: DateLike) => {
   if (key === yesterday) return `yesterday at ${formatTime(date)}`;
   return formatDate(date);
 };
+
+/** Review period: '2030-01' → 'January 2030', 'Q1-2030' → 'Q1 2030' */
+export const periodLabel = (p: string) =>
+  /^\d{4}-\d{2}$/.test(p) ? formatMonthKey(p) : p.replace('-', ' ');

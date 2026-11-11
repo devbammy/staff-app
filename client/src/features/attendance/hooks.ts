@@ -41,9 +41,12 @@ export const useDayAttendance = (date: string, enabled = true) =>
   useQuery({
     queryKey: attendanceKeys.day(date),
     queryFn: () =>
-      api.get<{ attendances: AttendanceRecord[]; count: number }>('/attendance/attendances', {
-        date,
-      }),
+      api.get<{ attendances: AttendanceRecord[]; count: number }>(
+        '/attendance/attendances',
+        {
+          date,
+        },
+      ),
     enabled,
     refetchInterval: 60_000,
   });
@@ -57,13 +60,24 @@ const geolocationMessages: Record<number, string> = {
 const currentPosition = () =>
   new Promise<{ lat: number; lng: number; accuracy: number }>((resolve, reject) => {
     if (!('geolocation' in navigator)) {
-      reject(new Error("This browser can't share your location, so clock-in isn't possible here."));
+      reject(
+        new Error(
+          "This browser can't share your location, so clock-in isn't possible here.",
+        ),
+      );
       return;
     }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) =>
-        resolve({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
-      (err) => reject(new Error(geolocationMessages[err.code] ?? "Your location couldn't be read.")),
+        resolve({
+          lat: coords.latitude,
+          lng: coords.longitude,
+          accuracy: coords.accuracy,
+        }),
+      (err) =>
+        reject(
+          new Error(geolocationMessages[err.code] ?? "Your location couldn't be read."),
+        ),
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
     );
   });

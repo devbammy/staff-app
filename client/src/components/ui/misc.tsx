@@ -86,13 +86,23 @@ export const SurfaceHeader = ({
   </div>
 );
 
-export const ErrorNote = ({ error, onRetry }: { error: unknown; onRetry?: () => void }) => (
+export const ErrorNote = ({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry?: () => void;
+}) => (
   <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-4 text-sm">
     <span className="text-absent">
       {error instanceof Error ? error.message : 'Something went wrong.'}
     </span>
     {onRetry ? (
-      <button type="button" onClick={onRetry} className="font-[560] text-adire hover:underline">
+      <button
+        type="button"
+        onClick={onRetry}
+        className="font-[560] text-adire hover:underline"
+      >
         Try again
       </button>
     ) : null}

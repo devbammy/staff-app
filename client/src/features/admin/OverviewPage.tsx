@@ -3,7 +3,14 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Inbox, Wallet } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Avatar, EmptyState, ErrorNote, Skeleton, Surface, SurfaceHeader } from '@/components/ui/misc';
+import {
+  Avatar,
+  EmptyState,
+  ErrorNote,
+  Skeleton,
+  Surface,
+  SurfaceHeader,
+} from '@/components/ui/misc';
 import { StatusBadge } from '@/components/ui/badge';
 import { DayRibbon, type Arrival } from '@/features/attendance/DayRibbon';
 import { useAttendancePolicy, useDayAttendance } from '@/features/attendance/hooks';
@@ -35,7 +42,9 @@ const previousMonthKey = () => {
 };
 
 const nameOf = (ref: unknown) =>
-  typeof ref === 'object' && ref && 'name' in ref ? String((ref as { name: string }).name) : 'Unknown';
+  typeof ref === 'object' && ref && 'name' in ref
+    ? String((ref as { name: string }).name)
+    : 'Unknown';
 
 const TodayAtWork = () => {
   const { data: session } = useSession();
@@ -46,25 +55,37 @@ const TodayAtWork = () => {
   const day = useDayAttendance(date, canSee);
   const staff = useQuery({
     queryKey: ['admin', 'staff', 'all'],
-    queryFn: async () => (await api.get<{ staff: Staff[] }>('/admin/get-all-staff')).staff,
+    queryFn: async () =>
+      (await api.get<{ staff: Staff[] }>('/admin/get-all-staff')).staff,
     enabled: can(session, 'staff:read'),
   });
 
   const { arrivals, late, notIn, onLeave } = useMemo(() => {
     const records = day.data?.attendances ?? [];
     const byStaff = new Map(
-      records.map((r) => [typeof r.staff === 'object' && r.staff ? r.staff._id : String(r.staff), r]),
+      records.map((r) => [
+        typeof r.staff === 'object' && r.staff ? r.staff._id : String(r.staff),
+        r,
+      ]),
     );
     const arrivals: Arrival[] = records
       .filter((r) => r.clockInTime)
-      .map((r) => ({ at: r.clockInTime!, status: r.status === 'late' ? 'late' : 'present' }));
+      .map((r) => ({
+        at: r.clockInTime!,
+        status: r.status === 'late' ? 'late' : 'present',
+      }));
     const everyone = (staff.data ?? []).filter((s) => s.role !== 'admin');
     const notIn = everyone.filter((s) => {
       const r = byStaff.get(s._id);
       return !r || (!r.clockInTime && r.status !== 'leave');
     });
     const onLeave = records.filter((r) => r.status === 'leave').length;
-    return { arrivals, late: arrivals.filter((a) => a.status === 'late').length, notIn, onLeave };
+    return {
+      arrivals,
+      late: arrivals.filter((a) => a.status === 'late').length,
+      notIn,
+      onLeave,
+    };
   }, [day.data, staff.data]);
 
   if (!canSee) return null;
@@ -78,9 +99,14 @@ const TodayAtWork = () => {
       {policy.isPending || day.isPending ? (
         <Skeleton className="h-32 w-full" />
       ) : policy.isError || day.isError ? (
-        <ErrorNote error={policy.error ?? day.error} onRetry={() => (policy.refetch(), day.refetch())} />
+        <ErrorNote
+          error={policy.error ?? day.error}
+          onRetry={() => (policy.refetch(), day.refetch())}
+        />
       ) : policy.data.isWeekend ? (
-        <p className="text-lg font-bold">It's the weekend. Attendance isn't tracked today.</p>
+        <p className="text-lg font-bold">
+          It's the weekend. Attendance isn't tracked today.
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
           {/* Counts read as a sentence-like row above the ribbon */}
@@ -133,7 +159,9 @@ const TodayAtWork = () => {
               </li>
             ))}
             {notIn.length > 12 ? (
-              <li className="flex h-8 items-center px-2 text-sm text-muted">and {notIn.length - 12} more</li>
+              <li className="flex h-8 items-center px-2 text-sm text-muted">
+                and {notIn.length - 12} more
+              </li>
             ) : null}
           </ul>
         </div>
@@ -147,12 +175,22 @@ const NeedsDecision = () => {
   const prev = previousMonthKey();
   const leaves = useQuery({
     queryKey: ['admin', 'leave', 'pending'],
-    queryFn: () => api.get<{ leaves: Leave[]; meta: PageMeta }>('/leave/all', { status: 'pending', page: 1, limit: 5 }),
+    queryFn: () =>
+      api.get<{ leaves: Leave[]; meta: PageMeta }>('/leave/all', {
+        status: 'pending',
+        page: 1,
+        limit: 5,
+      }),
     enabled: can(session, 'leave:approve'),
   });
   const tickets = useQuery({
     queryKey: ['admin', 'tickets', 'open'],
-    queryFn: () => api.get<{ tickets: Ticket[]; meta: PageMeta }>('/tickets/all', { status: 'open', page: 1, limit: 3 }),
+    queryFn: () =>
+      api.get<{ tickets: Ticket[]; meta: PageMeta }>('/tickets/all', {
+        status: 'open',
+        page: 1,
+        limit: 3,
+      }),
     enabled: can(session, 'tickets:manage'),
   });
   const payroll = useQuery({
@@ -160,16 +198,27 @@ const NeedsDecision = () => {
     queryFn: async () => {
       const [all, pending, staff] = await Promise.all([
         api.get<{ meta: PageMeta }>('/payroll/all', { month: prev, page: 1, limit: 1 }),
-        api.get<{ meta: PageMeta; payrolls: Payroll[] }>('/payroll/all', { month: prev, status: 'pending', page: 1, limit: 1 }),
+        api.get<{ meta: PageMeta; payrolls: Payroll[] }>('/payroll/all', {
+          month: prev,
+          status: 'pending',
+          page: 1,
+          limit: 1,
+        }),
         api.get<{ meta: PageMeta }>('/admin/get-all-staff', { page: 1, limit: 1 }),
       ]);
-      return { generated: all.meta.total, unpaid: pending.meta.total, staff: staff.meta.total };
+      return {
+        generated: all.meta.total,
+        unpaid: pending.meta.total,
+        staff: staff.meta.total,
+      };
     },
     enabled: can(session, 'payroll:read'),
   });
 
   const loading = leaves.isLoading || tickets.isLoading || payroll.isLoading;
-  const missing = payroll.data ? Math.max(0, payroll.data.staff - payroll.data.generated) : 0;
+  const missing = payroll.data
+    ? Math.max(0, payroll.data.staff - payroll.data.generated)
+    : 0;
   const nothing =
     !loading &&
     !leaves.data?.meta.total &&
@@ -186,18 +235,27 @@ const NeedsDecision = () => {
           <Skeleton className="h-5 w-1/2" />
         </div>
       ) : nothing ? (
-        <EmptyState title="Nothing waiting on you">Leave requests, payroll and help desk tickets that need action appear here.</EmptyState>
+        <EmptyState title="Nothing waiting on you">
+          Leave requests, payroll and help desk tickets that need action appear here.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {payroll.data && (missing || payroll.data.unpaid) ? (
             <li>
-              <Link to="/admin/payroll" className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
+              <Link
+                to="/admin/payroll"
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
+              >
                 <Wallet className="size-4 shrink-0 text-adire" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-[560]">{formatMonthKey(prev)} payroll</span>
                   <span className="text-sm text-muted">
-                    {missing ? `Not generated for ${plural(missing, 'person', 'people')}. ` : ''}
-                    {payroll.data.unpaid ? `${payroll.data.unpaid} generated but not paid.` : ''}
+                    {missing
+                      ? `Not generated for ${plural(missing, 'person', 'people')}. `
+                      : ''}
+                    {payroll.data.unpaid
+                      ? `${payroll.data.unpaid} generated but not paid.`
+                      : ''}
                   </span>
                 </span>
                 <ChevronRight className="size-4 text-muted" aria-hidden />
@@ -206,14 +264,18 @@ const NeedsDecision = () => {
           ) : null}
           {leaves.data?.leaves.map((l) => (
             <li key={l._id}>
-              <Link to={`/admin/leaves?focus=${l._id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
+              <Link
+                to={`/admin/leaves?focus=${l._id}`}
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
+              >
                 <CalendarDays className="size-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-[560]">
                     {nameOf(l.staff)}, <span className="font-normal">{l.leaveType}</span>
                   </span>
                   <span className="text-sm text-muted">
-                    {formatRange(l.startDate, l.endDate)} ({plural(daysBetween(l.startDate, l.endDate), 'day')})
+                    {formatRange(l.startDate, l.endDate)} (
+                    {plural(daysBetween(l.startDate, l.endDate), 'day')})
                   </span>
                 </span>
                 <StatusBadge status="pending" />
@@ -222,14 +284,20 @@ const NeedsDecision = () => {
           ))}
           {leaves.data && leaves.data.meta.total > leaves.data.leaves.length ? (
             <li>
-              <Link to="/admin/leaves" className="block px-5 py-3 text-sm text-adire hover:underline">
+              <Link
+                to="/admin/leaves"
+                className="block px-5 py-3 text-sm text-adire hover:underline"
+              >
                 See all {leaves.data.meta.total} leave requests
               </Link>
             </li>
           ) : null}
           {tickets.data?.tickets.map((t) => (
             <li key={t._id}>
-              <Link to={`/admin/manage-tickets?focus=${t._id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2">
+              <Link
+                to={`/admin/manage-tickets?focus=${t._id}`}
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
+              >
                 <Inbox className="size-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-[560]">{t.title}</span>

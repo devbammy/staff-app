@@ -26,7 +26,13 @@ const MIN = 60_000;
 const BIN_MINUTES = 3;
 const DOT = 9;
 
-export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, className }: Props) => {
+export const DayRibbon = ({
+  window: w,
+  now = new Date(),
+  clockIn,
+  arrivals,
+  className,
+}: Props) => {
   const t = useMemo(
     () => ({
       opens: new Date(w.opensAt).getTime(),
@@ -38,7 +44,8 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
   );
   const start = t.opens - 30 * MIN;
   const end = t.absent + 30 * MIN;
-  const pct = (ms: number) => Math.min(100, Math.max(0, ((ms - start) / (end - start)) * 100));
+  const pct = (ms: number) =>
+    Math.min(100, Math.max(0, ((ms - start) / (end - start)) * 100));
 
   const nowMs = now.getTime();
   const nowInRange = nowMs >= start && nowMs <= end;
@@ -62,7 +69,10 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
       bins.set(bin, [...(bins.get(bin) ?? []), a]);
     }
     return [...bins.entries()].map(([bin, list]) => ({
-      left: Math.min(100, Math.max(0, (((bin + 0.5) * BIN_MINUTES * MIN) / (end - start)) * 100)),
+      left: Math.min(
+        100,
+        Math.max(0, (((bin + 0.5) * BIN_MINUTES * MIN) / (end - start)) * 100),
+      ),
       list: list.sort((a) => (a.status === 'late' ? 1 : -1)),
     }));
   }, [arrivals, start, end]);
@@ -72,8 +82,22 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
 
   const segments = [
     { key: 'before', from: start, to: t.opens, cls: 'bg-ink/[0.04]', label: null },
-    { key: 'ontime', from: t.opens, to: t.late, cls: 'bg-ontime-soft', label: 'On time', dot: 'bg-ontime' },
-    { key: 'late', from: t.late, to: t.closes, cls: 'bg-late-soft', label: 'Late', dot: 'bg-late' },
+    {
+      key: 'ontime',
+      from: t.opens,
+      to: t.late,
+      cls: 'bg-ontime-soft',
+      label: 'On time',
+      dot: 'bg-ontime',
+    },
+    {
+      key: 'late',
+      from: t.late,
+      to: t.closes,
+      cls: 'bg-late-soft',
+      label: 'Late',
+      dot: 'bg-late',
+    },
     {
       key: 'closed',
       from: t.closes,
@@ -82,7 +106,14 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
       label: 'Closed',
       dot: 'bg-ink/30',
     },
-    { key: 'absent', from: t.absent, to: end, cls: 'bg-absent-soft/70', label: 'Absent', dot: 'bg-absent' },
+    {
+      key: 'absent',
+      from: t.absent,
+      to: end,
+      cls: 'bg-absent-soft/70',
+      label: 'Absent',
+      dot: 'bg-absent',
+    },
   ];
 
   const marks = [t.opens, t.late, t.closes, t.absent];
@@ -109,7 +140,10 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
                 {s.list.slice(0, maxDots).map((a, i) => (
                   <span
                     key={i}
-                    className={cn('block rounded-full', a.status === 'late' ? 'bg-late' : 'bg-ontime')}
+                    className={cn(
+                      'block rounded-full',
+                      a.status === 'late' ? 'bg-late' : 'bg-ontime',
+                    )}
                     style={{ width: DOT, height: DOT }}
                   />
                 ))}
@@ -154,7 +188,10 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
                 <span
                   key={s.key}
                   className="absolute top-1/2 hidden -translate-y-1/2 truncate px-2.5 text-xs font-[560] text-ink/60 sm:block"
-                  style={{ left: `${pct(s.from)}%`, maxWidth: `${pct(s.to) - pct(s.from)}%` }}
+                  style={{
+                    left: `${pct(s.from)}%`,
+                    maxWidth: `${pct(s.to) - pct(s.from)}%`,
+                  }}
                   aria-hidden
                 >
                   {s.label}
@@ -201,7 +238,10 @@ export const DayRibbon = ({ window: w, now = new Date(), clockIn, arrivals, clas
         </div>
 
         {/* Legend on phones (segment names are inside the track from sm up) */}
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted sm:hidden" aria-hidden>
+        <ul
+          className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted sm:hidden"
+          aria-hidden
+        >
           {segments.map((s) =>
             s.label ? (
               <li key={s.key} className="flex items-center gap-1.5">

@@ -86,7 +86,11 @@ export const ConfirmDialog = ({
           <DialogClose asChild>
             <Button>Cancel</Button>
           </DialogClose>
-          <Button variant={danger ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            loading={loading}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
         </>

@@ -1,6 +1,5 @@
 import {
   BadgeCheck,
-
   Building2,
   CalendarCheck2,
   CalendarDays,
@@ -53,15 +52,54 @@ export const navFor = (session: Session): NavGroup[] => {
     groups.push({
       label: 'My work',
       items: [
-        { to: '/staff', label: 'Today', icon: Sun, end: true, tab: true, keywords: ['clock in', 'home'] },
+        {
+          to: '/staff',
+          label: 'Today',
+          icon: Sun,
+          end: true,
+          tab: true,
+          keywords: ['clock in', 'home'],
+        },
         { to: '/staff/tasks', label: 'Tasks', icon: ListChecks, tab: true },
-        { to: '/staff/my-attendance', label: 'Attendance', icon: CalendarCheck2, keywords: ['history'] },
-        { to: '/staff/leave', label: 'Leave', icon: CalendarDays, tab: true, keywords: ['holiday', 'sick'] },
-        { to: '/staff/payroll', label: 'Pay', icon: Wallet, tab: true, keywords: ['salary', 'payslip'] },
-        { to: '/staff/reviews', label: 'Reviews', icon: BadgeCheck, keywords: ['performance'] },
-        { to: '/staff/tickets', label: 'Help desk', icon: MessageSquare, keywords: ['tickets', 'support'] },
+        {
+          to: '/staff/my-attendance',
+          label: 'Attendance',
+          icon: CalendarCheck2,
+          keywords: ['history'],
+        },
+        {
+          to: '/staff/leave',
+          label: 'Leave',
+          icon: CalendarDays,
+          tab: true,
+          keywords: ['holiday', 'sick'],
+        },
+        {
+          to: '/staff/payroll',
+          label: 'Pay',
+          icon: Wallet,
+          tab: true,
+          keywords: ['salary', 'payslip'],
+        },
+        {
+          to: '/staff/reviews',
+          label: 'Reviews',
+          icon: BadgeCheck,
+          keywords: ['performance'],
+        },
+        {
+          to: '/staff/tickets',
+          label: 'Help desk',
+          icon: MessageSquare,
+          keywords: ['tickets', 'support'],
+        },
         { to: '/staff/my-reports', label: 'Reports', icon: FileText },
-        { to: '/staff/rules', label: 'Policies', icon: ScrollText, keywords: ['rules', 'handbook'] },
+        {
+          to: '/staff/rules',
+          label: 'Policies',
+          icon: ScrollText,
+          keywords: ['rules', 'handbook'],
+        },
       ],
     });
   }
@@ -79,20 +117,81 @@ export const navFor = (session: Session): NavGroup[] => {
 
   if (session.isAdmin) {
     const items = [
-      ...admin(session, null, { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true }),
-      ...admin(session, 'staff:read', { to: '/admin/staff', label: 'People', icon: Users, keywords: ['staff', 'employees'] }),
-      ...admin(session, 'departments:manage', { to: '/admin/departments', label: 'Departments', icon: Building2 }),
-      ...admin(session, 'attendance:read', { to: '/admin/manage-attendance', label: 'Attendance', icon: CalendarCheck2 }),
-      ...admin(session, 'leave:approve', { to: '/admin/leaves', label: 'Leave requests', icon: CalendarDays }),
-      ...admin(session, 'payroll:read', { to: '/admin/payroll', label: 'Payroll', icon: Wallet, keywords: ['salary'] }),
-      ...admin(session, 'reviews:manage', { to: '/admin/reviews', label: 'Reviews', icon: BadgeCheck }),
-      ...admin(session, 'tasks:manage', { to: '/admin/tasks', label: 'Tasks', icon: ListChecks }),
-      ...admin(session, 'tickets:manage', { to: '/admin/manage-tickets', label: 'Help desk', icon: Inbox, keywords: ['tickets'] }),
-      ...admin(session, 'announcements:manage', { to: '/admin/notification', label: 'Announcements', icon: Megaphone }),
-      ...admin(session, 'reports:read', { to: '/admin/manage-reports', label: 'Reports', icon: FileText }),
-      ...admin(session, 'insights:read', { to: '/admin/recommendations', label: 'Insights', icon: Lightbulb }),
-      ...admin(session, 'audit:read', { to: '/admin/audit-log', label: 'Audit log', icon: History }),
-      ...admin(session, 'settings:manage', { to: '/admin/settings', label: 'Settings', icon: Settings, keywords: ['policy', 'office', 'geofence'] }),
+      ...admin(session, null, {
+        to: '/admin',
+        label: 'Overview',
+        icon: LayoutDashboard,
+        end: true,
+      }),
+      ...admin(session, 'staff:read', {
+        to: '/admin/staff',
+        label: 'People',
+        icon: Users,
+        keywords: ['staff', 'employees'],
+      }),
+      ...admin(session, 'departments:manage', {
+        to: '/admin/departments',
+        label: 'Departments',
+        icon: Building2,
+      }),
+      ...admin(session, 'attendance:read', {
+        to: '/admin/manage-attendance',
+        label: 'Attendance',
+        icon: CalendarCheck2,
+      }),
+      ...admin(session, 'leave:approve', {
+        to: '/admin/leaves',
+        label: 'Leave requests',
+        icon: CalendarDays,
+      }),
+      ...admin(session, 'payroll:read', {
+        to: '/admin/payroll',
+        label: 'Payroll',
+        icon: Wallet,
+        keywords: ['salary'],
+      }),
+      ...admin(session, 'reviews:manage', {
+        to: '/admin/reviews',
+        label: 'Reviews',
+        icon: BadgeCheck,
+      }),
+      ...admin(session, 'tasks:manage', {
+        to: '/admin/tasks',
+        label: 'Tasks',
+        icon: ListChecks,
+      }),
+      ...admin(session, 'tickets:manage', {
+        to: '/admin/manage-tickets',
+        label: 'Help desk',
+        icon: Inbox,
+        keywords: ['tickets'],
+      }),
+      ...admin(session, 'announcements:manage', {
+        to: '/admin/notification',
+        label: 'Announcements',
+        icon: Megaphone,
+      }),
+      ...admin(session, 'reports:read', {
+        to: '/admin/manage-reports',
+        label: 'Reports',
+        icon: FileText,
+      }),
+      ...admin(session, 'insights:read', {
+        to: '/admin/recommendations',
+        label: 'Insights',
+        icon: Lightbulb,
+      }),
+      ...admin(session, 'audit:read', {
+        to: '/admin/audit-log',
+        label: 'Audit log',
+        icon: History,
+      }),
+      ...admin(session, 'settings:manage', {
+        to: '/admin/settings',
+        label: 'Settings',
+        icon: Settings,
+        keywords: ['policy', 'office', 'geofence'],
+      }),
     ];
     groups.push({ label: 'Administration', items });
   }
@@ -104,4 +203,3 @@ export const navFor = (session: Session): NavGroup[] => {
 export const homeFor = (session: Session) => (isEmployee(session) ? '/staff' : '/admin');
 
 export const allItems = (session: Session) => navFor(session).flatMap((g) => g.items);
-

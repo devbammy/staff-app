@@ -21,7 +21,8 @@ export const useSession = () =>
       }
     },
     staleTime: 5 * 60_000,
-    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+    retry: (count, error) =>
+      !(error instanceof ApiError && error.status < 500) && count < 2,
   });
 
 export const useSignIn = () => {

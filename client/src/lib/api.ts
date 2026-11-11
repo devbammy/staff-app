@@ -56,9 +56,14 @@ async function request<T>(
       method,
       credentials: 'include',
       signal,
-      headers: body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+      headers:
+        body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
       body:
-        body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+        body === undefined
+          ? undefined
+          : body instanceof FormData
+            ? body
+            : JSON.stringify(body),
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
@@ -71,7 +76,9 @@ async function request<T>(
   if (!res.ok) {
     const message =
       (data as { message?: string } | undefined)?.message ||
-      (res.status >= 500 ? 'Something went wrong on our side. Try again.' : 'Request failed');
+      (res.status >= 500
+        ? 'Something went wrong on our side. Try again.'
+        : 'Request failed');
     const code = (data as { code?: string } | undefined)?.code;
     if (res.status === 401 && !path.startsWith('/auth/')) {
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
@@ -83,7 +90,8 @@ async function request<T>(
       message,
       res.status,
       code,
-      (data as { errors?: Array<{ field: string; message: string }> } | undefined)?.errors,
+      (data as { errors?: Array<{ field: string; message: string }> } | undefined)
+        ?.errors,
     );
   }
 
@@ -99,10 +107,15 @@ export const api = {
   delete: <T>(path: string) => request<T>('DELETE', path),
   /** For file downloads (e.g. Excel export). */
   blob: async (path: string, query?: Query): Promise<Blob> => {
-    const res = await fetch(`${BASE_URL}${withQuery(path, query)}`, { credentials: 'include' });
+    const res = await fetch(`${BASE_URL}${withQuery(path, query)}`, {
+      credentials: 'include',
+    });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new ApiError((data as { message?: string }).message || 'Download failed', res.status);
+      throw new ApiError(
+        (data as { message?: string }).message || 'Download failed',
+        res.status,
+      );
     }
     return res.blob();
   },

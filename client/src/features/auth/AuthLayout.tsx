@@ -33,14 +33,18 @@ export const AuthLayout = ({
             ['09:30', 60],
             ['10:00', 80],
           ].map(([label, left]) => (
-            <span key={label} className="absolute -translate-x-1/2" style={{ left: `${left}%` }}>
+            <span
+              key={label}
+              className="absolute -translate-x-1/2"
+              style={{ left: `${left}%` }}
+            >
               {label}
             </span>
           ))}
         </div>
         <p className="mt-6 max-w-md text-2xl font-medium leading-snug">
-          Clock in, take leave, see your pay. Everything about your workday at StarTech One, in one
-          place.
+          Clock in, take leave, see your pay. Everything about your workday at StarTech
+          One, in one place.
         </p>
       </div>
       <p className="text-sm text-white/60">All times are West Africa Time.</p>

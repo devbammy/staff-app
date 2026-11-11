@@ -49,7 +49,8 @@ export interface Session {
   mustChangePassword: boolean;
 }
 
-export type AttendanceStatus = 'present' | 'late' | 'absent' | 'pending' | 'weekend' | 'leave';
+export type AttendanceStatus =
+  'present' | 'late' | 'absent' | 'pending' | 'weekend' | 'leave';
 
 export interface AttendanceRecord {
   _id: string;
@@ -80,17 +81,23 @@ export interface AttendancePolicy {
   isWeekend: boolean;
   now: string;
   window: ClockWindow;
-  times: { clockInOpens: string; lateAfter: string; clockInCloses: string; absentJobAt: string };
+  times: {
+    clockInOpens: string;
+    lateAfter: string;
+    clockInCloses: string;
+    absentJobAt: string;
+  };
   penalties: { late: number; absent: number };
   offices: Array<{ name: string; radiusMeters: number }>;
+  leave: {
+    backdatableTypes: LeaveType[];
+    maxBackdateDays: number;
+    maxRequestDays: number;
+  };
 }
 
 export type LeaveType =
-  | 'annual leave'
-  | 'sick leave'
-  | 'casual leave'
-  | 'unpaid leave'
-  | 'emergency leave';
+  'annual leave' | 'sick leave' | 'casual leave' | 'unpaid leave' | 'emergency leave';
 
 export interface Leave {
   _id: string;
@@ -99,7 +106,9 @@ export interface Leave {
   endDate: string;
   reason?: string;
   status: 'pending' | 'approved' | 'rejected';
-  staff?: { _id: string; name: string; email?: string; department?: DepartmentRef | null } | string;
+  staff?:
+    | { _id: string; name: string; email?: string; department?: DepartmentRef | null }
+    | string;
   reviewedByEmail?: string;
   reviewedAt?: string;
   createdAt: string;
@@ -123,7 +132,9 @@ export interface Task {
 
 export interface Payroll {
   _id: string;
-  staff?: { _id: string; name: string; email?: string; department?: DepartmentRef | null } | string;
+  staff?:
+    | { _id: string; name: string; email?: string; department?: DepartmentRef | null }
+    | string;
   month: string;
   baseSalary: number;
   totalDeductions: number;
