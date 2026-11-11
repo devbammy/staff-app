@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const attendanceSchema = new mongoose.Schema(
@@ -43,6 +44,8 @@ const attendanceSchema = new mongoose.Schema(
 
 // One attendance per staff per day
 attendanceSchema.index({ staff: 1, date: 1 }, { unique: true });
+
+attendanceSchema.plugin(tenantPlugin);
 
 const Attendance = mongoose.model('Attendance', attendanceSchema);
 export default Attendance;

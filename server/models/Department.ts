@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const departmentSchema = new mongoose.Schema(
@@ -19,5 +20,7 @@ const departmentSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+departmentSchema.plugin(tenantPlugin);
 
 export default mongoose.model('Department', departmentSchema);

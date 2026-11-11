@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const payrollSchema = new mongoose.Schema(
@@ -55,6 +56,8 @@ const payrollSchema = new mongoose.Schema(
 
 // Prevent duplicate payroll for same staff & month
 payrollSchema.index({ staff: 1, month: 1 }, { unique: true });
+
+payrollSchema.plugin(tenantPlugin);
 
 const Payroll = mongoose.model('Payroll', payrollSchema);
 export default Payroll;

@@ -4,6 +4,7 @@ dotenv.config();
 import axios from 'axios';
 import app from './app.js';
 import connectDB from './config/db.js';
+import { ensureDefaultOrganization } from './models/Organization.js';
 import connectCloudinary from './config/cloudinary.js';
 
 // Cron jobs
@@ -16,6 +17,7 @@ import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
 const bootstrap = async () => {
   try {
     await connectDB();
+    await ensureDefaultOrganization(); // [D5]
     await connectCloudinary();
 
     // ✅ Start cron jobs ONLY after DB is ready

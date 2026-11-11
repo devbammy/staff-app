@@ -1,4 +1,5 @@
 // models/Leave.js
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const leaveSchema = new mongoose.Schema(
@@ -46,6 +47,8 @@ const leaveSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+leaveSchema.plugin(tenantPlugin);
 
 const Leave = mongoose.model('Leave', leaveSchema);
 export default Leave;

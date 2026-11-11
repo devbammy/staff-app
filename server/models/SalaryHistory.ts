@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const salaryHistorySchema = new mongoose.Schema({
@@ -11,5 +12,7 @@ const salaryHistorySchema = new mongoose.Schema({
 
 salaryHistorySchema.index({ staff: 1, date: 1, reason: 1 });
 salaryHistorySchema.index({ staff: 1, month: 1 });
+
+salaryHistorySchema.plugin(tenantPlugin);
 
 export default mongoose.model('SalaryHistory', salaryHistorySchema);

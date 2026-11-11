@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const messageSchema = new mongoose.Schema(
@@ -37,5 +38,7 @@ const ticketSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+ticketSchema.plugin(tenantPlugin);
 
 export default mongoose.model('Ticket', ticketSchema);

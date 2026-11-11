@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const reportSchema = new mongoose.Schema(
@@ -15,5 +16,7 @@ const reportSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+reportSchema.plugin(tenantPlugin);
 
 export default mongoose.model('Report', reportSchema);

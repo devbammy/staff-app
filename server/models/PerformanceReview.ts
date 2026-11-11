@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const reviewSchema = new mongoose.Schema(
@@ -22,6 +23,8 @@ const reviewSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+reviewSchema.plugin(tenantPlugin);
 
 const PerformanceReview = mongoose.model('PerformanceReview', reviewSchema);
 export default PerformanceReview;

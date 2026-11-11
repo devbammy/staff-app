@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose from 'mongoose';
 
 const taskSchema = new mongoose.Schema(
@@ -45,6 +46,8 @@ const taskSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+taskSchema.plugin(tenantPlugin);
 
 const Task = mongoose.model('Task', taskSchema);
 export default Task;

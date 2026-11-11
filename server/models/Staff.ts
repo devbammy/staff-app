@@ -1,3 +1,4 @@
+import { tenantPlugin } from './plugins/tenant.js';
 import mongoose, {
   type HydratedDocument,
   type InferSchemaType,
@@ -72,6 +73,8 @@ export const toPublicStaff = (doc: StaffDocument) => {
   const { password: _password, ...rest } = doc.toObject();
   return rest;
 };
+
+staffSchema.plugin(tenantPlugin);
 
 const Staff = mongoose.model<StaffFields, StaffModel>('Staff', staffSchema);
 export default Staff;
