@@ -4,6 +4,7 @@ dotenv.config();
 import axios from 'axios';
 import app from './app.js';
 import connectDB from './config/db.js';
+import { env } from './config/env.js';
 import { ensureDefaultOrganization } from './models/Organization.js';
 import { ensureBootstrapAdmin } from './services/authService.js';
 import connectCloudinary from './config/cloudinary.js';
@@ -25,11 +26,19 @@ const bootstrap = async () => {
     }
     await connectCloudinary();
 
-    // ✅ Start cron jobs ONLY after DB is ready
-    startAutoAbsentJob();
-    startAutoWeekendJob();
-
-    console.log('✅ Services & cron jobs initialized');
+    // Scheduled jobs write absences and ₦ penalties, so they are opt-in:
+    // on in production (NODE_ENV=production, as on Render) or with
+    // RUN_JOBS=true; off for local dev servers. RUN_JOBS=false disables them
+    // anywhere.
+    if (env.runJobs) {
+      startAutoAbsentJob();
+      startAutoWeekendJob();
+      console.log('✅ Services & scheduled jobs initialized');
+    } else {
+      console.log(
+        '✅ Services initialized (scheduled jobs OFF: set RUN_JOBS=true to enable)',
+      );
+    }
   } catch (err) {
     console.error('❌ Startup failed:', err);
     process.exit(1);

@@ -37,7 +37,7 @@ const main = async () => {
     if (child.exitCode !== null) break;
     try {
       const res = await fetch(`http://127.0.0.1:${PORT}/api/health`);
-      if (res.ok && output.includes('Services & cron jobs initialized')) {
+      if (res.ok && output.includes('Services')) {
         console.log('✅ smoke: server booted, DB connected, health OK');
         return stop(0);
       }

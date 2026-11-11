@@ -12,7 +12,8 @@
     "smoke": "tsx scripts/smoke.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "demo": "tsx scripts/demo.ts"
   },
   "keywords": [],
   "author": "",

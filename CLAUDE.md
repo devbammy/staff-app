@@ -30,7 +30,9 @@ cd client && npm run dev         # vite, http://localhost:5173
 cd client && npm run lint && npm run build
 ```
 
-> ⚠️ **`npm run dev`/`npm start` load `server/.env` and start the cron jobs** (which also run on boot). If `MONGO_URI` points at production, the absent job writes real absences and ₦ deductions. For local runs, point `MONGO_URI` at a local or test database. Tests and smoke always use an in-memory DB. Scripts in `server/scripts/` never read `.env`.
+> ⚠️ **`npm run dev`/`npm start` load `server/.env`.** Scheduled jobs (absences, ₦ penalties) run only when `NODE_ENV=production` or `RUN_JOBS=true` (`env.runJobs`), so a local dev server doesn't write them. Startup still seeds the default organization and the bootstrap admin, so point a local `MONGO_URI` at a local or test database.
+>
+> For UI work, use **`npm run demo`** (in-memory seeded company on **port 5001**; password `Demo-pass1`). Never call port 5000: the owner may have a real dev server there. Tests and smoke always use an in-memory DB. Scripts in `server/scripts/` never read `.env`.
 
 Env templates: `server/.env.example`, `client/.env.example`. **Never commit a real `.env`.** Never read, print, or copy secret files into chat or logs.
 

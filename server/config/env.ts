@@ -17,6 +17,13 @@ export const env = {
   get isProduction(): boolean {
     return process.env.NODE_ENV === 'production';
   },
+  /** Whether attendance jobs (absences, penalties) may run in this process. */
+  get runJobs(): boolean {
+    const flag = process.env.RUN_JOBS;
+    if (flag === 'true') return true;
+    if (flag === 'false') return false;
+    return process.env.NODE_ENV === 'production';
+  },
   get isTest(): boolean {
     return process.env.NODE_ENV === 'test';
   },
