@@ -260,7 +260,7 @@ export const getAttendancePolicy: RequestHandler = async (_req, res) => {
   try {
     const now = new Date();
     const today = workDateOf(now);
-    const { attendance: policy, offices } = await getSettings();
+    const { attendance: policy, offices, leave } = await getSettings();
     const window = windowFor(today, policy);
     res.status(200).json({
       success: true,
@@ -281,6 +281,8 @@ export const getAttendancePolicy: RequestHandler = async (_req, res) => {
       },
       penalties: policy.penalties,
       offices: offices.map(({ name, radiusMeters }) => ({ name, radiusMeters })),
+      // Leave rules too, so the leave form can guide staff without admin access
+      leave,
     });
   } catch (error) {
     respondWithError(res, error, 'Get attendance policy');

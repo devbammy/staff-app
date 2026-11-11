@@ -1,8 +1,12 @@
 import type { RequestHandler } from 'express';
+import { respondWithError } from '../lib/errors.js';
 import type { PopulatedPerson } from '../types/common.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
+import Attendance from '../models/Attendance.js';
+import type { Types } from 'mongoose';
+import { parseWorkDate, workDateBounds, workDateOf } from '../lib/time.js';
 
 export const assignTaskByTeamLead: RequestHandler = async (req, res) => {
   try {
@@ -190,6 +194,55 @@ export const getTeamLeadDashboard: RequestHandler = async (req, res) => {
   } catch (error) {
     console.error('❌ Team Lead Dashboard Error:', error.message);
     res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+/**
+ * GET /api/manager/team-attendance?date=YYYY-MM-DD (default today, Lagos)
+ * Today's attendance for the team lead's own department only.
+ */
+export const getTeamAttendance: RequestHandler = async (req, res) => {
+  try {
+    const department = await Department.findOne({ teamLead: req.staff!.id }).populate<{
+      members: Array<{ _id: Types.ObjectId; name: string; email: string; role: string }>;
+    }>('members', 'name email role');
+    if (!department) {
+      return res
+        .status(403)
+        .json({ success: false, message: 'You are not assigned as a team lead' });
+    }
+
+    const day =
+      typeof req.query.date === 'string' && parseWorkDate(req.query.date)
+        ? parseWorkDate(req.query.date)!
+        : workDateOf(new Date());
+    const { start, end } = workDateBounds(day);
+    const records = await Attendance.find({
+      staff: { $in: department.members.map((m) => m._id) },
+      date: { $gte: start, $lte: end },
+    })
+      .select('staff status clockInTime clockOutTime')
+      .lean();
+    const byStaff = new Map(records.map((r) => [String(r.staff), r]));
+
+    res.status(200).json({
+      success: true,
+      date: day.toISOString().slice(0, 10),
+      department: { id: department._id, name: department.name },
+      members: department.members.map((m) => {
+        const r = byStaff.get(String(m._id));
+        return {
+          _id: m._id,
+          name: m.name,
+          email: m.email,
+          status: r?.status ?? 'none',
+          clockInTime: r?.clockInTime ?? null,
+          clockOutTime: r?.clockOutTime ?? null,
+        };
+      }),
+    });
+  } catch (error) {
+    respondWithError(res, error, 'Team attendance');
   }
 };
 

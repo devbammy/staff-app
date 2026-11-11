@@ -95,6 +95,29 @@ describe('team lead tasks [BUG-07][BUG-19]', () => {
   });
 });
 
+describe('team attendance (team lead)', () => {
+  it("returns only the lead's own department, with today's status", async () => {
+    const { lead, member } = await setupTeam();
+    const other = await setupTeam();
+    const res = await request(app)
+      .get('/api/manager/team-attendance')
+      .set('Cookie', staffCookie(lead));
+    expect(res.status).toBe(200);
+    const ids = res.body.members.map((m) => String(m._id));
+    expect(ids).toContain(String(member._id));
+    expect(ids).not.toContain(String(other.member._id));
+    expect(res.body.members[0].status).toBe('none');
+  });
+
+  it('is refused to non-leads', async () => {
+    const { member } = await setupTeam();
+    const res = await request(app)
+      .get('/api/manager/team-attendance')
+      .set('Cookie', staffCookie(member));
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('admin tasks [BUG-18][SEC-10]', () => {
   it('returns 400 when the assignee has no department', async () => {
     const s = await createStaff();

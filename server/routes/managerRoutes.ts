@@ -6,6 +6,7 @@ import {
   assignTaskByTeamLead,
   deleteNotification,
   getDepartmentMembers,
+  getTeamAttendance,
   getTeamLeadDashboard,
   getTeamLeadTasks,
   getTeamNotifications,
@@ -35,6 +36,7 @@ router.put(
 );
 router.get('/dashboard', isStaff, isTeamLead, getTeamLeadDashboard);
 router.get('/my-team-members', isStaff, isTeamLead, getDepartmentMembers);
+router.get('/team-attendance', isStaff, isTeamLead, getTeamAttendance);
 
 router.post(
   '/post-notification',

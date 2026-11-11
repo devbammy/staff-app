@@ -121,6 +121,7 @@ describe('GET /attendance/policy', () => {
     expect(res.body.window.lateAt).toBe('2030-01-07T08:15:00.000Z'); // 09:15 Lagos
     expect(res.body.window.absentAt).toBe('2030-01-07T09:00:00.000Z'); // 10:00 Lagos
     expect(res.body.times.clockInCloses).toBe('09:30');
+    expect(res.body.leave.maxBackdateDays).toBe(14);
   });
 });
 
