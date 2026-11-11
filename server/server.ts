@@ -1,0 +1,59 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
+import axios from 'axios';
+import app from './app.js';
+import connectDB from './config/db.js';
+import connectCloudinary from './config/cloudinary.js';
+
+// Cron jobs
+import startAutoAbsentJob from './utils/autoAbsentJob.js';
+import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
+
+/**
+ * 🚀 Bootstrap services in correct order
+ */
+const bootstrap = async () => {
+  try {
+    await connectDB();
+    await connectCloudinary();
+
+    // ✅ Start cron jobs ONLY after DB is ready
+    startAutoAbsentJob();
+    startAutoWeekendJob();
+
+    console.log('✅ Services & cron jobs initialized');
+  } catch (err) {
+    console.error('❌ Startup failed:', err);
+    process.exit(1);
+  }
+};
+
+bootstrap();
+
+/**
+ * 💓 Keep-alive pinger (Render free tier sleeps after inactivity)
+ */
+const KEEP_ALIVE =
+  process.env.KEEP_ALIVE === 'true' || process.env.NODE_ENV === 'production';
+
+const PING_URL =
+  process.env.PING_URL ||
+  'https://staff-management-r8is.onrender.com/keep-alive';
+
+if (KEEP_ALIVE) {
+  setInterval(
+    async () => {
+      try {
+        await axios.get(PING_URL);
+        console.log('💓 Keep-alive ping sent');
+      } catch (err) {
+        console.error('❌ Ping failed:', err.message);
+      }
+    },
+    1000 * 60 * 14,
+  );
+}
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

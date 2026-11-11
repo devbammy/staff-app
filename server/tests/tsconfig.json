@@ -1,0 +1,11 @@
+{
+  // Test code: same compiler settings as the app, minus null/any strictness,
+  // so lookups like (await Model.findById(id)).field stay readable.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "strictNullChecks": false,
+    "noImplicitAny": false
+  },
+  "include": ["./**/*.ts", "../types/**/*.ts"],
+  "exclude": []
+}

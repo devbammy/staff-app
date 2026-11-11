@@ -19,14 +19,20 @@ These are two independent npm projects (there is no root workspace yet). Run com
 
 ## Commands
 ```bash
-# server
-cd server && npm install && npm run dev     # nodemon server.js, port 5000
+# server (TypeScript, run with tsx: no build step)
+cd server && npm install && npm run dev     # tsx watch server.ts, port 5000
+cd server && npm run typecheck              # tsc for app code (strict) and tests
+cd server && npm run smoke                  # boots server.ts against in-memory Mongo, checks /api/health
 # client
 cd client && npm install && npm run dev     # vite, http://localhost:5173
 cd client && npm run lint && npm run build
 cd server && npm test                       # vitest + supertest + in-memory MongoDB
 ```
 Server tests live in `server/tests/*.test.js`. Each file gets its own in-memory mongod, and collections are wiped between tests. Use `tests/helpers.js` (`createStaff`, `staffCookie`, `adminCookie`). For time-dependent tests, use `vi.useFakeTimers({ toFake: ['Date'] })`: faking every timer hangs the Mongo driver. The first run downloads a mongod binary. There are no client tests yet.
+
+> ⚠️ **`npm run dev`/`npm start` load `server/.env` and start the cron jobs.** If `MONGO_URI` there points at production, the absent job writes real absences and ₦ deductions. For local runs, point `MONGO_URI` at a local or test database. Automated checks use `npm test` or `npm run smoke`, which always use an in-memory DB.
+
+The server is TypeScript (`strict`). `npm start` runs `tsx server.ts`. `server.js` is a small shim so hosts configured with `node server.js` keep working. Import paths keep the `.js` extension (NodeNext resolves them to `.ts`). Request typing lives in `types/express.d.ts` (`req.staff`, `req.admin`). Use `req.staff!` after `isStaff`. Throw `AppError` (`lib/errors.ts`) for client-safe errors, and use `respondWithError` in controller catch blocks. Tests use a looser `tests/tsconfig.json` (no null or implicit-any checks).
 
 Env templates: `server/.env.example`, `client/.env.example`. **Never commit a real `.env`.** Never read, print, or copy secret files into chat or logs.
 
