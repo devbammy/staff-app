@@ -15,6 +15,12 @@ export const getCurrentWeekDates = () => {
   return { monday, friday };
 };
 
+// Local calendar date as YYYY-MM-DD (not toISOString, which shifts to UTC)
+export const toDateKey = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+
 export const buildAttendanceSummary = (attendances) => {
   const summary = {
     present: 0,
@@ -43,7 +49,8 @@ export const buildWeeklyAttendanceChartData = (attendances) => {
   };
 
   attendances.forEach((item) => {
-    const dayIndex = new Date(item.date).getDay();
+    // Work dates are stored as UTC midnight of the Lagos day
+    const dayIndex = new Date(item.date).getUTCDay();
     const dayMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const day = dayMap[dayIndex];
 

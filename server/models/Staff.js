@@ -23,6 +23,15 @@ const staffSchema = new mongoose.Schema(
       default: 0,
     },
     documents: [{ type: String }],
+
+    // Employment status. Staff are never hard-deleted [BUG-16].
+    // Legacy rows without the field are treated as active.
+    status: {
+      type: String,
+      enum: ['active', 'terminated'],
+      default: 'active',
+    },
+    terminatedAt: { type: Date },
   },
   { timestamps: true }
 );

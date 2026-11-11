@@ -14,6 +14,8 @@ const router = express.Router();
 
 router.post('/clock-in', isStaff, clockIn);
 router.post('/clock-out', isStaff, clockOut);
+router.get('/today', isStaff, getTodayAttendance);
+// Deprecated alias for older clients (a read should be GET) [UI-10]
 router.post('/today', isStaff, getTodayAttendance);
 router.get('/my-attendance', isStaff, getMyAttendance);
 

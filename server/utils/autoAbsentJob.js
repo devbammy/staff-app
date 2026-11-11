@@ -2,197 +2,130 @@ import cron from 'node-cron';
 import Attendance from '../models/Attendance.js';
 import Staff from '../models/Staff.js';
 import Leave from '../models/Leave.js';
-import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
+import { handleSalaryDeduction } from './salaryDeduction.js';
+import {
+  ATTENDANCE_POLICY,
+  DEDUCTION_REASONS,
+} from '../config/attendancePolicy.js';
+import {
+  LAGOS_TZ,
+  isWeekendWorkDate,
+  lagosTimeOn,
+  workDateBounds,
+  workDateOf,
+} from '../lib/time.js';
 
-// export default function startAutoAbsentJob() {
-//   // ⏰ 9:32 AM Lagos is 8:32 AM UTC.
-//   // Adjust the cron expression to '32 8 * * *' if your server is UTC.
-//   cron.schedule('32 8 * * *', async () => {
-//     try {
-//       const now = new Date();
+/**
+ * Staff expected to clock in on a given work date. [BUG-20]
+ * Excludes legacy 'admin' rows, terminated staff, and anyone created after
+ * that day's clock-in window closed (they never had a chance to clock in).
+ */
+export const expectedStaffQuery = (workDate) => {
+  const { hours, minutes } = ATTENDANCE_POLICY.clockInCloses;
+  return {
+    role: { $ne: 'admin' },
+    status: { $ne: 'terminated' },
+    createdAt: { $lt: lagosTimeOn(workDate, hours, minutes) },
+  };
+};
 
-//       // 1️⃣ Normalize to UTC Midnight (The Standard)
-//       const startOfDay = new Date(now);
-//       startOfDay.setUTCHours(0, 0, 0, 0);
+/**
+ * Mark everyone without a clock-in as absent (or on leave) for the work date
+ * containing `now`, and write the absence penalty. Idempotent: safe to re-run.
+ * Returns a summary for logging and tests.
+ */
+export const runAutoAbsent = async (now = new Date()) => {
+  const today = workDateOf(now);
+  const summary = { absent: 0, leave: 0, skipped: 0, failed: 0 };
 
-//       const endOfDay = new Date(now);
-//       endOfDay.setUTCHours(23, 59, 59, 999);
+  if (isWeekendWorkDate(today)) return summary;
 
-//       // 🚫 Use getUTCDay to stay consistent
-//       const day = now.getUTCDay();
-//       if (day === 0 || day === 6) return;
+  const { start, end } = workDateBounds(today);
 
-//       const allStaff = await Staff.find({}, '_id name');
+  const [allStaff, records, leaves] = await Promise.all([
+    Staff.find(expectedStaffQuery(today), '_id name'),
+    Attendance.find(
+      { date: { $gte: start, $lte: end } },
+      'staff status clockInTime salaryDeducted',
+    ),
+    // One query for everyone's approved leave covering today
+    Leave.find(
+      { status: 'approved', startDate: { $lte: end }, endDate: { $gte: start } },
+      'staff',
+    ),
+  ]);
 
-//       // 2️⃣ Find who already has a record (Clocked-in, Late, or Weekend)
-//       const existing = await Attendance.find(
-//         {
-//           date: { $gte: startOfDay, $lte: endOfDay },
-//         },
-//         'staff status'
-//       );
+  const recordMap = new Map(records.map((r) => [r.staff.toString(), r]));
+  const onLeave = new Set(leaves.map((l) => l.staff.toString()));
 
-//       const recordedStaff = new Set(existing.map((a) => a.staff.toString()));
-
-//       for (const staff of allStaff) {
-//         const staffId = staff._id.toString();
-
-//         if (recordedStaff.has(staffId)) continue;
-
-//         // 3️⃣ Check Leave (ensure dates in Leave model are also UTC-normalized)
-//         const onLeave = await Leave.findOne({
-//           staff: staffId,
-//           status: 'approved',
-//           startDate: { $lte: endOfDay },
-//           endDate: { $gte: startOfDay },
-//         });
-
-//         if (onLeave) {
-//           await Attendance.create({
-//             staff: staffId,
-//             date: startOfDay,
-//             status: 'pending', // Or 'leave' if you have that status
-//           });
-//           continue;
-//         }
-
-//         // 4️⃣ Mark ABSENT and Deduct
-//         // Since we are creating a NEW record here, we don't need findOneAndUpdate
-//         const absentRecord = await Attendance.create({
-//           staff: staffId,
-//           date: startOfDay,
-//           status: 'absent',
-//           salaryDeducted: true, // Mark true immediately since we call handleSalaryDeduction
-//         });
-
-//         await handleSalaryDeduction(staffId, startOfDay, 500, 'Absent');
-
-//         console.log(`💸 ${staff.name} marked absent. ₦500 deducted.`);
-//       }
-
-//       console.log('✅ Auto-absent job completed.');
-//     } catch (err) {
-//       console.error('❌ Auto-absent job error:', err);
-//     }
-//   });
-// }
-
-export default function startAutoAbsentJob() {
-  // 🕙 10:00 AM Lagos → 09:00 UTC
-  cron.schedule('0 9 * * 1-5', async () => {
+  for (const staff of allStaff) {
+    // Isolate failures per staff member so one bad record can't abort the run [BUG-03]
     try {
-      const now = new Date();
+      const staffId = staff._id.toString();
+      const record = recordMap.get(staffId);
 
-      const startOfDay = new Date(now);
-      startOfDay.setUTCHours(0, 0, 0, 0);
-
-      const endOfDay = new Date(now);
-      endOfDay.setUTCHours(23, 59, 59, 999);
-
-      // 🚫 Skip weekends
-      const day = now.getUTCDay();
-      if (day === 0 || day === 6) return;
-
-      // 👥 Get all staff
-      const allStaff = await Staff.find({}, '_id name');
-
-      // 📊 Get today's attendance records
-      const records = await Attendance.find(
-        {
-          date: { $gte: startOfDay, $lte: endOfDay },
-        },
-        'staff status clockInTime salaryDeducted',
-      );
-
-      // Map for quick lookup
-      const recordMap = new Map();
-      records.forEach((r) => {
-        recordMap.set(r.staff.toString(), r);
-      });
-
-      for (const staff of allStaff) {
-        // Isolate failures per staff member so one bad record can't abort the run [BUG-03]
-        try {
-          const staffId = staff._id.toString();
-          const record = recordMap.get(staffId);
-
-          // 🏖️ Check leave
-          const onLeave = await Leave.findOne({
-            staff: staffId,
-            status: 'approved',
-            startDate: { $lte: endOfDay },
-            endDate: { $gte: startOfDay },
-          });
-
-          if (onLeave) {
-            // Optional: create leave record if none exists
-            if (!record) {
-              await Attendance.create({
-                staff: staffId,
-                date: startOfDay,
-                status: 'leave',
-              });
-            }
-            continue;
-          }
-
-          // ✅ Case 1: No record at all → ABSENT
-          if (!record) {
-            await Attendance.create({
-              staff: staffId,
-              date: startOfDay,
-              status: 'absent',
-              salaryDeducted: true,
-            });
-
-            await handleSalaryDeduction(
-              staffId,
-              startOfDay,
-              500,
-              'Absent (no clock-in)',
-            );
-
-            console.log(`💸 ${staff.name} marked absent (no record).`);
-            continue;
-          }
-
-          // ✅ Case 2: Record exists but NO clock-in → ABSENT
-          if (!record.clockInTime) {
-            await Attendance.findOneAndUpdate(
-              { staff: staffId, date: startOfDay },
-              {
-                $set: {
-                  status: 'absent',
-                  salaryDeducted: true,
-                },
-              },
-            );
-
-            if (!record.salaryDeducted) {
-              await handleSalaryDeduction(
-                staffId,
-                startOfDay,
-                500,
-                'Absent (no clock-in)',
-              );
-            }
-
-            console.log(`💸 ${staff.name} updated to absent.`);
-            continue;
-          }
-
-          // ✅ Case 3: Already clocked in → do nothing
-        } catch (staffErr) {
-          console.error(
-            `❌ Auto-absent failed for staff ${staff._id} (${staff.name}):`,
-            staffErr,
-          );
-        }
+      if (record?.clockInTime) {
+        summary.skipped += 1;
+        continue;
       }
 
-      console.log('✅ Auto-absent job completed.');
-    } catch (err) {
-      console.error('❌ Auto-absent job error:', err);
+      if (onLeave.has(staffId)) {
+        await Attendance.updateOne(
+          { staff: staffId, date: today },
+          {
+            $set: { status: 'leave' },
+            $setOnInsert: { staff: staffId, date: today },
+          },
+          { upsert: true },
+        );
+        summary.leave += 1;
+        continue;
+      }
+
+      await Attendance.updateOne(
+        { staff: staffId, date: today },
+        {
+          $set: { status: 'absent', salaryDeducted: true },
+          $setOnInsert: { staff: staffId, date: today },
+        },
+        { upsert: true },
+      );
+
+      // handleSalaryDeduction is itself idempotent per staff/day/reason
+      await handleSalaryDeduction(
+        staffId,
+        today,
+        ATTENDANCE_POLICY.penalties.absent,
+        DEDUCTION_REASONS.absent,
+      );
+
+      summary.absent += 1;
+    } catch (staffErr) {
+      summary.failed += 1;
+      console.error(
+        `❌ Auto-absent failed for staff ${staff._id} (${staff.name}):`,
+        staffErr,
+      );
     }
-  });
+  }
+
+  return summary;
+};
+
+export default function startAutoAbsentJob() {
+  const { hours, minutes } = ATTENDANCE_POLICY.absentJobAt;
+
+  // Runs in Lagos time regardless of the server's timezone [BUG-10]
+  cron.schedule(
+    `${minutes} ${hours} * * 1-5`,
+    async () => {
+      try {
+        const summary = await runAutoAbsent();
+        console.log('✅ Auto-absent job completed.', summary);
+      } catch (err) {
+        console.error('❌ Auto-absent job error:', err);
+      }
+    },
+    { timezone: LAGOS_TZ },
+  );
 }

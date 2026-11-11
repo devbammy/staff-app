@@ -53,7 +53,7 @@ export const clockOut = () => {
   return handleResponse(api.post(`/attendance/clock-out`));
 };
 export const getTodayAttendance = () => {
-  return handleResponse(api.post(`/attendance/today`));
+  return handleResponse(api.get(`/attendance/today`));
 };
 export const getMyAttendance = () => {
   return handleResponse(api.get(`/attendance/my-attendance`));

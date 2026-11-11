@@ -1,6 +1,9 @@
 import handleResponse from './handleResponse';
 import api from './axios';
-import { getCurrentWeekDates } from '../components/getcurrentWeekDates';
+import {
+  getCurrentWeekDates,
+  toDateKey,
+} from '../components/getcurrentWeekDates';
 
 // ===================== LOGIN =====================
 export const adminLogin = (credentials) => {
@@ -56,11 +59,6 @@ export const getAllAttendances = (filters = {}) => {
   return handleResponse(api.get(`/attendance/attendances?${params}`));
 };
 
-export const exportAttendance = (staffId) => {
-  return api.get(`/attendance/export/${staffId}`, {
-    responseType: 'blob',
-  });
-};
 export const exportAllAttendance = (filters) => {
   return api.get(`/attendance/export`, {
     responseType: 'blob',
@@ -70,9 +68,10 @@ export const exportAllAttendance = (filters) => {
 
 export const getAttendanceForWeek = () => {
   const { monday, friday } = getCurrentWeekDates();
+  // Server expects Lagos calendar days as YYYY-MM-DD [BUG-22]
   const params = new URLSearchParams({
-    dateFrom: monday.toISOString(),
-    dateTo: friday.toISOString(),
+    from: toDateKey(monday),
+    to: toDateKey(friday),
   }).toString();
   return handleResponse(api.get(`/attendance/attendances?${params}`));
 };

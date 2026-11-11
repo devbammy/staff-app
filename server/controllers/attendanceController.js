@@ -2,40 +2,82 @@ import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
 import { OFFICE_LOCATION } from '../config/location.js';
+import {
+  ATTENDANCE_POLICY,
+  DEDUCTION_REASONS,
+} from '../config/attendancePolicy.js';
 import { getDistanceInMeters } from '../utils/getDistance.js';
+import {
+  LAGOS_TZ,
+  isWeekendWorkDate,
+  lagosTimeOn,
+  monthBounds,
+  parseWorkDate,
+  workDateBounds,
+  workDateOf,
+} from '../lib/time.js';
 
-// helper: get today's midnight date object
-// 🕒 Utility: returns today's date (UTC midnight)
-const getLagosNow = () => {
-  return new Date();
-};
+const { clockInOpens, lateAfter, clockInCloses } = ATTENDANCE_POLICY;
+
+const fmt = ({ hours, minutes }) =>
+  `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, '0')} ${
+    hours < 12 ? 'AM' : 'PM'
+  }`;
+
+/** Today's clock-in window as instants. [BUG-09] */
+const windowFor = (workDate) => ({
+  opens: lagosTimeOn(workDate, clockInOpens.hours, clockInOpens.minutes),
+  late: lagosTimeOn(workDate, lateAfter.hours, lateAfter.minutes),
+  closes: lagosTimeOn(workDate, clockInCloses.hours, clockInCloses.minutes),
+});
+
+const stateOf = (attendance) => ({
+  status: attendance.status,
+  clockInTime: attendance.clockInTime,
+  clockOutTime: attendance.clockOutTime,
+  canClockIn: !attendance.clockInTime,
+  canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
+});
 
 export const clockIn = async (req, res) => {
   try {
     const staffId = req.staff.id;
-    const { lat, lng, accuracy } = req.body;
+    const { lat, lng, accuracy } = req.body ?? {};
 
-    const now = getLagosNow();
+    const now = new Date();
+    const today = workDateOf(now);
 
-    const startOfDay = new Date(now);
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    // 🗓️ Weekend: no clock-in needed
+    if (isWeekendWorkDate(today)) {
+      const weekendRecord = await Attendance.findOneAndUpdate(
+        { staff: staffId, date: today },
+        { $setOnInsert: { staff: staffId, date: today, status: 'weekend' } },
+        { new: true, upsert: true },
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Weekend recorded.',
+        attendance: weekendRecord,
+        state: { canClockIn: false, canClockOut: false, status: 'weekend' },
+      });
+    }
 
     // 🔒 Validate location input
-    if (lat == null || lng == null) {
+    if (typeof lat !== 'number' || typeof lng !== 'number') {
       return res.status(400).json({
         success: false,
         message: 'Location required to clock in',
       });
     }
 
-    // 📍 Distance check
+    // 📍 Distance check (client-supplied; see SEC-12)
     const distance = getDistanceInMeters(
       lat,
       lng,
       OFFICE_LOCATION.lat,
       OFFICE_LOCATION.lng,
     );
-
     const isLocationValid = distance <= OFFICE_LOCATION.radiusMeters;
 
     if (!isLocationValid) {
@@ -46,53 +88,25 @@ export const clockIn = async (req, res) => {
       });
     }
 
-    // ⏰ Time windows (Lagos time — values are UTC)
-    const clockInOpens = new Date(startOfDay);
-    clockInOpens.setUTCHours(7, 30, 0, 0); // 08:30 Lagos
+    // ⏰ Time window
+    const window = windowFor(today);
 
-    const lateStart = new Date(startOfDay);
-    lateStart.setUTCHours(8, 15, 0, 0); // 09:15 Lagos (UTC+1) [BUG-02: was 20:15]
-
-    // ⛔ Too early
-    if (now < clockInOpens) {
+    if (now < window.opens) {
       return res.status(400).json({
         success: false,
-        message: 'Clock-in opens at 8:30 AM.',
+        message: `Clock-in opens at ${fmt(clockInOpens)}.`,
       });
     }
 
-    // 🗓️ Weekend handling
-    const day = now.getDay();
-    if (day === 0 || day === 6) {
-      const weekendRecord = await Attendance.findOneAndUpdate(
-        { staff: staffId, date: startOfDay },
-        {
-          $set: {
-            staff: staffId,
-            date: startOfDay,
-            status: 'weekend',
-          },
-        },
-        { new: true, upsert: true },
-      );
-
-      return res.status(200).json({
-        success: true,
-        message: 'Weekend recorded.',
-        attendance: weekendRecord,
-        state: {
-          canClockIn: false,
-          canClockOut: false,
-          status: 'weekend',
-        },
+    if (now >= window.closes) {
+      return res.status(400).json({
+        success: false,
+        message: `Clock-in closed at ${fmt(clockInCloses)}.`,
       });
     }
 
-    // 🔎 Duplicate check — must come before the upsert
-    const existing = await Attendance.findOne({
-      staff: staffId,
-      date: startOfDay,
-    });
+    // 🔎 Duplicate check
+    const existing = await Attendance.findOne({ staff: staffId, date: today });
 
     if (existing?.clockInTime) {
       return res.status(400).json({
@@ -108,48 +122,49 @@ export const clockIn = async (req, res) => {
       });
     }
 
-    // 🟡 Resolve status from time window
-    // On time: 08:30–09:14  |  Late: 09:15 onwards
-    const status = now >= lateStart ? 'late' : 'present';
+    if (existing?.status === 'leave') {
+      return res.status(400).json({
+        success: false,
+        message: 'You are on approved leave today.',
+      });
+    }
 
+    const status = now >= window.late ? 'late' : 'present';
+
+    // A pre-existing empty record (e.g. status 'pending') gets filled in;
+    // otherwise a new one is created.
     const attendance = await Attendance.findOneAndUpdate(
-      { staff: staffId, date: startOfDay },
+      { staff: staffId, date: today, clockInTime: { $exists: false } },
       {
-        $setOnInsert: {
-          staff: staffId,
-          date: startOfDay,
+        $set: {
           status,
           clockInTime: now,
           location: { lat, lng, accuracy },
           isLocationValid,
         },
+        $setOnInsert: { staff: staffId, date: today },
       },
       { new: true, upsert: true },
     );
 
     // 💸 Salary deduction for late arrivals
     if (status === 'late') {
-      await handleSalaryDeduction(staffId, startOfDay, 500, 'Late arrival');
+      await handleSalaryDeduction(
+        staffId,
+        today,
+        ATTENDANCE_POLICY.penalties.late,
+        DEDUCTION_REASONS.late,
+      );
     }
-
-    const state = {
-      status: attendance.status,
-      clockInTime: attendance.clockInTime,
-      clockOutTime: attendance.clockOutTime,
-      canClockIn: !attendance.clockInTime,
-      canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
-    };
-
-    const message =
-      status === 'late'
-        ? 'Clock-in recorded. Marked as late.'
-        : 'Clock-in recorded successfully.';
 
     return res.status(201).json({
       success: true,
-      message,
+      message:
+        status === 'late'
+          ? 'Clock-in recorded. Marked as late.'
+          : 'Clock-in recorded successfully.',
       attendance,
-      state,
+      state: stateOf(attendance),
     });
   } catch (error) {
     console.error('❌ Clock-in error:', error);
@@ -161,10 +176,7 @@ export const clockIn = async (req, res) => {
       });
     }
 
-    return res.status(500).json({
-      success: false,
-      message: 'Server error',
-    });
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -172,22 +184,10 @@ export const clockIn = async (req, res) => {
 export const clockOut = async (req, res) => {
   try {
     const staffId = req.staff.id;
+    const now = new Date();
+    const today = workDateOf(now);
 
-    const now = getLagosNow();
-
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(now);
-    endOfDay.setHours(18, 59, 59, 999);
-
-    const attendance = await Attendance.findOne({
-      staff: staffId,
-      date: {
-        $gte: startOfDay,
-        $lte: endOfDay,
-      },
-    });
+    const attendance = await Attendance.findOne({ staff: staffId, date: today });
 
     if (!attendance) {
       return res.status(404).json({
@@ -218,33 +218,19 @@ export const clockOut = async (req, res) => {
     }
 
     attendance.clockOutTime = now;
-
-    // ⏱️ Calculate worked hours
-    const ms = now.getTime() - attendance.clockInTime.getTime();
-    const hours = ms / (1000 * 60 * 60);
+    const hours = (now.getTime() - attendance.clockInTime.getTime()) / 3600000;
     attendance.workedHours = Math.round(hours * 100) / 100;
-
     await attendance.save();
 
-    const state = {
-      status: attendance.status,
-      clockInTime: attendance.clockInTime,
-      clockOutTime: attendance.clockOutTime,
-      canClockIn: !attendance.clockInTime,
-      canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
-    };
     return res.status(200).json({
       success: true,
       message: 'Clock-out recorded',
       attendance,
-      state,
+      state: stateOf(attendance),
     });
   } catch (error) {
     console.error('❌ Clock-out error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Server error',
-    });
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -252,62 +238,51 @@ export const getTodayAttendance = async (req, res) => {
   try {
     const staffId = req.staff.id;
     const now = new Date();
+    const today = workDateOf(now);
 
-    // 1. Normalize Day boundaries to UTC Midnight
-    const startOfDay = new Date(now);
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    const window = windowFor(today);
+    const windowInfo = {
+      opensAt: window.opens,
+      lateAt: window.late,
+      closesAt: window.closes,
+    };
 
-    const endOfDay = new Date(now);
-    endOfDay.setUTCHours(23, 59, 59, 999);
-
-    // 2. Weekend Check (using UTC day)
-    const day = now.getUTCDay();
-    if (day === 0 || day === 6) {
+    if (isWeekendWorkDate(today)) {
       return res.json({
         status: 'weekend',
         canClockIn: false,
         canClockOut: false,
+        window: windowInfo,
       });
     }
 
-    const attendance = await Attendance.findOne({
-      staff: staffId,
-      date: { $gte: startOfDay, $lte: endOfDay },
-    });
+    const attendance = await Attendance.findOne({ staff: staffId, date: today });
 
-    // 3. Logic for "No record yet"
-    if (!attendance) {
-      // Define 8:30 AM Lagos as 07:30 UTC
-      const start = new Date(startOfDay);
-      start.setUTCHours(7, 30, 0, 0);
-
-      // Define 9:30 AM Lagos as 08:30 UTC
-      const lateEnd = new Date(startOfDay);
-      lateEnd.setUTCHours(8, 30, 0, 0);
-
+    // No clock-in yet: the button is live only inside the shared window
+    if (!attendance || (!attendance.clockInTime && attendance.status === 'pending')) {
       return res.json({
         status: 'none',
-        // Now the button appears exactly at 8:30 AM Lagos time
-        canClockIn: now >= start && now <= lateEnd,
+        canClockIn: now >= window.opens && now < window.closes,
         canClockOut: false,
+        window: windowInfo,
       });
     }
 
-    // 4. Handle Existing Records
-    if (attendance.status === 'absent') {
+    if (['absent', 'leave'].includes(attendance.status)) {
       return res.json({
-        status: 'absent',
+        status: attendance.status,
         canClockIn: false,
         canClockOut: false,
+        window: windowInfo,
       });
     }
 
-    // Allow clock out if they haven't yet
     if (attendance.clockInTime && !attendance.clockOutTime) {
       return res.json({
         status: attendance.status,
         canClockIn: false,
         canClockOut: true,
+        window: windowInfo,
       });
     }
 
@@ -315,6 +290,7 @@ export const getTodayAttendance = async (req, res) => {
       status: 'completed',
       canClockIn: false,
       canClockOut: false,
+      window: windowInfo,
     });
   } catch (error) {
     console.error('❌ Attendance state error:', error);
@@ -322,33 +298,75 @@ export const getTodayAttendance = async (req, res) => {
   }
 };
 
-// ✅ Get all attendance records for a specific staff (the logged-in user)
+/**
+ * Build a date filter from query params. Precedence: date → from/to → month/year.
+ * All dates are 'YYYY-MM-DD' Lagos calendar days. Returns { error } if invalid.
+ */
+const buildDateFilter = ({ date, from, to, month, year }) => {
+  if (date) {
+    const d = parseWorkDate(date);
+    if (!d) return { error: 'Invalid date' };
+    const { start, end } = workDateBounds(d);
+    return { filter: { $gte: start, $lte: end } };
+  }
+
+  if (from || to) {
+    const filter = {};
+    if (from) {
+      const f = parseWorkDate(from);
+      if (!f) return { error: 'Invalid from date' };
+      filter.$gte = f;
+    }
+    if (to) {
+      const t = parseWorkDate(to);
+      if (!t) return { error: 'Invalid to date' };
+      filter.$lte = workDateBounds(t).end;
+    }
+    return { filter };
+  }
+
+  if (month && year) {
+    const bounds = monthBounds(year, month);
+    if (!bounds) return { error: 'Invalid month/year' };
+    return { filter: { $gte: bounds.start, $lte: bounds.end } };
+  }
+
+  return { filter: null };
+};
+
+const buildAttendanceQuery = (query) => {
+  const { staffId, status } = query;
+  const filter = {};
+  if (staffId) filter.staff = String(staffId);
+  if (status) filter.status = String(status);
+
+  const { filter: dateFilter, error } = buildDateFilter(query);
+  if (error) return { error };
+  if (dateFilter) filter.date = dateFilter;
+  return { filter };
+};
+
+// ✅ Get all attendance records for the logged-in staff member
 export const getMyAttendance = async (req, res) => {
   try {
-    const staffId = req.staff.id; // from your auth middleware (decoded JWT)
     const { month, year } = req.query;
+    const filter = { staff: req.staff.id };
 
-    const filter = { staff: staffId };
-
-    // Optional filtering by month/year
     if (month && year) {
-      const start = new Date(year, month - 1, 1);
-      const end = new Date(year, month, 0, 23, 59, 59, 999);
-      filter.date = { $gte: start, $lte: end };
+      const bounds = monthBounds(year, month);
+      if (!bounds) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'Invalid month/year' });
+      }
+      filter.date = { $gte: bounds.start, $lte: bounds.end };
     }
 
     const records = await Attendance.find(filter)
       .sort({ date: -1 })
       .select('date status clockInTime clockOutTime workedHours');
 
-    if (!records.length) {
-      return res.status(404).json({
-        success: false,
-        message: 'No attendance records found',
-        attendances: [],
-      });
-    }
-
+    // Empty history is not an error [BUG-21]
     return res.status(200).json({
       success: true,
       count: records.length,
@@ -361,32 +379,12 @@ export const getMyAttendance = async (req, res) => {
 };
 
 // ✅ Admin: Get all attendance records (with optional filters)
+// Supports staffId, status, date, from/to [BUG-22], month/year
 export const getAllAttendances = async (req, res) => {
   try {
-    const { staffId, month, year, status, date } = req.query;
-    const filter = {};
+    const { filter, error } = buildAttendanceQuery(req.query);
+    if (error) return res.status(400).json({ success: false, message: error });
 
-    // Filter by staff
-    if (staffId) filter.staff = staffId;
-
-    // Filter by status (present, absent, pending)
-    if (status) filter.status = status;
-
-    // 🔹 Filter by a specific date (overrides month/year if provided)
-    if (date) {
-      const targetDate = new Date(date);
-      const start = new Date(targetDate.setHours(0, 0, 0, 0));
-      const end = new Date(targetDate.setHours(23, 59, 59, 999));
-      filter.date = { $gte: start, $lte: end };
-    }
-    // 🔹 Filter by month and year (if no single date filter)
-    else if (month && year) {
-      const start = new Date(year, month - 1, 1);
-      const end = new Date(year, month, 0, 23, 59, 59, 999);
-      filter.date = { $gte: start, $lte: end };
-    }
-
-    // Fetch all attendance records
     const attendances = await Attendance.find(filter)
       .populate('staff', 'name email department role')
       .sort({ date: -1 });
@@ -407,32 +405,15 @@ export const getAllAttendances = async (req, res) => {
 
 export const exportFilteredAttendance = async (req, res) => {
   try {
-    const { staffId, month, year, status, date } = req.query;
-    const filter = {};
+    const { filter, error } = buildAttendanceQuery(req.query);
+    if (error) return res.status(400).json({ success: false, message: error });
 
-    // Filter by staff
-    if (staffId) filter.staff = staffId;
-
-    // Filter by status (present, absent, pending)
-    if (status) filter.status = status;
-
-    // Filter by date
-    if (date) {
-      const targetDate = new Date(date);
-      const start = new Date(targetDate.setHours(0, 0, 0, 0));
-      const end = new Date(targetDate.setHours(23, 59, 59, 999));
-      filter.date = { $gte: start, $lte: end };
-    }
-    // Filter by month & year
-    else if (month && year) {
-      const start = new Date(year, month - 1, 1);
-      const end = new Date(year, month, 0, 23, 59, 59, 999);
-      filter.date = { $gte: start, $lte: end };
-    }
-
-    // Fetch all attendance matching filters
     const records = await Attendance.find(filter)
-      .populate('staff', 'name email department')
+      .populate({
+        path: 'staff',
+        select: 'name email department',
+        populate: { path: 'department', select: 'name' },
+      })
       .sort({ date: -1 });
 
     if (!records.length) {
@@ -442,7 +423,6 @@ export const exportFilteredAttendance = async (req, res) => {
       });
     }
 
-    // Create Excel workbook
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Attendance Records');
 
@@ -453,39 +433,34 @@ export const exportFilteredAttendance = async (req, res) => {
       { header: 'Date', key: 'date', width: 15 },
       { header: 'Clock In', key: 'clockInTime', width: 15 },
       { header: 'Clock Out', key: 'clockOutTime', width: 15 },
+      { header: 'Worked Hours', key: 'workedHours', width: 14 },
       { header: 'Status', key: 'status', width: 15 },
     ];
+
+    const time = (d) =>
+      d
+        ? new Date(d).toLocaleTimeString('en-NG', {
+            timeZone: LAGOS_TZ,
+            hour12: true,
+          })
+        : '';
 
     records.forEach((record) => {
       worksheet.addRow({
         name: record.staff?.name || 'N/A',
         email: record.staff?.email || '',
-        department: record.staff?.department || '',
-        date: record.date
-          ? new Date(record.date).toLocaleDateString('en-NG', {
-              timeZone: 'Africa/Lagos',
-            })
-          : '',
-        clockInTime: record.clockInTime
-          ? new Date(record.clockInTime).toLocaleTimeString('en-NG', {
-              timeZone: 'Africa/Lagos',
-              hour12: true,
-            })
-          : '',
-        clockOutTime: record.clockOutTime
-          ? new Date(record.clockOutTime).toLocaleTimeString('en-NG', {
-              timeZone: 'Africa/Lagos',
-              hour12: true,
-            })
-          : '',
+        department: record.staff?.department?.name || '',
+        // Work dates are UTC-midnight of the Lagos day, so format in UTC
+        date: record.date ? new Date(record.date).toISOString().slice(0, 10) : '',
+        clockInTime: time(record.clockInTime),
+        clockOutTime: time(record.clockOutTime),
+        workedHours: record.workedHours || 0,
         status: record.status || '',
       });
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const filename = `attendance_export_${
-      new Date().toISOString().split('T')[0]
-    }.xlsx`;
+    const filename = `attendance_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader(

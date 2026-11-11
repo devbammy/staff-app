@@ -1,46 +1,44 @@
 import cron from 'node-cron';
 import Attendance from '../models/Attendance.js';
 import Staff from '../models/Staff.js';
+import { LAGOS_TZ, isWeekendWorkDate, workDateOf } from '../lib/time.js';
 
-// 🕒 Lagos local midnight
-const today0 = () => {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
+/** Upsert a 'weekend' record for every active staff member. Idempotent. */
+export const runWeekendMark = async (now = new Date()) => {
+  const today = workDateOf(now);
+  if (!isWeekendWorkDate(today)) return 0;
+
+  const staffList = await Staff.find(
+    { role: { $ne: 'admin' }, status: { $ne: 'terminated' } },
+    '_id',
+  );
+
+  const operations = staffList.map((staff) => ({
+    updateOne: {
+      filter: { staff: staff._id, date: today },
+      update: {
+        $setOnInsert: { staff: staff._id, date: today, status: 'weekend' },
+      },
+      upsert: true,
+    },
+  }));
+
+  if (operations.length > 0) await Attendance.bulkWrite(operations);
+  return operations.length;
 };
 
-// 🕒 Daily Cron — runs at midnight Lagos time (UTC+1)
+// Daily at 00:05 Lagos time [BUG-10]
 export default function startAutoWeekendJob() {
-  // ⏰ Runs daily at 00:05 (UTC).
-  // If your server is UTC, this is 1:05 AM Lagos time.
-  cron.schedule('5 0 * * *', async () => {
-    try {
-      const today = today0();
-      const day = today.getUTCDay(); // 👈 Use UTC Day
-
-      // 0 = Sunday, 6 = Saturday
-      if (day !== 0 && day !== 6) return;
-
-      const staffList = await Staff.find({}, '_id');
-
-      // Optimization: Using bulkWrite is much faster than a loop for large staff lists
-      const operations = staffList.map((staff) => ({
-        updateOne: {
-          filter: { staff: staff._id, date: today },
-          update: {
-            $setOnInsert: { staff: staff._id, date: today, status: 'weekend' },
-          },
-          upsert: true,
-        },
-      }));
-
-      if (operations.length > 0) {
-        await Attendance.bulkWrite(operations);
+  cron.schedule(
+    '5 0 * * *',
+    async () => {
+      try {
+        const count = await runWeekendMark();
+        if (count) console.log(`✅ Weekend marked for ${count} staff`);
+      } catch (error) {
+        console.error('❌ Auto weekend marking failed:', error);
       }
-
-      console.log(`✅ Weekend marked for staff in UTC: ${today.toISOString()}`);
-    } catch (error) {
-      console.error('❌ Auto weekend marking failed:', error);
-    }
-  });
+    },
+    { timezone: LAGOS_TZ },
+  );
 }
