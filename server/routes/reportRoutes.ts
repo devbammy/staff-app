@@ -5,7 +5,7 @@ import {
   getMyReports,
 } from '../controllers/reportController.js';
 import isStaff from '../middleware/isStaff.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import upload from '../config/multer.js';
 import validate from '../middleware/validate.js';
 import { createReportSchema } from '../validation/miscSchemas.js';
@@ -22,6 +22,6 @@ router.post(
 router.get('/my-reports', isStaff, getMyReports);
 
 // admin
-router.get('/all', isAdmin, getAllReports);
+router.get('/all', authorize('reports:read'), getAllReports);
 
 export default router;

@@ -1,0 +1,94 @@
+import { env } from '../config/env.js';
+
+/**
+ * Outgoing email behind a provider interface. [D4]
+ * - RESEND_API_KEY set  → sent through Resend's HTTP API.
+ * - not set             → logged (not sent), so features that email can
+ *   ship now and start delivering the moment the key is configured.
+ */
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}
+
+export interface EmailProvider {
+  readonly name: string;
+  send(message: EmailMessage): Promise<void>;
+}
+
+class LogProvider implements EmailProvider {
+  readonly name = 'log';
+  readonly sent: EmailMessage[] = [];
+
+  async send(message: EmailMessage): Promise<void> {
+    this.sent.push(message);
+    if (!env.isTest) {
+      console.log(
+        `📧 [email not sent: RESEND_API_KEY unset] to=${message.to} subject="${message.subject}"\n${message.text}`,
+      );
+    }
+  }
+}
+
+class ResendProvider implements EmailProvider {
+  readonly name = 'resend';
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+  ) {}
+
+  async send(message: EmailMessage): Promise<void> {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: this.from,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Resend error ${res.status}: ${await res.text()}`);
+    }
+  }
+}
+
+let provider: EmailProvider | undefined;
+
+export const getEmailProvider = (): EmailProvider => {
+  if (!provider) {
+    const key = process.env.RESEND_API_KEY;
+    provider = key
+      ? new ResendProvider(
+          key,
+          process.env.EMAIL_FROM || 'StarTech Staff <no-reply@example.com>',
+        )
+      : new LogProvider();
+  }
+  return provider;
+};
+
+/** Send, never throw: email failures are logged so the request still succeeds. */
+export const sendEmail = async (message: EmailMessage): Promise<boolean> => {
+  try {
+    await getEmailProvider().send(message);
+    return true;
+  } catch (error) {
+    console.error('❌ Email send failed:', error);
+    return false;
+  }
+};
+
+/** For tests: messages captured by the log provider. */
+export const sentEmails = (): EmailMessage[] => {
+  const p = getEmailProvider();
+  return p instanceof LogProvider ? p.sent : [];
+};

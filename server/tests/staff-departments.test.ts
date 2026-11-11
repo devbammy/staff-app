@@ -127,11 +127,11 @@ describe('admin staff management [BUG-16][BUG-17][SEC-10][UI-08]', () => {
   it('admin password reset is hashed', async () => {
     const s = await createStaff();
     await admin('put', `/api/admin/update-staff/${s._id}`)
-      .send({ password: 'brand-new-pass' })
+      .send({ password: 'brand-new-pass1' })
       .expect(200);
     const saved = await Staff.findById(s._id);
-    expect(saved.password).not.toBe('brand-new-pass');
-    expect(await saved.matchPassword('brand-new-pass')).toBe(true);
+    expect(saved.password).not.toBe('brand-new-pass1');
+    expect(await saved.matchPassword('brand-new-pass1')).toBe(true);
   });
 
   it('blocks demoting or moving a team lead', async () => {

@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { nonEmpty, objectId } from '../middleware/validate.js';
+import { ADMIN_ROLES } from '../models/Staff.js';
+import { passwordRule } from './authSchemas.js';
 
 // 'admin' is deliberately excluded: admin access does not come from Staff
 // rows, so creating one only produced an account that could do nothing. [UI-08]
 export const STAFF_ROLES = ['staff', 'manager', 'siwes'] as const;
 
-const password = z.string().min(8, 'Password must be at least 8 characters').max(128);
+// One password policy everywhere (see validation/authSchemas.ts)
+const password = passwordRule;
 
 const email = z.string().trim().email();
 const phone = z.string().trim().max(30);
@@ -65,4 +68,8 @@ export const teamLeadSchema = z.object({ teamLeadId: objectId });
 
 export const membersSchema = z.object({
   memberIds: z.array(objectId).max(1000),
+});
+
+export const adminRoleSchema = z.object({
+  adminRole: z.enum(ADMIN_ROLES).nullable(),
 });

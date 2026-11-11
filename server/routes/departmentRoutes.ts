@@ -5,7 +5,7 @@ import {
   updateDepartmentMembers,
   updateTeamLead,
 } from '../controllers/departmentController.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
 import {
   createDepartmentSchema,
@@ -15,9 +15,24 @@ import {
 
 const router = express.Router();
 
-router.post('/', isAdmin, validate(createDepartmentSchema), createDepartment);
-router.patch('/:id/make-team-lead', isAdmin, validate(teamLeadSchema), updateTeamLead);
-router.patch('/:id/update', isAdmin, validate(membersSchema), updateDepartmentMembers);
-router.get('/get-all', isAdmin, getDepartments);
+router.post(
+  '/',
+  authorize('departments:manage'),
+  validate(createDepartmentSchema),
+  createDepartment,
+);
+router.patch(
+  '/:id/make-team-lead',
+  authorize('departments:manage'),
+  validate(teamLeadSchema),
+  updateTeamLead,
+);
+router.patch(
+  '/:id/update',
+  authorize('departments:manage'),
+  validate(membersSchema),
+  updateDepartmentMembers,
+);
+router.get('/get-all', authorize('staff:read'), getDepartments);
 
 export default router;

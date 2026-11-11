@@ -7,6 +7,10 @@ export default defineConfig({
     setupFiles: ['tests/setup.ts'],
     // One in-memory mongod per test file; files run in separate workers
     testTimeout: 30000,
+    // Each file starts its own in-memory replica set; too many at once makes
+    // startup flaky on smaller machines and CI runners
+    maxWorkers: 4,
+    minWorkers: 1,
     hookTimeout: 120000,
     env: {
       NODE_ENV: 'test',

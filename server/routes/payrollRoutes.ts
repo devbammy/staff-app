@@ -7,7 +7,7 @@ import {
   getAllSalaryHistory,
   getMyDeductions,
 } from '../controllers/payrollController.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import isStaff from '../middleware/isStaff.js';
 import validate from '../middleware/validate.js';
 import { generatePayrollSchema, markPaidSchema } from '../validation/miscSchemas.js';
@@ -15,10 +15,20 @@ import { generatePayrollSchema, markPaidSchema } from '../validation/miscSchemas
 const router = express.Router();
 
 // Admin
-router.post('/generate', isAdmin, validate(generatePayrollSchema), generatePayroll);
-router.put('/:payrollId/pay', isAdmin, validate(markPaidSchema), markSalaryPaid);
-router.get('/all', isAdmin, getAllPayrolls);
-router.get('/salary-history', isAdmin, getAllSalaryHistory);
+router.post(
+  '/generate',
+  authorize('payroll:manage'),
+  validate(generatePayrollSchema),
+  generatePayroll,
+);
+router.put(
+  '/:payrollId/pay',
+  authorize('payroll:manage'),
+  validate(markPaidSchema),
+  markSalaryPaid,
+);
+router.get('/all', authorize('payroll:read'), getAllPayrolls);
+router.get('/salary-history', authorize('payroll:read'), getAllSalaryHistory);
 
 // Staff (own records only) [SEC-04]
 router.get('/me', isStaff, getStaffPayroll);

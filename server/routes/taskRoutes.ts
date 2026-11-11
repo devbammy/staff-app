@@ -7,7 +7,7 @@ import {
   viewMyTasks,
   updateTaskStatus,
 } from '../controllers/taskController.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import isStaff from '../middleware/isStaff.js';
 import validate from '../middleware/validate.js';
 import {
@@ -23,10 +23,10 @@ router.get('/my-tasks', isStaff, viewMyTasks);
 router.put('/:id/update', isStaff, validate(staffTaskUpdateSchema), updateTaskStatus);
 
 // Admin routes
-router.post('/assign', isAdmin, validate(createTaskSchema), assignTask);
-router.get('/all', isAdmin, viewTasks);
-router.put('/:id', isAdmin, validate(updateTaskSchema), updateTask);
-router.delete('/:id', isAdmin, deleteTask);
+router.post('/assign', authorize('tasks:manage'), validate(createTaskSchema), assignTask);
+router.get('/all', authorize('tasks:manage'), viewTasks);
+router.put('/:id', authorize('tasks:manage'), validate(updateTaskSchema), updateTask);
+router.delete('/:id', authorize('tasks:manage'), deleteTask);
 
 // Team leads use /api/manager/* (the old /tasks/teamlead/* routes always
 // returned 403 and were removed) [BUG-08]

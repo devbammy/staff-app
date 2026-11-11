@@ -8,7 +8,7 @@ import {
   resolveTicket,
 } from '../controllers/ticketController.js';
 import isStaff from '../middleware/isStaff.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
 import { createTicketSchema, replyTicketSchema } from '../validation/miscSchemas.js';
 
@@ -22,9 +22,14 @@ router.put('/resolve/:ticketId', isStaff, resolveTicket);
 router.put('/close/:ticketId', isStaff, closeTicket);
 
 // admin routes
-router.get('/all', isAdmin, getAllTickets);
+router.get('/all', authorize('tickets:manage'), getAllTickets);
 // Separate path: the old duplicate PUT /reply/:ticketId was shadowed by the
 // isStaff route above, so admins could never reply [BUG-06]
-router.put('/admin/reply/:ticketId', isAdmin, validate(replyTicketSchema), replyTicket);
+router.put(
+  '/admin/reply/:ticketId',
+  authorize('tickets:manage'),
+  validate(replyTicketSchema),
+  replyTicket,
+);
 
 export default router;

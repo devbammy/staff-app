@@ -7,7 +7,7 @@ import {
   updateLeaveStatus,
 } from '../controllers/leaveController.js';
 import isStaff from '../middleware/isStaff.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
 import { applyLeaveSchema, leaveStatusSchema } from '../validation/leaveSchemas.js';
 
@@ -21,7 +21,12 @@ router.post('/:id/apply', isStaff, validate(applyLeaveSchema), applyLeave);
 router.get('/my-leaves', isStaff, getMyLeaves);
 
 // Admin
-router.get('/all', isAdmin, getAllLeaves);
-router.put('/:id/status', isAdmin, validate(leaveStatusSchema), updateLeaveStatus);
+router.get('/all', authorize('leave:approve'), getAllLeaves);
+router.put(
+  '/:id/status',
+  authorize('leave:approve'),
+  validate(leaveStatusSchema),
+  updateLeaveStatus,
+);
 
 export default router;

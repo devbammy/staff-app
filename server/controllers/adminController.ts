@@ -1,51 +1,47 @@
 import type { RequestHandler, Response } from 'express';
 import { respondWithError } from '../lib/errors.js';
+import { verifyCredentials } from '../services/authService.js';
 import { env } from '../config/env.js';
 import jwt from 'jsonwebtoken';
 import { departmentLedBy, setStaffDepartment } from '../services/departmentService.js';
-import Staff, { toPublicStaff } from '../models/Staff.js';
+import Staff, { type AdminRole, toPublicStaff } from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
 import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
+// Legacy admin login (current UI). Authenticates against a real admin
+// account (seeded from ADMIN_EMAIL/ADMIN_PASSWORD on first boot), no longer
+// a plaintext env comparison. [SEC-06] New clients use POST /api/auth/login.
 export const adminLogin: RequestHandler = async (req, res) => {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email and password are required',
-      });
+    const { email, password } = req.body ?? {};
+    const staff = await verifyCredentials(email, password);
+    if (!staff.adminRole) {
+      return res
+        .status(401)
+        .json({ success: false, message: 'Invalid admin credentials!' });
     }
 
-    if (
-      typeof email === 'string' &&
-      typeof password === 'string' &&
-      email === process.env.ADMIN_EMAIL &&
-      password === process.env.ADMIN_PASSWORD
-    ) {
-      const adminToken = jwt.sign({ role: 'admin', email }, env.jwtSecret, {
-        expiresIn: '1d',
-      });
-
-      // Optionally set cookie
-      // Optionally set cookie
-      res.cookie('adminToken', adminToken, getCookieOptions());
-
-      return res.status(200).json({
+    const adminToken = jwt.sign(
+      {
         role: 'admin',
-        success: true,
-        message: 'Welcome, Admin!',
-        adminToken,
-      });
-    } else {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid admin credentials!',
-      });
-    }
+        email: staff.email,
+        sub: String(staff._id),
+        adminRole: staff.adminRole,
+      },
+      env.jwtSecret,
+      { expiresIn: '1d' },
+    );
+    res.cookie('adminToken', adminToken, getCookieOptions());
+
+    return res.status(200).json({
+      role: 'admin',
+      success: true,
+      message: 'Welcome, Admin!',
+      // Still returned for the current UI; removed with the legacy endpoints (SEC-07)
+      adminToken,
+    });
   } catch (error) {
     respondWithError(res, error, 'Admin login');
   }
@@ -75,7 +71,8 @@ export const registerStaff: RequestHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Department not found' });
     }
 
-    const staff = await Staff.create(fields);
+    // The admin chose this password: the person must replace it on first sign-in
+    const staff = await Staff.create({ ...fields, mustChangePassword: true });
 
     // Keep Department.members in sync [BUG-17]
     if (department) await setStaffDepartment(staff._id, department);
@@ -167,6 +164,8 @@ export const updateStaff: RequestHandler = async (req, res) => {
 
     // save() runs the password-hashing hook
     staff.set(fields);
+    // An admin-set password is temporary: force a change at next sign-in
+    if (fields.password) staff.mustChangePassword = true;
     await staff.save();
 
     if (departmentChanging) await setStaffDepartment(staff._id, department);
@@ -371,5 +370,45 @@ export const getDepartmentRecommendations: RequestHandler = async (req, res) => 
       success: false,
       message: 'Server error',
     });
+  }
+};
+
+// Grant or remove admin-panel access (super_admin only, via settings:manage).
+// The last super_admin can't be demoted, so the system is never locked out.
+export const setAdminRole: RequestHandler = async (req, res) => {
+  try {
+    const { adminRole } = req.body as { adminRole: AdminRole | null };
+    const staff = await Staff.findById(String(req.params.id));
+    if (!staff) {
+      return res.status(404).json({ success: false, message: 'Staff not found' });
+    }
+    if (staff.status === 'terminated') {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Reactivate this account first' });
+    }
+    if (staff.adminRole === 'super_admin' && adminRole !== 'super_admin') {
+      const others = await Staff.countDocuments({
+        adminRole: 'super_admin',
+        _id: { $ne: staff._id },
+        status: { $ne: 'terminated' },
+      });
+      if (others === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'This is the only super admin. Make someone else super admin first.',
+        });
+      }
+    }
+
+    staff.adminRole = adminRole;
+    await staff.save();
+    res.status(200).json({
+      success: true,
+      message: adminRole ? `Admin role set to ${adminRole}` : 'Admin access removed',
+      staff: toPublicStaff(staff),
+    });
+  } catch (error) {
+    respondWithError(res, error, 'Set admin role');
   }
 };

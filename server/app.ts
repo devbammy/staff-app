@@ -21,6 +21,7 @@ import ticketRoutes from './routes/ticketRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import departmentRoutes from './routes/departmentRoutes.js';
 import managerRoutes from './routes/managerRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -69,9 +70,20 @@ const loginLimiter = rateLimit({
     message: 'Too many login attempts. Try again in 15 minutes.',
   },
 });
-app.use(['/api/staff/login', '/api/admin/login'], loginLimiter);
+app.use(['/api/auth/login', '/api/staff/login', '/api/admin/login'], loginLimiter);
+// Reset requests always return 200, so count every request (not just
+// failures): 5 per 15 minutes per IP stops the endpoint being used to spam.
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests. Try again in 15 minutes.' },
+});
+app.use(['/api/auth/forgot-password', '/api/auth/reset-password'], resetLimiter);
 
 // Routes
+app.use('/api/auth', authRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/leave', leaveRoutes);
 app.use('/api/attendance', attendanceRoutes);

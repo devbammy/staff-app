@@ -3,58 +3,29 @@ import { respondWithError } from '../lib/errors.js';
 // controllers/staffController.js
 import Staff, { toPublicStaff } from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
+import { verifyCredentials } from '../services/authService.js';
 import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
 // Staff login
+// Legacy staff login (current UI). New clients use POST /api/auth/login.
+// Shares credential checks + lockout with the new endpoint.
 export const staffLogin: RequestHandler = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
+    const staff = await verifyCredentials(email, password);
 
-    if (!email || !password) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Email and password required' });
-    }
-
-    // Reject operator objects like { "$gt": "" } (NoSQL injection)
-    if (typeof email !== 'string' || typeof password !== 'string') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Email and password required' });
-    }
-
-    const staff = await Staff.findOne({ email: email.trim() });
-    if (!staff || !(await staff.matchPassword(password))) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
-    }
-
-    // Deactivated accounts can't sign in [BUG-16]
-    if (staff.status === 'terminated') {
-      return res.status(403).json({
-        success: false,
-        message: 'This account has been deactivated. Contact HR.',
-      });
-    }
-
-    // 1. Use your Utility
     const staffToken = generateToken(staff._id, staff.role);
-
-    // 2. Set cookie
-    // 2. Set cookie
     res.cookie('staffToken', staffToken, getCookieOptions());
-
-    // 3. Sanitize Response (Hide the password!)
-    const staffData = toPublicStaff(staff);
 
     return res.status(200).json({
       success: true,
-      message: `Welcome, ${staff.name}`,
-      staff: staffData,
+      message: 'Welcome, ' + staff.name,
+      staff: toPublicStaff(staff),
+      // Still returned for the current UI; removed with the legacy endpoints (SEC-07)
       staffToken,
     });
   } catch (error) {
-    console.error('Login Error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
+    respondWithError(res, error, 'Staff login');
   }
 };
 

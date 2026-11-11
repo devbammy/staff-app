@@ -5,6 +5,7 @@ import axios from 'axios';
 import app from './app.js';
 import connectDB from './config/db.js';
 import { ensureDefaultOrganization } from './models/Organization.js';
+import { ensureBootstrapAdmin } from './services/authService.js';
 import connectCloudinary from './config/cloudinary.js';
 
 // Cron jobs
@@ -18,6 +19,10 @@ const bootstrap = async () => {
   try {
     await connectDB();
     await ensureDefaultOrganization(); // [D5]
+    const admin = await ensureBootstrapAdmin(); // [SEC-06]
+    if (admin === 'created' || admin === 'promoted') {
+      console.log(`🔐 Super admin account ${admin} from ADMIN_EMAIL`);
+    }
     await connectCloudinary();
 
     // ✅ Start cron jobs ONLY after DB is ready

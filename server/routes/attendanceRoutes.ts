@@ -1,6 +1,6 @@
 import express from 'express';
 import isStaff from '../middleware/isStaff.js';
-import isAdmin from '../middleware/isAdmin.js';
+import { authorize } from '../middleware/auth.js';
 import {
   clockIn,
   clockOut,
@@ -19,7 +19,7 @@ router.get('/today', isStaff, getTodayAttendance);
 router.post('/today', isStaff, getTodayAttendance);
 router.get('/my-attendance', isStaff, getMyAttendance);
 
-router.get('/attendances', isAdmin, getAllAttendances);
-router.get('/export', isAdmin, exportFilteredAttendance);
+router.get('/attendances', authorize('attendance:read'), getAllAttendances);
+router.get('/export', authorize('attendance:read'), exportFilteredAttendance);
 
 export default router;
