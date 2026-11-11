@@ -1,5 +1,5 @@
+import { logger } from './logger.js';
 import type { Response } from 'express';
-import { env } from '../config/env.js';
 
 /**
  * An error that is safe to show the client. Services throw these for rule
@@ -37,6 +37,6 @@ export const respondWithError = (
   if (isDuplicateKey(error)) {
     return res.status(400).json({ success: false, message: duplicateMessage });
   }
-  if (!env.isTest) console.error(`❌ ${label}:`, error);
+  logger.error({ err: error, label }, `${label} failed`);
   return res.status(500).json({ success: false, message: 'Server error' });
 };

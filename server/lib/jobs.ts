@@ -1,5 +1,5 @@
+import { logger } from './logger.js';
 import JobRun from '../models/JobRun.js';
-import { env } from '../config/env.js';
 
 /** A 'running' row older than this is treated as a crashed run and retried. */
 const STALE_AFTER_MS = 30 * 60 * 1000;
@@ -63,7 +63,7 @@ export const runOnce = async <T>(
       { job, key },
       { $set: { status: 'failed', finishedAt: new Date(), error: String(error) } },
     );
-    if (!env.isTest) console.error(`❌ Job ${job} (${key}) failed:`, error);
+    logger.error({ err: error, job, key }, 'Job failed');
     throw error;
   }
 };

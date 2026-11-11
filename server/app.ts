@@ -1,7 +1,9 @@
 // Express app definition, with no side effects (no DB connect, no listen, no
 // cron), so tests can import it. Runtime bootstrap lives in server.js.
 import express from 'express';
-import morgan from 'morgan';
+import mongoose from 'mongoose';
+import { pinoHttp } from 'pino-http';
+import { logger } from './lib/logger.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -56,7 +58,17 @@ app.use(
 
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
-if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+// Structured request logs; health/keep-alive pings are skipped to avoid noise
+app.use(
+  pinoHttp({
+    logger,
+    autoLogging: {
+      ignore: (req) => /^\/(api\/health|keep-alive)/.test(req.url ?? ''),
+    },
+    customLogLevel: (_req, res, err) =>
+      err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+  }),
+);
 
 // Brute-force protection on logins: 10 attempts / 15 min / IP [SEC-13]
 const loginLimiter = rateLimit({
@@ -98,7 +110,16 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/manager', managerRoutes);
 
 // Health check
-app.get('/api/health', (_, res) => res.send('Staff Management API is healthy'));
+// Health: 200 only when the database is connected (usable by Render's
+// health check); 503 otherwise so a broken instance is visible.
+app.get('/api/health', (_, res) => {
+  const dbUp = mongoose.connection.readyState === 1;
+  res.status(dbUp ? 200 : 503).json({
+    status: dbUp ? 'ok' : 'degraded',
+    db: dbUp ? 'connected' : 'disconnected',
+    uptimeSeconds: Math.round(process.uptime()),
+  });
+});
 
 // Keep-alive
 app.get('/keep-alive', (_, res) => res.status(204).end());

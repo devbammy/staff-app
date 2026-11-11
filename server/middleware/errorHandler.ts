@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import multer from 'multer';
 
@@ -34,6 +35,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return res.status(400).json({ success: false, message: `Invalid ${err.path}` });
   }
 
-  console.error('❌ Unhandled error:', err);
+  logger.error({ err }, 'Unhandled error');
   return res.status(500).json({ success: false, message: 'Server error' });
 };

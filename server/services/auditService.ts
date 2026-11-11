@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger.js';
 import type { Request } from 'express';
 import type { ClientSession } from 'mongoose';
 import AuditLog from '../models/AuditLog.js';
@@ -128,6 +129,6 @@ export const recordAuditSafe = async (
   try {
     await recordAudit(...args);
   } catch (error) {
-    console.error('❌ Audit log write failed:', error);
+    logger.error({ err: error }, 'Audit log write failed');
   }
 };

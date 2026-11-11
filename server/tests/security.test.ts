@@ -22,6 +22,12 @@ describe('logout clears cookies [SEC-08][SEC-09]', () => {
 });
 
 describe('hardening [SEC-13]', () => {
+  it('health reports database connectivity as JSON', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'ok', db: 'connected' });
+  });
+
   it('sets security headers', async () => {
     const res = await request(app).get('/api/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');

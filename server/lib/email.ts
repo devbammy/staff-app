@@ -1,3 +1,4 @@
+import { logger } from './logger.js';
 import { env } from '../config/env.js';
 
 /**
@@ -82,7 +83,7 @@ export const sendEmail = async (message: EmailMessage): Promise<boolean> => {
     await getEmailProvider().send(message);
     return true;
   } catch (error) {
-    console.error('❌ Email send failed:', error);
+    logger.error({ err: error, to: message.to }, 'Email send failed');
     return false;
   }
 };
