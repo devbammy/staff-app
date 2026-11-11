@@ -3,7 +3,7 @@ import { respondWithError } from '../lib/errors.js';
 // controllers/staffController.js
 import Staff, { toPublicStaff } from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
-import { verifyCredentials } from '../services/authService.js';
+import { auditLogin, verifyCredentials } from '../services/authService.js';
 import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
 // Staff login
@@ -12,7 +12,11 @@ import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js
 export const staffLogin: RequestHandler = async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
-    const staff = await verifyCredentials(email, password);
+    const staff = await verifyCredentials(email, password).catch(async (error) => {
+      await auditLogin(req, email, { error });
+      throw error;
+    });
+    await auditLogin(req, email, { staff });
 
     const staffToken = generateToken(staff._id, staff.role);
     res.cookie('staffToken', staffToken, getCookieOptions());

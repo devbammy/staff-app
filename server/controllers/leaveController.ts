@@ -5,6 +5,7 @@ import { addDays, workDateOf } from '../lib/time.js';
 import { reconcileApprovedLeave } from '../services/leaveService.js';
 import { AppError, respondWithError } from '../lib/errors.js';
 import { withTransaction } from '../lib/transactions.js';
+import { recordAudit } from '../services/auditService.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -143,6 +144,17 @@ export const updateLeaveStatus: RequestHandler = async (req, res) => {
       }
 
       await doc.save({ session });
+      await recordAudit(
+        req,
+        {
+          action: 'leave.' + status,
+          entity: { type: 'Leave', id: doc._id, label: doc.leaveType },
+          before: { status: 'pending' },
+          after: { status },
+          meta: { staff: String(doc.staff), reconciliation: doc.reconciliation },
+        },
+        { session },
+      );
       return doc;
     });
 

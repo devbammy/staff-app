@@ -1,4 +1,6 @@
+import type { Request } from 'express';
 import type { ClientSession } from 'mongoose';
+import { recordAudit } from './auditService.js';
 import Payroll from '../models/Payroll.js';
 import SalaryHistory from '../models/SalaryHistory.js';
 import Staff from '../models/Staff.js';
@@ -48,7 +50,11 @@ export const getMonthDeductions = async (
  * where supported, so a penalty recorded mid-generation can't be half-counted.
  * [BUG-04][BUG-05][D2]
  */
-export const generatePayrollForMonth = async (staffId: Id, month: string) => {
+export const generatePayrollForMonth = async (
+  staffId: Id,
+  month: string,
+  req: Request | null = null,
+) => {
   if (!parseMonthKey(month)) {
     throw new AppError('month must be in YYYY-MM format');
   }
@@ -81,6 +87,23 @@ export const generatePayrollForMonth = async (staffId: Id, month: string) => {
           status: 'pending',
         },
       ],
+      { session },
+    );
+
+    // Audited inside the transaction: no payroll without its audit record
+    await recordAudit(
+      req,
+      {
+        action: 'payroll.generate',
+        entity: { type: 'Payroll', id: payroll._id, label: `${staff.name} ${month}` },
+        after: {
+          staff: staff._id,
+          month,
+          baseSalary,
+          totalDeductions: deductions.total,
+          netSalary,
+        },
+      },
       { session },
     );
 

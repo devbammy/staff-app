@@ -1,6 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import { respondWithError } from '../lib/errors.js';
-import { verifyCredentials } from '../services/authService.js';
+import { recordAudit } from '../services/auditService.js';
+import { auditLogin, verifyCredentials } from '../services/authService.js';
 import { env } from '../config/env.js';
 import jwt from 'jsonwebtoken';
 import { departmentLedBy, setStaffDepartment } from '../services/departmentService.js';
@@ -16,7 +17,11 @@ import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js
 export const adminLogin: RequestHandler = async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
-    const staff = await verifyCredentials(email, password);
+    const staff = await verifyCredentials(email, password).catch(async (error) => {
+      await auditLogin(req, email, { error });
+      throw error;
+    });
+    await auditLogin(req, email, { staff });
     if (!staff.adminRole) {
       return res
         .status(401)
@@ -76,6 +81,12 @@ export const registerStaff: RequestHandler = async (req, res) => {
 
     // Keep Department.members in sync [BUG-17]
     if (department) await setStaffDepartment(staff._id, department);
+
+    await recordAudit(req, {
+      action: 'staff.create',
+      entity: { type: 'Staff', id: staff._id, label: staff.name },
+      after: { ...staff.toObject(), department: department ?? null },
+    });
 
     res.status(201).json({
       success: true,
@@ -162,6 +173,8 @@ export const updateStaff: RequestHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Department not found' });
     }
 
+    const before = { ...staff.toObject(), department: staff.department ?? null };
+
     // save() runs the password-hashing hook
     staff.set(fields);
     // An admin-set password is temporary: force a change at next sign-in
@@ -169,6 +182,16 @@ export const updateStaff: RequestHandler = async (req, res) => {
     await staff.save();
 
     if (departmentChanging) await setStaffDepartment(staff._id, department);
+
+    await recordAudit(req, {
+      action: 'staff.update',
+      entity: { type: 'Staff', id: staff._id, label: staff.name },
+      before,
+      after: {
+        ...staff.toObject(),
+        department: departmentChanging ? (department ?? null) : before.department,
+      },
+    });
 
     const updated = await Staff.findById(id).populate('department', 'name');
     res.status(200).json({
@@ -206,10 +229,18 @@ export const deleteStaff: RequestHandler = async (req, res) => {
       });
     }
 
+    const formerDepartment = staff.department ?? null;
     staff.status = 'terminated';
     staff.terminatedAt = new Date();
     await staff.save();
     await setStaffDepartment(staff._id, null);
+
+    await recordAudit(req, {
+      action: 'staff.deactivate',
+      entity: { type: 'Staff', id: staff._id, label: staff.name },
+      before: { status: 'active', department: formerDepartment },
+      after: { status: 'terminated', department: null },
+    });
 
     res.status(200).json({
       success: true,
@@ -230,6 +261,12 @@ export const reactivateStaff: RequestHandler = async (req, res) => {
     staff.status = 'active';
     staff.terminatedAt = undefined;
     await staff.save();
+    await recordAudit(req, {
+      action: 'staff.reactivate',
+      entity: { type: 'Staff', id: staff._id, label: staff.name },
+      before: { status: 'terminated' },
+      after: { status: 'active' },
+    });
     res.status(200).json({ success: true, message: 'Staff reactivated' });
   } catch (error) {
     handleRuleError(res, error, 'Reactivate staff error');
@@ -401,8 +438,15 @@ export const setAdminRole: RequestHandler = async (req, res) => {
       }
     }
 
+    const previousRole = staff.adminRole ?? null;
     staff.adminRole = adminRole;
     await staff.save();
+    await recordAudit(req, {
+      action: 'staff.admin_role',
+      entity: { type: 'Staff', id: staff._id, label: staff.name },
+      before: { adminRole: previousRole },
+      after: { adminRole },
+    });
     res.status(200).json({
       success: true,
       message: adminRole ? `Admin role set to ${adminRole}` : 'Admin access removed',

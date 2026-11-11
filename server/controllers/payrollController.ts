@@ -8,6 +8,7 @@ import {
   getMonthDeductions,
 } from '../services/payrollService.js';
 import { respondWithError } from '../lib/errors.js';
+import { recordAudit } from '../services/auditService.js';
 
 const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Check'];
 
@@ -19,6 +20,7 @@ export const generatePayroll: RequestHandler = async (req, res) => {
     const { payroll, staffName, netSalary } = await generatePayrollForMonth(
       staffId,
       month,
+      req,
     );
     return res.status(201).json({
       success: true,
@@ -84,6 +86,20 @@ export const markSalaryPaid: RequestHandler = async (req, res) => {
     payroll.paidAt = new Date();
     if (paymentMethod) payroll.paymentMethod = paymentMethod;
     await payroll.save();
+    await recordAudit(req, {
+      action: 'payroll.mark_paid',
+      entity: {
+        type: 'Payroll',
+        id: payroll._id,
+        label: `${payroll.staff?.name ?? 'staff'} ${payroll.month}`,
+      },
+      before: { status: 'pending' },
+      after: {
+        status: 'paid',
+        paymentMethod: payroll.paymentMethod,
+        netSalary: payroll.netSalary,
+      },
+    });
 
     return res.status(200).json({
       success: true,

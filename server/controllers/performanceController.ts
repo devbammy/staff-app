@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import PerformanceReview from '../models/PerformanceReview.js';
 import Staff from '../models/Staff.js';
+import { recordAudit } from '../services/auditService.js';
 
 // ✅ Admin: Add review for a staff
 export const addReview: RequestHandler = async (req, res) => {
@@ -40,6 +41,15 @@ export const addReview: RequestHandler = async (req, res) => {
       rating,
       comments,
       period,
+    });
+    await recordAudit(req, {
+      action: 'review.create',
+      entity: {
+        type: 'PerformanceReview',
+        id: review._id,
+        label: staff.name + ' ' + period,
+      },
+      after: { staff: staffId, rating, period },
     });
 
     return res

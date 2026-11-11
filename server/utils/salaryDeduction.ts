@@ -1,6 +1,7 @@
 import Staff from '../models/Staff.js';
 import SalaryHistory from '../models/SalaryHistory.js';
 import type { Id } from '../types/common.js';
+import { recordAuditSafe, SYSTEM_ACTOR } from '../services/auditService.js';
 import {
   type DateInput,
   isWeekendWorkDate,
@@ -45,7 +46,7 @@ export const handleSalaryDeduction = async (
 
     if (!(await Staff.exists({ _id: staffId }))) return null;
 
-    return await SalaryHistory.create({
+    const record = await SalaryHistory.create({
       staff: staffId,
       date: day,
       amount,
@@ -53,6 +54,17 @@ export const handleSalaryDeduction = async (
       month: monthStartOf(day),
       description: `Deduction for ${reason}`,
     });
+    // Money moved: record it (system action, from attendance policy)
+    await recordAuditSafe(
+      null,
+      {
+        action: 'deduction.create',
+        entity: { type: 'SalaryHistory', id: record._id, label: reason },
+        after: { staff: String(staffId), date: day, amount, reason },
+      },
+      { actor: SYSTEM_ACTOR },
+    );
+    return record;
   } catch (error) {
     console.error('❌ Salary deduction error:', error);
     return null;

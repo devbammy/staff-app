@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import Staff from '../models/Staff.js';
 import { respondWithError } from '../lib/errors.js';
+import { recordAuditSafe } from '../services/auditService.js';
 import {
   changePassword as changePasswordService,
   describeUser,
@@ -9,6 +10,7 @@ import {
   resetPassword as resetPasswordService,
   startSession,
   verifyCredentials,
+  auditLogin,
 } from '../services/authService.js';
 
 /**
@@ -18,11 +20,13 @@ import {
 export const login: RequestHandler = async (req, res) => {
   try {
     const staff = await verifyCredentials(req.body.email, req.body.password);
+    await auditLogin(req, req.body.email, { staff });
     startSession(res, staff);
     res
       .status(200)
       .json({ success: true, message: `Welcome, ${staff.name}`, ...describeUser(staff) });
   } catch (error) {
+    await auditLogin(req, req.body?.email, { error });
     respondWithError(res, error, 'Login');
   }
 };
@@ -55,6 +59,10 @@ export const changePassword: RequestHandler = async (req, res) => {
       req.body.currentPassword,
       req.body.newPassword,
     );
+    await recordAuditSafe(req, {
+      action: 'auth.password_changed',
+      entity: { type: 'Staff', id: staff._id, label: staff.email },
+    });
     startSession(res, staff);
     res
       .status(200)
@@ -80,7 +88,15 @@ export const forgotPassword: RequestHandler = async (req, res) => {
 /** POST /api/auth/reset-password */
 export const resetPassword: RequestHandler = async (req, res) => {
   try {
-    await resetPasswordService(req.body.token, req.body.newPassword);
+    const staff = await resetPasswordService(req.body.token, req.body.newPassword);
+    await recordAuditSafe(
+      req,
+      {
+        action: 'auth.password_reset',
+        entity: { type: 'Staff', id: staff._id, label: staff.email },
+      },
+      { actor: { type: 'staff', id: staff._id, email: staff.email } },
+    );
     res
       .status(200)
       .json({ success: true, message: 'Password updated. You can now sign in.' });

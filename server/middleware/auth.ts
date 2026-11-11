@@ -124,12 +124,10 @@ export const authorize =
       const adminRole = legacy.adminRole ?? 'super_admin';
       const permissions = legacy.adminRole ? permissionsFor(adminRole) : [...PERMISSIONS];
       if (!required.every((p) => permissions.includes(p))) {
-        return res
-          .status(403)
-          .json({
-            success: false,
-            message: 'You do not have permission for this action',
-          });
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission for this action',
+        });
       }
       req.admin = {
         role: 'admin',

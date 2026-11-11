@@ -1,11 +1,48 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import Staff, { type StaffDocument, toPublicStaff } from '../models/Staff.js';
 import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import { permissionsFor } from '../lib/permissions.js';
 import { sendEmail } from '../lib/email.js';
+import { recordAuditSafe, SYSTEM_ACTOR } from './auditService.js';
+
+/** Record a sign-in attempt (success or failure) in the audit log. */
+export const auditLogin = async (
+  req: Request,
+  attemptedEmail: unknown,
+  outcome: { staff: StaffDocument } | { error: unknown },
+): Promise<void> => {
+  if ('staff' in outcome) {
+    const s = outcome.staff;
+    await recordAuditSafe(
+      req,
+      { action: 'auth.login', entity: { type: 'Staff', id: s._id, label: s.email } },
+      {
+        actor: {
+          type: s.adminRole ? 'admin' : 'staff',
+          id: s._id,
+          email: s.email,
+          name: s.name,
+        },
+      },
+    );
+    return;
+  }
+  const status = (outcome.error as { status?: number })?.status;
+  if (status !== 401 && status !== 403 && status !== 423) return;
+  const email = typeof attemptedEmail === 'string' ? attemptedEmail.trim() : undefined;
+  await recordAuditSafe(
+    req,
+    {
+      action: 'auth.login_failed',
+      entity: { type: 'Staff', label: email },
+      meta: { status },
+    },
+    { actor: { type: 'staff', email } },
+  );
+};
 import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
 export const SESSION_COOKIE = 'session';
@@ -48,6 +85,17 @@ export const verifyCredentials = async (
       update.failedLoginAttempts = 0;
     }
     await Staff.updateOne({ _id: staff._id }, { $set: update });
+    if (update.lockedUntil) {
+      await recordAuditSafe(
+        null,
+        {
+          action: 'auth.lockout',
+          entity: { type: 'Staff', id: staff._id, label: staff.email },
+          meta: { minutes: LOCKOUT_MINUTES },
+        },
+        { actor: SYSTEM_ACTOR },
+      );
+    }
     throw new AppError(INVALID, 401);
   }
 
@@ -156,7 +204,7 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
 export const resetPassword = async (
   token: string,
   newPassword: string,
-): Promise<void> => {
+): Promise<StaffDocument> => {
   const staff = await Staff.findOne({
     passwordResetTokenHash: hashToken(token),
     passwordResetExpires: { $gt: new Date() },
@@ -170,6 +218,7 @@ export const resetPassword = async (
   staff.set('passwordResetTokenHash', undefined);
   staff.set('passwordResetExpires', undefined);
   await staff.save();
+  return staff;
 };
 
 /**
