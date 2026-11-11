@@ -31,7 +31,9 @@ const DEFAULT_ORIGINS = [
 
 // Comma-separated list in env; falls back to the current deployments [SEC-16]
 const allowedOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+  ? process.env.CORS_ORIGINS.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
   : DEFAULT_ORIGINS;
 
 const app = express();

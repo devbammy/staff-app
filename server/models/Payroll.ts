@@ -50,7 +50,7 @@ const payrollSchema = new mongoose.Schema(
       default: 'N/A',
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // Prevent duplicate payroll for same staff & month

@@ -20,7 +20,7 @@ const reviewSchema = new mongoose.Schema(
     comments: { type: String },
     period: { type: String, required: true }, // e.g., "2025-09" or "Q3-2025"
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const PerformanceReview = mongoose.model('PerformanceReview', reviewSchema);

@@ -19,7 +19,12 @@ describe('payroll deductions come from SalaryHistory by month [BUG-04][BUG-05]',
 
     // Two penalties in Jan, one in Feb (all weekdays)
     await handleSalaryDeduction(s._id, new Date('2030-01-07'), 500, 'Late arrival');
-    await handleSalaryDeduction(s._id, new Date('2030-01-08'), 500, 'Absent (no clock-in)');
+    await handleSalaryDeduction(
+      s._id,
+      new Date('2030-01-08'),
+      500,
+      'Absent (no clock-in)',
+    );
     await handleSalaryDeduction(s._id, new Date('2030-02-04'), 500, 'Late arrival');
 
     const jan = await generate(s._id, '2030-01');

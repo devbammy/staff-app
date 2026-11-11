@@ -12,26 +12,26 @@ import mongoose from 'mongoose';
 const validate =
   (schema: ZodTypeAny): RequestHandler =>
   (req, res, next) => {
-  const result = schema.safeParse(req.body ?? {});
-  if (!result.success) {
-    // Don't leave an already-uploaded temp file behind
-    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    const result = schema.safeParse(req.body ?? {});
+    if (!result.success) {
+      // Don't leave an already-uploaded temp file behind
+      if (req.file?.path) fs.unlink(req.file.path, () => {});
 
-    const details = result.error.issues.map((i: ZodIssue) => ({
-      field: i.path.join('.'),
-      message: i.message,
-    }));
-    return res.status(400).json({
-      success: false,
-      message: details[0]
-        ? `${details[0].field || 'body'}: ${details[0].message}`
-        : 'Invalid request',
-      errors: details,
-    });
-  }
-  req.body = result.data;
-  next();
-};
+      const details = result.error.issues.map((i: ZodIssue) => ({
+        field: i.path.join('.'),
+        message: i.message,
+      }));
+      return res.status(400).json({
+        success: false,
+        message: details[0]
+          ? `${details[0].field || 'body'}: ${details[0].message}`
+          : 'Invalid request',
+        errors: details,
+      });
+    }
+    req.body = result.data;
+    next();
+  };
 
 export default validate;
 

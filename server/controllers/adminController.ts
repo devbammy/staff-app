@@ -2,18 +2,12 @@ import type { RequestHandler, Response } from 'express';
 import { respondWithError } from '../lib/errors.js';
 import { env } from '../config/env.js';
 import jwt from 'jsonwebtoken';
-import {
-  departmentLedBy,
-  setStaffDepartment,
-} from '../services/departmentService.js';
+import { departmentLedBy, setStaffDepartment } from '../services/departmentService.js';
 import Staff, { toPublicStaff } from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
-import {
-  getClearCookieOptions,
-  getCookieOptions,
-} from '../utils/cookieUtils.js';
+import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
 export const adminLogin: RequestHandler = async (req, res) => {
   try {
@@ -32,11 +26,9 @@ export const adminLogin: RequestHandler = async (req, res) => {
       email === process.env.ADMIN_EMAIL &&
       password === process.env.ADMIN_PASSWORD
     ) {
-      const adminToken = jwt.sign(
-        { role: 'admin', email },
-        env.jwtSecret,
-        { expiresIn: '1d' },
-      );
+      const adminToken = jwt.sign({ role: 'admin', email }, env.jwtSecret, {
+        expiresIn: '1d',
+      });
 
       // Optionally set cookie
       // Optionally set cookie
@@ -76,15 +68,11 @@ export const registerStaff: RequestHandler = async (req, res) => {
   try {
     const userExists = await Staff.exists({ email: fields.email });
     if (userExists) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Staff already exists' });
+      return res.status(400).json({ success: false, message: 'Staff already exists' });
     }
 
     if (department && !(await Department.exists({ _id: department }))) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Department not found' });
+      return res.status(400).json({ success: false, message: 'Department not found' });
     }
 
     const staff = await Staff.create(fields);
@@ -154,9 +142,7 @@ export const updateStaff: RequestHandler = async (req, res) => {
 
     const staff = await Staff.findById(id);
     if (!staff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found!' });
+      return res.status(404).json({ success: false, message: 'Staff not found!' });
     }
 
     const led = await departmentLedBy(staff._id);
@@ -176,9 +162,7 @@ export const updateStaff: RequestHandler = async (req, res) => {
       });
     }
     if (department && !(await Department.exists({ _id: department }))) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Department not found' });
+      return res.status(400).json({ success: false, message: 'Department not found' });
     }
 
     // save() runs the password-hashing hook
@@ -206,9 +190,7 @@ export const deleteStaff: RequestHandler = async (req, res) => {
 
     const staff = await Staff.findById(id);
     if (!staff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+      return res.status(404).json({ success: false, message: 'Staff not found' });
     }
 
     if (staff.status === 'terminated') {
@@ -244,9 +226,7 @@ export const reactivateStaff: RequestHandler = async (req, res) => {
   try {
     const staff = await Staff.findById(req.params.id);
     if (!staff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+      return res.status(404).json({ success: false, message: 'Staff not found' });
     }
     staff.status = 'active';
     staff.terminatedAt = undefined;
@@ -318,7 +298,10 @@ export const getDepartmentRecommendations: RequestHandler = async (req, res) => 
       const avgCompletionTimeHours =
         completed.length === 0
           ? 0
-          : completed.reduce((sum, t) => sum + (t.updatedAt.getTime() - t.createdAt.getTime()), 0) /
+          : completed.reduce(
+              (sum, t) => sum + (t.updatedAt.getTime() - t.createdAt.getTime()),
+              0,
+            ) /
             completed.length /
             (1000 * 60 * 60);
 

@@ -122,9 +122,7 @@ export const updateLeaveStatus: RequestHandler = async (req, res) => {
 
     const leave = await Leave.findById(id);
     if (!leave)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Leave not found' });
+      return res.status(404).json({ success: false, message: 'Leave not found' });
 
     if (leave.status !== 'pending') {
       return res.status(400).json({

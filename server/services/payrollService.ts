@@ -11,7 +11,12 @@ import type { Id } from '../types/common.js';
  */
 export interface MonthDeductions {
   total: number;
-  items: Array<{ date: Date; amount: number; reason: string; description?: string | null }>;
+  items: Array<{
+    date: Date;
+    amount: number;
+    reason: string;
+    description?: string | null;
+  }>;
 }
 
 export const getMonthDeductions = async (

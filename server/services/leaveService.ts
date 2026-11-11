@@ -72,7 +72,12 @@ export const reconcileApprovedLeave = async (
     }
 
     const converted = await Attendance.updateOne(
-      { staff: leave.staff, date: day, status: 'absent', clockInTime: { $exists: false } },
+      {
+        staff: leave.staff,
+        date: day,
+        status: 'absent',
+        clockInTime: { $exists: false },
+      },
       { $set: { status: 'leave', salaryDeducted: false } },
     );
     summary.daysConvertedToLeave += converted.modifiedCount;

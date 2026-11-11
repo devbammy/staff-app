@@ -65,14 +65,8 @@ export const isWeekendWorkDate = (workDate: DateInput): boolean => {
 };
 
 /** The instant at Lagos wall-clock HH:MM on a given work date. */
-export const lagosTimeOn = (
-  workDate: DateInput,
-  hours: number,
-  minutes = 0,
-): Date =>
-  new Date(
-    new Date(workDate).getTime() + (hours * 60 + minutes) * 60000 - OFFSET_MS,
-  );
+export const lagosTimeOn = (workDate: DateInput, hours: number, minutes = 0): Date =>
+  new Date(new Date(workDate).getTime() + (hours * 60 + minutes) * 60000 - OFFSET_MS);
 
 /** Inclusive [start, end] bounds for querying a single stored work date. */
 export const workDateBounds = (workDate: DateInput): { start: Date; end: Date } => {
@@ -122,9 +116,7 @@ export const monthBounds = (
   year: number | string,
   month: number | string,
 ): MonthBounds | null =>
-  parseMonthKey(
-    `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`,
-  );
+  parseMonthKey(`${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`);
 
 /** First day of the month containing a work date (SalaryHistory.month value). */
 export const monthStartOf = (workDate: DateInput): Date => {

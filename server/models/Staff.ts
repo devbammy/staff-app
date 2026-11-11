@@ -1,4 +1,8 @@
-import mongoose, { type HydratedDocument, type InferSchemaType, type Model } from 'mongoose';
+import mongoose, {
+  type HydratedDocument,
+  type InferSchemaType,
+  type Model,
+} from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 export const STAFF_MODEL_ROLES = ['admin', 'manager', 'staff', 'siwes'] as const;

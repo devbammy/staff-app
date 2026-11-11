@@ -3,10 +3,7 @@ import { respondWithError } from '../lib/errors.js';
 // controllers/staffController.js
 import Staff, { toPublicStaff } from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
-import {
-  getClearCookieOptions,
-  getCookieOptions,
-} from '../utils/cookieUtils.js';
+import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
 
 // Staff login
 export const staffLogin: RequestHandler = async (req, res) => {
@@ -28,9 +25,7 @@ export const staffLogin: RequestHandler = async (req, res) => {
 
     const staff = await Staff.findOne({ email: email.trim() });
     if (!staff || !(await staff.matchPassword(password))) {
-      return res
-        .status(401)
-        .json({ success: false, message: 'Invalid credentials' });
+      return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
     // Deactivated accounts can't sign in [BUG-16]

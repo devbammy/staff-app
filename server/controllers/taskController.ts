@@ -20,9 +20,7 @@ export const assignTask: RequestHandler = async (req, res) => {
     const targetStaff = await Staff.findById(assignedTo).select('department');
 
     if (!targetStaff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+      return res.status(404).json({ success: false, message: 'Staff not found' });
     }
 
     // Tasks belong to a department [BUG-18]
@@ -93,9 +91,7 @@ export const updateTask: RequestHandler = async (req, res) => {
     if (update.assignedTo) {
       const target = await Staff.findById(update.assignedTo).select('department');
       if (!target) {
-        return res
-          .status(404)
-          .json({ success: false, message: 'Staff not found' });
+        return res.status(404).json({ success: false, message: 'Staff not found' });
       }
       if (!target.department) {
         return res.status(400).json({
@@ -111,14 +107,9 @@ export const updateTask: RequestHandler = async (req, res) => {
       { $set: update },
       { new: true, runValidators: true },
     );
-    if (!task)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Task not found' });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
 
-    return res
-      .status(200)
-      .json({ success: true, message: 'Task updated', task });
+    return res.status(200).json({ success: true, message: 'Task updated', task });
   } catch (error) {
     console.error('❌ Update task error:', error.message);
     return res.status(500).json({ success: false, message: 'Server error' });
@@ -130,10 +121,7 @@ export const deleteTask: RequestHandler = async (req, res) => {
   try {
     const { id } = req.params;
     const task = await Task.findByIdAndDelete(id);
-    if (!task)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Task not found' });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
 
     return res.status(200).json({ success: true, message: 'Task deleted' });
   } catch (error) {
@@ -159,8 +147,7 @@ export const viewMyTasks: RequestHandler = async (req, res) => {
       ...task,
       assignedById: assignedById?._id ?? null,
       assignedByName:
-        assignedById?.name ||
-        (task.assignedBy === 'Admin' ? 'Admin' : 'Team Lead'),
+        assignedById?.name || (task.assignedBy === 'Admin' ? 'Admin' : 'Team Lead'),
     }));
 
     return res.status(200).json({
@@ -182,10 +169,7 @@ export const updateTaskStatus: RequestHandler = async (req, res) => {
     const staffId = req.staff!.id;
 
     const task = await Task.findById(id);
-    if (!task)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Task not found' });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
 
     // Only the assignee can update
     if (task.assignedTo.toString() !== String(staffId)) {
@@ -199,9 +183,7 @@ export const updateTaskStatus: RequestHandler = async (req, res) => {
     if (comment) task.comments.push({ text: comment, author: staffId });
 
     await task.save();
-    return res
-      .status(200)
-      .json({ success: true, message: 'Task updated', task });
+    return res.status(200).json({ success: true, message: 'Task updated', task });
   } catch (error) {
     console.error('❌ Update task status error:', error.message);
     return res.status(500).json({ success: false, message: 'Server error' });

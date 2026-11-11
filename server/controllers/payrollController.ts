@@ -23,9 +23,7 @@ export const generatePayroll: RequestHandler = async (req, res) => {
 
     const staff = await Staff.findById(staffId);
     if (!staff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+      return res.status(404).json({ success: false, message: 'Staff not found' });
     }
 
     // Check if payroll already exists for this month
@@ -114,9 +112,7 @@ export const markSalaryPaid: RequestHandler = async (req, res) => {
       staff: PopulatedPerson | null;
     }>('staff', 'name email');
     if (!payroll) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Payroll not found' });
+      return res.status(404).json({ success: false, message: 'Payroll not found' });
     }
 
     if (payroll.status === 'paid') {
@@ -132,7 +128,7 @@ export const markSalaryPaid: RequestHandler = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Salary marked as paid for ${payroll.staff?.name ?? "staff member"}`,
+      message: `Salary marked as paid for ${payroll.staff?.name ?? 'staff member'}`,
       payroll,
     });
   } catch (error) {
@@ -211,9 +207,7 @@ export const getAllSalaryHistory: RequestHandler = async (req, res) => {
       // 'YYYY-MM' (or a date string; only year-month is used) [BUG-10]
       const bounds = parseMonthKey(String(month).slice(0, 7));
       if (!bounds) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'month must be YYYY-MM' });
+        return res.status(400).json({ success: false, message: 'month must be YYYY-MM' });
       }
       query.date = { $gte: bounds.start, $lte: bounds.end };
     }

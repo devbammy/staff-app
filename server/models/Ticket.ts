@@ -12,7 +12,7 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const ticketSchema = new mongoose.Schema(
@@ -35,7 +35,7 @@ const ticketSchema = new mongoose.Schema(
     },
     messages: [messageSchema],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export default mongoose.model('Ticket', ticketSchema);

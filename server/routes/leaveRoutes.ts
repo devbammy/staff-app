@@ -9,10 +9,7 @@ import {
 import isStaff from '../middleware/isStaff.js';
 import isAdmin from '../middleware/isAdmin.js';
 import validate from '../middleware/validate.js';
-import {
-  applyLeaveSchema,
-  leaveStatusSchema,
-} from '../validation/leaveSchemas.js';
+import { applyLeaveSchema, leaveStatusSchema } from '../validation/leaveSchemas.js';
 
 const router = express.Router();
 

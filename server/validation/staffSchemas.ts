@@ -5,10 +5,7 @@ import { nonEmpty, objectId } from '../middleware/validate.js';
 // rows, so creating one only produced an account that could do nothing. [UI-08]
 export const STAFF_ROLES = ['staff', 'manager', 'siwes'] as const;
 
-const password = z
-  .string()
-  .min(8, 'Password must be at least 8 characters')
-  .max(128);
+const password = z.string().min(8, 'Password must be at least 8 characters').max(128);
 
 const email = z.string().trim().email();
 const phone = z.string().trim().max(30);

@@ -89,10 +89,7 @@ export const updateTaskByTeamLead: RequestHandler = async (req, res) => {
 
     const task = await Task.findById(id);
 
-    if (!task)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Task not found' });
+    if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
 
     // A team lead may edit any task in the department they lead. The old check
     // compared the role string 'Manager' to an id and always failed. [BUG-07]
@@ -170,15 +167,10 @@ export const getTeamLeadDashboard: RequestHandler = async (req, res) => {
       0,
     );
 
-    const totalReads = notifications.reduce(
-      (sum, n) => sum + (n.readBy?.length || 0),
-      0,
-    );
+    const totalReads = notifications.reduce((sum, n) => sum + (n.readBy?.length || 0), 0);
 
     const readRate =
-      totalRecipients === 0
-        ? 0
-        : Math.round((totalReads / totalRecipients) * 100);
+      totalRecipients === 0 ? 0 : Math.round((totalReads / totalRecipients) * 100);
 
     return res.status(200).json({
       success: true,

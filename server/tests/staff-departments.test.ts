@@ -6,8 +6,7 @@ import Staff from '../models/Staff.js';
 import Notification from '../models/Notification.js';
 import { adminCookie, createStaff, staffCookie } from './helpers.js';
 
-const admin = (method, url) =>
-  request(app)[method](url).set('Cookie', adminCookie());
+const admin = (method, url) => request(app)[method](url).set('Cookie', adminCookie());
 
 const createDept = (name, teamLeadId, memberIds = []) =>
   admin('post', '/api/departments').send({
@@ -96,8 +95,18 @@ describe('admin staff management [BUG-16][BUG-17][SEC-10][UI-08]', () => {
 
   it("rejects role 'admin' and weak passwords", async () => {
     const base = { name: 'X', email: 'x@test.local', password: 'password123' };
-    expect((await admin('post', '/api/admin/create-staff').send({ ...base, role: 'admin' })).status).toBe(400);
-    expect((await admin('post', '/api/admin/create-staff').send({ ...base, password: 'short' })).status).toBe(400);
+    expect(
+      (await admin('post', '/api/admin/create-staff').send({ ...base, role: 'admin' }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await admin('post', '/api/admin/create-staff').send({
+          ...base,
+          password: 'short',
+        })
+      ).status,
+    ).toBe(400);
   });
 
   it('update ignores non-whitelisted fields and never returns the hash', async () => {
@@ -125,10 +134,12 @@ describe('admin staff management [BUG-16][BUG-17][SEC-10][UI-08]', () => {
     expect(await saved.matchPassword('brand-new-pass')).toBe(true);
   });
 
-  it("blocks demoting or moving a team lead", async () => {
+  it('blocks demoting or moving a team lead', async () => {
     const lead = await createStaff({ role: 'manager' });
     await createDept('Lead Dept', lead._id);
-    const res = await admin('put', `/api/admin/update-staff/${lead._id}`).send({ role: 'staff' });
+    const res = await admin('put', `/api/admin/update-staff/${lead._id}`).send({
+      role: 'staff',
+    });
     expect(res.status).toBe(400);
   });
 
@@ -159,7 +170,9 @@ describe('admin staff management [BUG-16][BUG-17][SEC-10][UI-08]', () => {
   it('refuses to deactivate a team lead', async () => {
     const lead = await createStaff({ role: 'manager' });
     await createDept('Keep', lead._id);
-    expect((await admin('delete', `/api/admin/delete-staff/${lead._id}`)).status).toBe(400);
+    expect((await admin('delete', `/api/admin/delete-staff/${lead._id}`)).status).toBe(
+      400,
+    );
   });
 });
 
@@ -192,7 +205,9 @@ describe('staff self-service [SEC-11][SEC-14][SEC-15]', () => {
       .set('Cookie', cookie)
       .send({ currentPassword: 'password123', newPassword: 'another-pass-1' })
       .expect(200);
-    expect(await (await Staff.findById(s._id)).matchPassword('another-pass-1')).toBe(true);
+    expect(await (await Staff.findById(s._id)).matchPassword('another-pass-1')).toBe(
+      true,
+    );
   });
 
   it('a demoted manager loses team-lead access immediately', async () => {

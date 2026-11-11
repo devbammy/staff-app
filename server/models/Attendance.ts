@@ -38,7 +38,7 @@ const attendanceSchema = new mongoose.Schema(
       default: 0,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // One attendance per staff per day

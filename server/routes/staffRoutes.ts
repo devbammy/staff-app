@@ -13,12 +13,7 @@ const router = express.Router();
 
 router.post('/login', staffLogin);
 router.get('/profile', isStaff, getStaffProfile);
-router.put(
-  '/update-profile',
-  isStaff,
-  validate(updateProfileSchema),
-  updateStaffProfile,
-);
+router.put('/update-profile', isStaff, validate(updateProfileSchema), updateStaffProfile);
 router.post('/logout', staffLogout);
 
 export default router;

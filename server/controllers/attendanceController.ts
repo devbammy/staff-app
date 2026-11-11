@@ -3,10 +3,7 @@ import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
 import { OFFICE_LOCATION } from '../config/location.js';
-import {
-  ATTENDANCE_POLICY,
-  DEDUCTION_REASONS,
-} from '../config/attendancePolicy.js';
+import { ATTENDANCE_POLICY, DEDUCTION_REASONS } from '../config/attendancePolicy.js';
 import { getDistanceInMeters } from '../utils/getDistance.js';
 import {
   LAGOS_TZ,
@@ -388,9 +385,7 @@ export const getMyAttendance: RequestHandler = async (req, res) => {
     if (month && year) {
       const bounds = monthBounds(String(year), String(month));
       if (!bounds) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Invalid month/year' });
+        return res.status(400).json({ success: false, message: 'Invalid month/year' });
       }
       filter.date = { $gte: bounds.start, $lte: bounds.end };
     }

@@ -51,7 +51,11 @@ describe('team lead tasks [BUG-07][BUG-19]', () => {
     const res = await request(app)
       .put(`/api/manager/update-task/${task._id}`)
       .set('Cookie', staffCookie(lead))
-      .send({ title: 'new', status: 'in-progress', department: '000000000000000000000000' });
+      .send({
+        title: 'new',
+        status: 'in-progress',
+        department: '000000000000000000000000',
+      });
     expect(res.status).toBe(200);
 
     const saved = await Task.findById(task._id);

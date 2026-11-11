@@ -13,10 +13,7 @@ import {
   updateTaskByTeamLead,
 } from '../controllers/managerController.js';
 import validate from '../middleware/validate.js';
-import {
-  createTaskSchema,
-  updateTaskSchema,
-} from '../validation/taskSchemas.js';
+import { createTaskSchema, updateTaskSchema } from '../validation/taskSchemas.js';
 import { sendNotificationSchema } from '../validation/notificationSchemas.js';
 
 const router = express.Router();
@@ -47,11 +44,6 @@ router.post(
   sendTeamNotification,
 );
 router.get('/get-notifications', isStaff, isTeamLead, getTeamNotifications);
-router.delete(
-  '/delete-notification/:id',
-  isStaff,
-  isTeamLead,
-  deleteNotification,
-);
+router.delete('/delete-notification/:id', isStaff, isTeamLead, deleteNotification);
 
 export default router;

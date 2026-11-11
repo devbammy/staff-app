@@ -26,9 +26,7 @@ const isStaff: RequestHandler = async (req, res, next) => {
 
     const decoded = jwt.verify(token, env.jwtSecret) as { id: string };
 
-    const staff = await Staff.findById(decoded.id).select(
-      'role status name department',
-    );
+    const staff = await Staff.findById(decoded.id).select('role status name department');
     if (!staff || staff.status === 'terminated') {
       return res.status(401).json({
         success: false,

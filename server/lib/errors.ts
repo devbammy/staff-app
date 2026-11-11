@@ -16,7 +16,9 @@ export class AppError extends Error {
 }
 
 const isDuplicateKey = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && (error as { code?: number }).code === 11000;
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: number }).code === 11000;
 
 /**
  * Send a JSON error for anything a controller catches:

@@ -6,9 +6,7 @@ const isTicketOwner = (ticket: { createdBy?: unknown }, req: Request) =>
   Boolean(req.staff) && ticket.createdBy?.toString() === String(req.staff!.id);
 
 const forbidden = (res: Response) =>
-  res
-    .status(403)
-    .json({ success: false, message: 'Not authorized for this ticket' });
+  res.status(403).json({ success: false, message: 'Not authorized for this ticket' });
 
 // Create new ticket
 export const createTicket: RequestHandler = async (req, res) => {
@@ -88,9 +86,7 @@ export const replyTicket: RequestHandler = async (req, res) => {
 
     const ticket = await Ticket.findById(ticketId);
     if (!ticket)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Ticket not found' });
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
 
     if (senderRole === 'staff' && !isTicketOwner(ticket, req)) {
       return forbidden(res);
@@ -99,9 +95,7 @@ export const replyTicket: RequestHandler = async (req, res) => {
     ticket.messages.push({ senderRole, message });
     await ticket.save();
 
-    res
-      .status(200)
-      .json({ success: true, message: 'Reply added successfully', ticket });
+    res.status(200).json({ success: true, message: 'Reply added successfully', ticket });
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -118,23 +112,17 @@ export const resolveTicket: RequestHandler = async (req, res) => {
     const ticket = await Ticket.findById(ticketId);
 
     if (!ticket)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Ticket not found' });
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
 
     if (!isTicketOwner(ticket, req)) return forbidden(res);
 
     if (ticket.status === 'closed')
-      return res
-        .status(400)
-        .json({ success: false, message: 'Ticket already closed' });
+      return res.status(400).json({ success: false, message: 'Ticket already closed' });
 
     ticket.status = 'resolved';
     await ticket.save();
 
-    res
-      .status(200)
-      .json({ success: true, message: 'Ticket marked as resolved', ticket });
+    res.status(200).json({ success: true, message: 'Ticket marked as resolved', ticket });
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -151,9 +139,7 @@ export const closeTicket: RequestHandler = async (req, res) => {
     const ticket = await Ticket.findById(ticketId);
 
     if (!ticket)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Ticket not found' });
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
 
     if (!isTicketOwner(ticket, req)) return forbidden(res);
 

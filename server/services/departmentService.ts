@@ -112,10 +112,7 @@ export const changeTeamLead = async (departmentId: Id, teamLeadId: Id) => {
   return Department.findById(department._id);
 };
 
-export const replaceMembers = async (
-  departmentId: Id,
-  memberIds: Id[] = [],
-) => {
+export const replaceMembers = async (departmentId: Id, memberIds: Id[] = []) => {
   const department = await Department.findById(departmentId);
   if (!department) throw new DepartmentRuleError('Department not found', 404);
 

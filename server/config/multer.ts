@@ -14,10 +14,7 @@ const upload = multer({
     fileSize: 500 * 1024, // 500KB max
   },
   fileFilter: (req, file, cb) => {
-    if (
-      file.mimetype.startsWith('image/') ||
-      allowedMimeTypes.includes(file.mimetype)
-    ) {
+    if (file.mimetype.startsWith('image/') || allowedMimeTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
       cb(new Error('Unsupported file type'));

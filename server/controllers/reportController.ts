@@ -11,9 +11,7 @@ export const createReport: RequestHandler = async (req, res) => {
     const staffId = req.staff!.id;
 
     if (!file) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Report file is required' });
+      return res.status(400).json({ success: false, message: 'Report file is required' });
     }
 
     // Upload the report file directly to Cloudinary

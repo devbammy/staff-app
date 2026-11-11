@@ -3,10 +3,7 @@ import Attendance from '../models/Attendance.js';
 import Staff from '../models/Staff.js';
 import Leave from '../models/Leave.js';
 import { handleSalaryDeduction } from './salaryDeduction.js';
-import {
-  ATTENDANCE_POLICY,
-  DEDUCTION_REASONS,
-} from '../config/attendancePolicy.js';
+import { ATTENDANCE_POLICY, DEDUCTION_REASONS } from '../config/attendancePolicy.js';
 import {
   LAGOS_TZ,
   isWeekendWorkDate,

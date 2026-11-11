@@ -16,9 +16,7 @@ export const addReview: RequestHandler = async (req, res) => {
 
     const staff = await Staff.findById(staffId);
     if (!staff)
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+      return res.status(404).json({ success: false, message: 'Staff not found' });
 
     // 2. Prevent duplicate reviews for the same staff in the same period
     const existingReview = await PerformanceReview.findOne({

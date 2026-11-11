@@ -38,8 +38,7 @@ const KEEP_ALIVE =
   process.env.KEEP_ALIVE === 'true' || process.env.NODE_ENV === 'production';
 
 const PING_URL =
-  process.env.PING_URL ||
-  'https://staff-management-r8is.onrender.com/keep-alive';
+  process.env.PING_URL || 'https://staff-management-r8is.onrender.com/keep-alive';
 
 if (KEEP_ALIVE) {
   setInterval(

@@ -6,9 +6,7 @@ export const createTicketSchema = z.object({
   // The form may send '' when nothing is picked
   category: z.preprocess(
     (v) => v || undefined,
-    z
-      .enum(['displeasure', 'idea', 'feedback', 'technical', 'others'])
-      .default('others'),
+    z.enum(['displeasure', 'idea', 'feedback', 'technical', 'others']).default('others'),
   ),
   message: nonEmpty(5000),
 });

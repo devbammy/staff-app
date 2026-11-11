@@ -10,15 +10,11 @@ export const sendNotificationToAll: RequestHandler = async (req, res) => {
     const { title, message } = req.body;
 
     if (!req.admin) {
-      return res
-        .status(403)
-        .json({ success: false, message: 'Admin access required' });
+      return res.status(403).json({ success: false, message: 'Admin access required' });
     }
 
     if (!title || !message) {
-      return res
-        .status(400)
-        .json({ message: 'Title and message are required' });
+      return res.status(400).json({ message: 'Title and message are required' });
     }
 
     // Active staff only [BUG-16]
@@ -58,9 +54,7 @@ export const getStaffNotifications: RequestHandler = async (req, res) => {
 
     const formatted = notifications.map((n) => ({
       ...n,
-      isRead: n.readBy?.some(
-        (readerId) => readerId.toString() === staffId.toString(),
-      ),
+      isRead: n.readBy?.some((readerId) => readerId.toString() === staffId.toString()),
     }));
 
     res.status(200).json({
@@ -87,9 +81,7 @@ export const markAsRead: RequestHandler = async (req, res) => {
     );
 
     if (result.matchedCount === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Notification not found' });
+      return res.status(404).json({ success: false, message: 'Notification not found' });
     }
 
     res.status(200).json({ success: true, message: 'Marked as read' });

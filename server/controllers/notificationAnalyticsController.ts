@@ -26,9 +26,7 @@ export const getDepartmentReadAnalytics: RequestHandler = async (req, res) => {
         departmentName: dept.name,
         totalNotifications: notifications.length,
         readRate:
-          totalRecipients === 0
-            ? 0
-            : Math.round((totalReads / totalRecipients) * 100),
+          totalRecipients === 0 ? 0 : Math.round((totalReads / totalRecipients) * 100),
       });
     }
 

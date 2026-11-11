@@ -44,7 +44,7 @@ const leaveSchema = new mongoose.Schema(
       lockedMonths: [String],
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const Leave = mongoose.model('Leave', leaveSchema);

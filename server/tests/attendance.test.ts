@@ -142,8 +142,7 @@ describe('runAutoAbsent [BUG-03][BUG-20]', () => {
     const summary = await runAutoAbsent(new Date());
     expect(summary).toMatchObject({ absent: 1, leave: 1, skipped: 1, failed: 0 });
 
-    const statusOf = async (s) =>
-      (await Attendance.findOne({ staff: s._id })).status;
+    const statusOf = async (s) => (await Attendance.findOne({ staff: s._id })).status;
     expect(await statusOf(present)).toBe('present');
     expect(await statusOf(absent)).toBe('absent');
     expect(await statusOf(onLeave)).toBe('leave');
