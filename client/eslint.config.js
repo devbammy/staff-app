@@ -5,8 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  // src/legacy is the pre-2B UI, kept only until every screen is replaced
-  { ignores: ['dist', 'src/legacy'] },
+  { ignores: ['dist'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

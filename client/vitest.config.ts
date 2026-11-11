@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
-    exclude: ['src/legacy/**', 'node_modules/**'],
+    exclude: ['node_modules/**'],
     setupFiles: ['src/test/setup.ts'],
     env: { VITE_BACKEND_URL: 'http://api.test/api', TZ: 'Africa/Lagos' },
     css: false,
