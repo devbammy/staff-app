@@ -11,7 +11,7 @@ StarTech Staff is an internal staff management app for StarTech One (Nigeria, `A
 
 ## Layout
 ```
-client/   React 19 + Vite (rolldown-vite) + React Router 7. Deployed on Vercel. Being rebuilt (Phase 2B).
+client/   React 19 + Vite (rolldown-vite) + React Router 7 + TypeScript. Deployed on Vercel.
 server/   Express 5 + Mongoose 8 + TypeScript (strict, run with tsx) + node-cron + Cloudinary. Deployed on Render.
 docs/     Audit, architecture, decisions.
 .github/  CI (server: typecheck, lint, format, tests, smoke; client: lint, build).
@@ -52,9 +52,8 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - `adminRole` (`super_admin | hr_admin | finance | null`) grants admin-panel access. The permission matrix is in `lib/permissions.ts`.
   - Admin routes use `authorize('<permission>')` (`middleware/auth.ts`). `isStaff` = any signed-in account. `isTeamLead` = role `manager`.
   - On first boot, `ADMIN_EMAIL`/`ADMIN_PASSWORD` are turned into a real `super_admin` account. Env values are not used for login after that.
-- **Sessions.** The new API is `/api/auth/*` (login, me, logout, change-password, forgot-password, reset-password) with one httpOnly `session` cookie and no tokens in bodies.
-  - **Legacy** `/staff/login` and `/admin/login` (current UI) still set `staffToken`/`adminToken` and return tokens. Remove them when the new UI ships (SEC-07).
-  - Middleware accepts both. Legacy admin tokens without `adminRole` count as `super_admin` until they expire.
+- **Sessions.** `/api/auth/*` (login, me, logout, change-password, forgot-password, reset-password) is the only way to sign in. It uses one httpOnly `session` cookie (JWT `{ sub, typ: 'session' }`), and no tokens appear in bodies or headers. The old `staffToken`/`adminToken` logins were removed (SEC-07); logout still expires those cookies.
+  - In tests, use `staffCookie(staff)` and `adminCookie()` from `tests/helpers.ts`. `tests/setup.ts` seeds a super admin (`TEST_ADMIN_ID`) before each test.
   - Lockout: 5 failures → 15 minutes.
   - A password change revokes older sessions (`passwordChangedAt` vs JWT `iat`).
   - `mustChangePassword` blocks new-UI sessions with `403 PASSWORD_CHANGE_REQUIRED` until changed.
@@ -70,7 +69,12 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
 - **Jobs (free tier):** `utils/autoAbsentJob.ts` ticks every 10 minutes on weekdays and on boot. `cronJobs/autoWeekendMark.ts` runs hourly on weekends and on boot. `lib/jobs.ts` `runOnce(job, day)` makes each day run once, so missed runs are caught up when the instance wakes.
 - **Tenancy (D5):** every top-level model has `organization` (via `models/plugins/tenant.ts`, defaulting to `DEFAULT_ORGANIZATION_ID`). Queries aren't scoped yet. Apply `tenantPlugin` to every new top-level model.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
-- **Client (current, pre-2B):** `client/src/api/*` wrap axios in `handleResponse`, which never throws, so branch on `success`. The 401 interceptor is in `api/axios.js`.
+- **Client:**
+  - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.
+  - `src/lib/api.ts` is a fetch client with `credentials: 'include'` that throws on non-2xx responses. Use it through TanStack Query hooks in each `features/*/hooks.ts`.
+  - Shared primitives are in `src/components/ui` (`page.tsx` has PageHeader, DataTable, Tabs, FilterBar, MonthPicker). Routes in `app/router.tsx` load lazily through `page(() => import(...), 'Name')`, behind `RequireSession` and `Gate`.
+  - Use the formatters in `lib/format.ts` (Lagos time, ₦). Write UI copy in sentence case.
+  - Client tests mock the API at the fetch level (`src/test/utils.tsx`: `mockApi`, `renderAt`).
 
 ## Rules for working here
 1. **Check `TASKS.md` before you start.** Work on the earliest unfinished phase unless the user says otherwise. Tick boxes and add a `## Log` line.
@@ -90,9 +94,9 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
 - `Staff.deductions` is **deprecated**: never read or write it.
 - `Staff.status`: `active | terminated`. Legacy rows lack the field, so query `{ status: { $ne: 'terminated' } }`.
 - The legacy `role: 'admin'` row (seeded super admin) is excluded from attendance jobs.
-- Deprecated route aliases kept for rollout: `POST /leave/:id/apply`, `GET /payroll/:staffId` (own ID only), `POST /attendance/today`, and the legacy logins. Remove them with the old UI.
 - In production, cookies use `sameSite: 'none'` and `secure: true`. Clear them with `getClearCookieOptions()`.
-- Typos in the old client folders (`managaStaff/`, `CreateSfaff.jsx`) disappear with the 2B rebuild.
+- Deploy the server and client together. The client relies on session-only auth and the newer endpoints (for example `/attendance/policy` with leave rules, `/manager/team-attendance`).
+- If the owner's demo is already on 5001/5173, run your own on another port: `DEMO_PORT=5002 CORS_ORIGINS=http://localhost:5174` for the server, and `VITE_BACKEND_URL=http://localhost:5002/api` with `--port 5174` for the client. Never kill the owner's processes.
 
 ## Definition of done
 Server tests pass (with a new test for the change), typecheck/lint/format are clean, the client builds, permissions are checked, HR/money/security writes are audited, `TASKS.md` is updated, and docs change if behavior changed.

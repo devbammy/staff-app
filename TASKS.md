@@ -73,7 +73,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 - [x] **Transactions where money moves** (D2): done (31b25d7). payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
 - [x] **Auth rebuild:** (9545431), except the two items noted below
   - [x] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.
-  - [~] An httpOnly cookie only, plus `GET /auth/me`: done in `/api/auth/*`. The legacy `/staff/login` and `/admin/login` still return tokens for the current UI; **remove them when 2B ships** (closes SEC-07).
+  - [x] An httpOnly cookie only, plus `GET /auth/me`, in `/api/auth/*`. The legacy logins, token cookies and deprecated aliases were removed with the old UI (7d27392, closes SEC-07).
   - [x] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
   - [x] Account lockout after repeated failures (rate limiting is done).
   - [ ] Optional TOTP 2FA for admin roles. **Deferred to Phase 4** (security pass): it adds a second login step, so it's designed together with the new login screens.
@@ -87,14 +87,15 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 - [x] **CI** (GitHub Actions): done (bd8cc26). typecheck, lint, test and build for both apps on every PR. Committed now; it starts running once the branch is pushed.
 
 ### 2B: UI overhaul (D6)
-- [~] **Design direction:** plan in `docs/DESIGN.md` (adire indigo, Schibsted Grotesk, Day Ribbon as the signature element, lists rather than card grids). Shell, sign-in and two key screens (staff Today, admin Overview) built for **owner sign-off**. a new visual language (type, colour, spacing, motion, light and dark themes) that looks nothing like the current UI. Show it to the owner for sign-off on the shell and two key screens before rebuilding the rest.
-- [~] **Client foundation:** TypeScript (strict), Tailwind v4 tokens, Radix-based primitives, TanStack Query, React Hook Form + zod, lazy routes, and a fetch client on the session cookie are done. The old UI is moved to `src/legacy` (unrouted; deleted at the end). TypeScript, Tailwind v4, Radix-based component library in `src/components/ui`, TanStack Query data layer, React Hook Form + zod, route-level code splitting, and a typed API client generated from the server's zod schemas where possible.
+- [x] **Design direction:** `docs/DESIGN.md` (adire indigo, Schibsted Grotesk, Day Ribbon as the signature element, lists rather than card grids, light and dark themes). **Approved by the owner** on the shell, sign-in, staff Today and admin Overview.
+- [x] **Client foundation:** TypeScript (strict), Tailwind v4 tokens, Radix-based primitives in `src/components/ui`, TanStack Query, React Hook Form + zod, lazy routes with vendor chunks, and a typed fetch client on the session cookie. *Not done:* generating client types from the server's zod schemas. Types are hand-written in `src/lib/types.ts`; revisit if they drift.
 - [x] **App shell:** done. collapsible sidebar, top bar, command palette (⌘K), notification centre, responsive mobile navigation and a role-aware menu.
-- [ ] **Screens rebuilt** (same URLs): auth (staff and admin login, forgot password) · staff (dashboard, attendance with clock-in, tasks, leave, payroll, reviews, tickets, reports, profile, rules) · team lead (dashboard, tasks, notifications) · admin (dashboard, staff, departments, attendance, tasks, leave, payroll and salary history, reviews, tickets, reports, announcements, insights, audit log, settings).
-- [ ] Accessibility (UI-12): keyboard navigation, focus states, labelled controls, real buttons, accessible dialogs in place of `window.confirm`.
-- [ ] Client tests: Vitest + React Testing Library on core flows (login, clock-in, leave apply, payroll generate).
-- [ ] Remove SCSS modules, iconsax, Chart.js and the old pages once nothing uses them.
-- [ ] Landing page (UI-11): an honest internal-portal entry page in the new design. **The owner approves the copy.**
+- [x] **Screens rebuilt** (c63619c and earlier): auth (one sign-in for everyone, forgot and reset password, forced change) · staff (Today with clock-in, attendance, tasks, leave, pay, reviews, help desk, reports, policies, announcements, profile) · team lead (overview, team tasks, notices) · admin (overview, people, departments, attendance, tasks, leave, payroll and salary history, reviews, help desk, reports, announcements, insights, audit log, settings). Old URLs such as `/staff/login` redirect. A tour of all 33 routes as staff, team lead, HR and finance ran with no errors.
+- [x] Accessibility basics (UI-12): real buttons and links, visible focus, labelled fields, Radix dialogs (`ConfirmDialog`) in place of `window.confirm`, and keyboard support for the command palette and menus. A full audit comes in Phase 4.
+- [x] Client tests (821b823, 91fe747): Vitest + Testing Library on core flows (sign-in, clock-in with location, leave date validation, payroll generate, Lagos time formatting, Day Ribbon labels). These run in CI.
+- [x] Old UI removed (9c36319): SCSS modules, iconsax, Chart.js, axios and every legacy page.
+- [x] Landing page (UI-11): the marketing page with unverified claims is gone. `/` goes to sign-in, or to the person's home when signed in. If the owner wants a public page later, they approve the copy.
+- [x] SEC-07 closed (7d27392): the server accepts only the session cookie. **Release note:** deploy the server and client together, because the old client cannot sign in to the new server.
 
 **Exit criteria:** CI is green, both apps are TypeScript, RBAC and the audit log are live, every screen runs on the new UI, and the old UI code is gone.
 
@@ -186,6 +187,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 2B (UI overhaul) complete. Every screen rebuilt in the approved design, client tests in CI, old UI deleted, and legacy auth removed from the server (SEC-07). 130 server tests and 8 client tests pass. Phase 2 is done. Commits from the design sign-off to 7d27392.
 - 2026-11-11: Phase 2A (server foundation) complete except TOTP 2FA (moved to Phase 4). Strict TypeScript server, RBAC and session auth, audit log, tenant-ready data, transactions, settings, job catch-up, logging, CI. 122 tests. Commits 8791b2b to bd8cc26.
 - 2026-11-11: Phase 1 complete on `fix/phase-0-emergency` (local only; push and merge wait until all tasks are done). 70 server tests pass, client lint has 0 errors, and the client build passes. New server modules: `lib/time.js`, `config/attendancePolicy.js`, `config/leavePolicy.js`, `services/{payroll,department,leave}Service.js`, `middleware/{validate,errorHandler}.js`, `validation/*`. New dependencies: zod, helmet, express-rate-limit (runtime); vitest, supertest, mongodb-memory-server (dev). Commits 9ae0aa6 to 5a79b84.
 - 2026-11-10: Phase 0 code fixes on branch `fix/phase-0-emergency`: SEC-02, SEC-03, SEC-04, SEC-05, BUG-01, BUG-02, BUG-03, BUG-06, BUG-11. SEC-01 is partly done (file removed; code regeneration and history purge still open). The leave form also no longer shows false success (UI-01, leave page only). Verified: every server route module imports, and the client lint and build pass for the touched files. Not yet verified against a running database.
