@@ -67,17 +67,17 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 > **Order:** 2A (server foundation) comes first, so the new UI in 2B is built against the final auth and API shapes instead of being rewired twice.
 
 ### 2A: Server foundation
-- [ ] **TypeScript server** (D1): every file converted, `strict` on, run with `tsx` (no build step, so no Render change), `npm run typecheck`. Typed models, typed `req.staff`/`req.admin`, typed services.
-- [ ] Shared `AppError` + async error flow; controllers throw, the error handler formats.
-- [ ] **Tenant-ready data** (D5): `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
-- [ ] **Transactions where money moves** (D2): payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
-- [ ] **Auth rebuild:**
-  - [ ] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.
-  - [ ] An httpOnly cookie only, plus `GET /auth/me`. Stop returning tokens in the body; no tokens in `localStorage` (SEC-07).
-  - [ ] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
-  - [ ] Account lockout after repeated failures (rate limiting is done).
+- [x] **TypeScript server** (D1): done (4577c27). Lint and Prettier added (7bb1592, ace242e). every file converted, `strict` on, run with `tsx` (no build step, so no Render change), `npm run typecheck`. Typed models, typed `req.staff`/`req.admin`, typed services.
+- [x] Shared `AppError` + `respondWithError` (`lib/errors.ts`). Services throw `AppError`. (4577c27, 7bb1592)
+- [x] **Tenant-ready data** (D5): done (8f56a8a). **Owner:** run `scripts/backfill-organization.ts` on production (dry run first). Optional, since new rows already get the field and old rows only matter once multi-company lands. `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
+- [x] **Transactions where money moves** (D2): done (31b25d7). payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
+- [~] **Auth rebuild:** (9545431)
+  - [x] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.
+  - [~] An httpOnly cookie only, plus `GET /auth/me`: done in `/api/auth/*`. The legacy `/staff/login` and `/admin/login` still return tokens for the current UI; **remove them when 2B ships** (closes SEC-07).
+  - [x] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
+  - [x] Account lockout after repeated failures (rate limiting is done).
   - [ ] Optional TOTP 2FA for admin roles.
-- [ ] **Email service** (D4): a provider interface with a log-only default and a Resend provider enabled by `RESEND_API_KEY`.
+- [x] **Email service** (D4): done (9545431). a provider interface with a log-only default and a Resend provider enabled by `RESEND_API_KEY`.
 - [ ] **Audit log:** who changed what and when, for every HR or money write. Append-only, with an admin API to filter it.
 - [ ] **Pagination, sorting and filtering** on every list endpoint, with a standard `{ data, meta }` envelope.
 - [ ] **Settings collection:** attendance windows, penalties, office geofences and leave rules, editable by HR, replacing the constants in `config/*Policy.js`.
