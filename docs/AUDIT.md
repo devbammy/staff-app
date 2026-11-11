@@ -4,6 +4,8 @@
 
 No code was changed during this audit. Each finding has an ID that `TASKS.md` refers to.
 
+> **Status (2026-11-11):** all §1–4 findings are fixed on branch `fix/phase-0-emergency`, except SEC-06, SEC-07, SEC-12, the holiday part of BUG-20, UI-11 and UI-12, which are deferred with notes in `TASKS.md`. SEC-01 still needs the owner to regenerate the codes and purge git history. This document is the original snapshot; `TASKS.md` tracks resolution.
+
 **Severity**
 - **P0 (critical):** a security hole or a core feature that doesn't work in production. Fix it now.
 - **P1 (high):** wrong data, money errors, or an authorization gap.

@@ -25,29 +25,40 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 
 ## Phase 1: Stabilize (fix the remaining audited bugs)
 
+### Test harness (pulled forward from Phase 2 because Phase 1 changes money logic)
+- [x] Vitest + Supertest + in-memory MongoDB on the server. `app.js` (pure app) is split from `server.js` (DB, cron, listen). `npm test` in `server/` runs 70 tests. (9ae0aa6 and later)
+
 ### Backend
-- [ ] BUG-04, BUG-05: payroll deductions come from `SalaryHistory` by month. Remove `Staff.deductions`.
+- [x] BUG-04, BUG-05: payroll sums that month's `SalaryHistory`, stores `totalDeductions` plus a `deductionBreakdown` snapshot, and validates `YYYY-MM`. `Staff.deductions` is deprecated and no longer written or reset. `GET /payroll/me/deductions` added. (f537afa)
 - [x] BUG-06: split the staff and admin ticket reply routes. Admin replies now use `PUT /tickets/admin/reply/:ticketId`. (f5646c5)
-- [ ] BUG-07, BUG-19: the Task `assignedBy` becomes an ObjectId plus `assignedByRole`. Write a migration for existing rows.
-- [ ] BUG-08: delete the dead `/tasks/teamlead/*` routes.
-- [ ] BUG-09, BUG-10: one `attendancePolicy` plus one `Africa/Lagos` time helper. Run the cron jobs with the `timezone` option.
-- [ ] BUG-12: record who reviewed a leave. Reverse absences and deductions when a leave is approved after the fact.
-- [~] BUG-13: validate leave dates. Invalid dates are rejected (493a72a). Still to do: block past dates and check against leave balances.
-- [ ] BUG-14, BUG-15, BUG-17: make `Staff.department` the single source of truth for department membership.
-- [ ] BUG-16: soft-delete or terminate staff instead of hard-deleting.
-- [ ] BUG-18, BUG-20, BUG-21, BUG-22, BUG-23.
-- [ ] SEC-08, SEC-09: admin logout endpoint. Clear cookies with the correct options.
-- [ ] SEC-10, SEC-11: input validation with whitelisted fields on every write endpoint.
-- [ ] SEC-13: `helmet`, rate limiting, a body size limit, and a central JSON error handler.
-- [ ] SEC-14, SEC-15.
+- [x] BUG-07, BUG-19: `Task.assignedById` records the team lead; `assignedBy` stays the role string, so **no migration was needed**. Team leads can edit any task in their department. (00d3359)
+- [x] BUG-08: the dead `/tasks/teamlead/*` routes are deleted. (00d3359)
+- [x] BUG-09, BUG-10: `server/lib/time.js` (Africa/Lagos) and `server/config/attendancePolicy.js` (opens 08:30, late from 09:15, closes 09:30, absent job 10:00). The server and UI now share one window. The cron jobs run with `timezone: 'Africa/Lagos'`. (8951b01)
+- [x] BUG-12: the reviewer's email and time are recorded. Approval converts past absences to leave and reverses the absence penalties, except in months whose payroll is already generated (those are reported as `lockedMonths`). Decisions are final. (e7b4459)
+- [x] BUG-13: leave types and dates are validated. No backdating, except sick and emergency leave (up to 14 days). There is a maximum request length (`config/leavePolicy.js`). Checking against leave balances moves to Phase 3.3. (e7b4459)
+- [x] BUG-14, BUG-15, BUG-17: `services/departmentService.js`: one department per person, the team lead is always a member, a manager leads at most one department, and both sides stay in sync. (3080c5a)
+- [x] BUG-16: delete now deactivates (`status: 'terminated'`). Records are kept; login and sessions are blocked; the person is hidden from lists and jobs. `PATCH /admin/reactivate-staff/:id` added. (3080c5a)
+- [x] BUG-18, BUG-21, BUG-22, BUG-23. (00d3359, 8951b01)
+- [~] BUG-20: the auto-absent job skips admin rows, terminated staff and same-day late hires, and loads leaves in one query (8951b01). **Deferred:** the public holiday calendar moves to Phase 3.2.
+- [x] SEC-08, SEC-09: `POST /admin/logout`; cookies are cleared with matching options; staff logout works without a valid session. (3153891)
+- [x] SEC-10, SEC-11: a zod `validate()` middleware on every write endpoint strips unknown fields. Staff can't set their own department, and a password change needs the current password. (00d3359, 3080c5a, e7b4459, 3153891)
+- [x] SEC-13, SEC-16: helmet, a login rate limit, a 100kb body limit, a JSON 404 and a central error handler; CORS origins come from env. (3153891)
+- [x] SEC-14, SEC-15: `isStaff` checks the current DB role and blocks terminated staff; only recipients can mark notifications read. (3080c5a)
+- [x] Also fixed: NoSQL operator injection on both logins; `updateStaff` returned the password hash. (3080c5a, 3153891)
 
 ### Frontend
-- [ ] UI-01: one `handleResponse` convention. Audit every call site.
-- [ ] UI-02: move the data providers inside the protected layouts.
-- [ ] UI-03 through UI-10.
-- [ ] Remove the unused `@reduxjs/toolkit`, `react-redux`, and `react-hot-toast` packages.
+- [x] UI-01: every user action shows the server's error instead of fake success or silence. Fixed three crashes found along the way (`setError`/`toast`/`err` undefined). Lint is clean. (5a79b84 and earlier) **Remaining:** some read-only list fetches still show an empty list on failure with no toast. They get replaced in Phase 2's TanStack Query migration.
+- [x] UI-02: data providers are mounted inside the admin and manager routes. (04ce482)
+- [x] UI-03 to UI-10. (3153891, 04ce482, f537afa, 3080c5a, 8951b01)
+- [x] The unused `@reduxjs/toolkit`, `react-redux` and `react-hot-toast` packages are removed. (5a79b84)
+- [x] Also fixed: the staff payroll "Amount Paid" column always showed ₦0, and the profile showed invented values ("Frontend Developer", "Product"). (f537afa, 3080c5a)
 
-**Exit criteria:** every finding in AUDIT §1–4 is closed or deliberately deferred, with a note.
+### Deferred from AUDIT §1–4 (with where they go)
+- SEC-06 (real admin accounts) and SEC-07 (no tokens in `localStorage`, `/auth/me`) → Phase 2 auth rebuild. The login response still returns the token so the current client keeps working.
+- SEC-12 (spoofable geofence) → Phase 3.2 (IP allow-list or QR kiosk).
+- UI-11 (landing page marketing claims): **owner's call** on the copy, so it was left as is. UI-12 (accessibility of clickable `div`s, `window.confirm`) → Phase 2 design system.
+
+**Exit criteria:** every finding in AUDIT §1–4 is closed or deliberately deferred, with a note. ✅ Met, except the two owner-only Phase 0 items (SEC-01 history purge and the production data check).
 
 ## Phase 2: Foundation (make it safe to grow)
 
@@ -58,7 +69,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 > - D4: Email provider for notifications (Resend, SES, or Brevo).
 > - D5: Is this one company (StarTech) only, or multi-tenant SaaS later? This changes the data model for every module.
 
-- [ ] Testing: Vitest + Supertest + `mongodb-memory-server` on the server. Vitest + React Testing Library on the client. Write regression tests for every P0 and P1 bug first.
+- [~] Testing: the server harness is done, with regression tests for the P0 and P1 bugs (Phase 1). Still to do: Vitest + React Testing Library on the client, and coverage reporting.
 - [ ] CI with GitHub Actions: lint, typecheck, test, and build on every PR.
 - [ ] Root workspace: `package.json` with npm workspaces and shared scripts (`dev`, `test`, `lint`). Add Prettier and ESLint on the server.
 - [ ] Server restructure: `routes → controllers → services → models`, with validation middleware (zod) and an `AppError` class (see ARCHITECTURE.md).
@@ -165,5 +176,6 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-11: Phase 1 complete on `fix/phase-0-emergency` (local only; push and merge wait until all tasks are done). 70 server tests pass, client lint has 0 errors, and the client build passes. New server modules: `lib/time.js`, `config/attendancePolicy.js`, `config/leavePolicy.js`, `services/{payroll,department,leave}Service.js`, `middleware/{validate,errorHandler}.js`, `validation/*`. New dependencies: zod, helmet, express-rate-limit (runtime); vitest, supertest, mongodb-memory-server (dev). Commits 9ae0aa6 to 5a79b84.
 - 2026-11-10: Phase 0 code fixes on branch `fix/phase-0-emergency`: SEC-02, SEC-03, SEC-04, SEC-05, BUG-01, BUG-02, BUG-03, BUG-06, BUG-11. SEC-01 is partly done (file removed; code regeneration and history purge still open). The leave form also no longer shows false success (UI-01, leave page only). Verified: every server route module imports, and the client lint and build pass for the touched files. Not yet verified against a running database.
 - 2026-11-10: initial audit. Created TASKS.md, CLAUDE.md, docs/AUDIT.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, the README, and the env examples. No app code changed.
