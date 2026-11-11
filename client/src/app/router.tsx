@@ -171,9 +171,24 @@ export const router = createBrowserRouter([
           {
             element: <Gate allow={(s) => s.isTeamLead} />,
             children: [
-              { path: '/staff/manager-dashboard', element: soon('Team overview') },
-              { path: '/staff/team-tasks', element: soon('Team tasks') },
-              { path: '/staff/team-notifications', element: soon('Team notices') },
+              {
+                path: '/staff/manager-dashboard',
+                element: page(
+                  () => import('@/features/team/TeamPages'),
+                  'TeamOverviewPage',
+                ),
+              },
+              {
+                path: '/staff/team-tasks',
+                element: page(() => import('@/features/team/TeamPages'), 'TeamTasksPage'),
+              },
+              {
+                path: '/staff/team-notifications',
+                element: page(
+                  () => import('@/features/team/TeamPages'),
+                  'TeamNoticesPage',
+                ),
+              },
             ],
           },
           {
