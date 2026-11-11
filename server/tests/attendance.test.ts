@@ -109,6 +109,21 @@ describe('clock-in window [BUG-01][BUG-02][BUG-09]', () => {
   });
 });
 
+describe('GET /attendance/policy', () => {
+  it("returns today's window as instants plus the HH:MM times", async () => {
+    const s = await newStaff();
+    setNow(lagos('08:00'));
+    const res = await request(app)
+      .get('/api/attendance/policy')
+      .set('Cookie', staffCookie(s));
+    expect(res.status).toBe(200);
+    expect(res.body.workDate).toBe('2030-01-07');
+    expect(res.body.window.lateAt).toBe('2030-01-07T08:15:00.000Z'); // 09:15 Lagos
+    expect(res.body.window.absentAt).toBe('2030-01-07T09:00:00.000Z'); // 10:00 Lagos
+    expect(res.body.times.clockInCloses).toBe('09:30');
+  });
+});
+
 describe('getMyAttendance [BUG-21]', () => {
   it('returns 200 with an empty list', async () => {
     const s = await newStaff();

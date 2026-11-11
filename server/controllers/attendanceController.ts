@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { respondWithError } from '../lib/errors.js';
 import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
@@ -251,17 +252,54 @@ export const clockOut: RequestHandler = async (req, res) => {
   }
 };
 
+/**
+ * GET /api/attendance/policy: today's clock-in window and penalties, for any
+ * signed-in user (drives the Day Ribbon on staff and admin screens).
+ */
+export const getAttendancePolicy: RequestHandler = async (_req, res) => {
+  try {
+    const now = new Date();
+    const today = workDateOf(now);
+    const { attendance: policy, offices } = await getSettings();
+    const window = windowFor(today, policy);
+    res.status(200).json({
+      success: true,
+      workDate: today.toISOString().slice(0, 10),
+      isWeekend: isWeekendWorkDate(today),
+      now,
+      window: {
+        opensAt: window.opens,
+        lateAt: window.late,
+        closesAt: window.closes,
+        absentAt: at(today, policy.absentJobAt),
+      },
+      times: {
+        clockInOpens: policy.clockInOpens,
+        lateAfter: policy.lateAfter,
+        clockInCloses: policy.clockInCloses,
+        absentJobAt: policy.absentJobAt,
+      },
+      penalties: policy.penalties,
+      offices: offices.map(({ name, radiusMeters }) => ({ name, radiusMeters })),
+    });
+  } catch (error) {
+    respondWithError(res, error, 'Get attendance policy');
+  }
+};
+
 export const getTodayAttendance: RequestHandler = async (req, res) => {
   try {
     const staffId = req.staff!.id;
     const now = new Date();
     const today = workDateOf(now);
 
-    const window = windowFor(today, (await getSettings()).attendance);
+    const { attendance: policy } = await getSettings();
+    const window = windowFor(today, policy);
     const windowInfo = {
       opensAt: window.opens,
       lateAt: window.late,
       closesAt: window.closes,
+      absentAt: at(today, policy.absentJobAt),
     };
 
     if (isWeekendWorkDate(today)) {
