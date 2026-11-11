@@ -27,3 +27,5 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Demo mode points at the local in-memory demo API; no secrets
+!.env.demo

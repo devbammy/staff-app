@@ -1,0 +1,167 @@
+@import '@fontsource-variable/schibsted-grotesk';
+@import 'tailwindcss';
+
+/* Dark mode follows data-theme on <html> (set from the system preference or
+   the user's choice in lib/theme.ts). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ---- Tokens (docs/DESIGN.md) ---- */
+:root {
+  --ink: #17203d;
+  --paper: #f3f4f8;
+  --surface: #ffffff;
+  --surface-2: #f8f9fc;
+  --line: #dadeea;
+  --muted: #5d6584;
+  --adire: #2d3c99;
+  --adire-strong: #24307d;
+  --adire-soft: #e5e8f6;
+  --on-adire: #ffffff;
+  --ontime: #1d7a55;
+  --ontime-soft: #e1f1e9;
+  --late: #a86c0f;
+  --late-soft: #f7ecd9;
+  --absent: #b23a30;
+  --absent-soft: #f7e2df;
+  --leave: #6a4fa3;
+  --leave-soft: #ece6f6;
+  --shadow-float: 0 12px 32px -12px rgb(23 32 61 / 0.28), 0 2px 6px rgb(23 32 61 / 0.08);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --ink: #e7eaf5;
+  --paper: #0f1426;
+  --surface: #171d33;
+  --surface-2: #1c2340;
+  --line: #2a3150;
+  --muted: #9aa3c2;
+  --adire: #8e9bf0;
+  --adire-strong: #a9b3f5;
+  --adire-soft: #232c55;
+  --on-adire: #0f1426;
+  --ontime: #4fc08d;
+  --ontime-soft: #15322a;
+  --late: #e0a443;
+  --late-soft: #3a2d14;
+  --absent: #f07b70;
+  --absent-soft: #3d1f22;
+  --leave: #b39deb;
+  --leave-soft: #2b2447;
+  --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-adire: var(--adire);
+  --color-adire-strong: var(--adire-strong);
+  --color-adire-soft: var(--adire-soft);
+  --color-on-adire: var(--on-adire);
+  --color-ontime: var(--ontime);
+  --color-ontime-soft: var(--ontime-soft);
+  --color-late: var(--late);
+  --color-late-soft: var(--late-soft);
+  --color-absent: var(--absent);
+  --color-absent-soft: var(--absent-soft);
+  --color-leave: var(--leave);
+  --color-leave-soft: var(--leave-soft);
+
+  /* Type scale: 12 / 14 / 16 / 20 / 26 / 34 / 44 */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.125rem;
+  --text-3xl: 2.75rem;
+
+  /* Radius follows hierarchy: control 10, surface 12, sheet 16 */
+  --radius-control: 10px;
+  --radius-surface: 12px;
+  --radius-sheet: 16px;
+
+  --shadow-float: var(--shadow-float);
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+  @media (min-width: 1024px) {
+    body {
+      font-size: var(--text-sm);
+    }
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--adire);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--adire-soft);
+  }
+}
+
+/* Numbers (time, naira, counts) always line up */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motion: responses to actions, plus the one load moment (ribbon needle) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes needle-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes tick-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

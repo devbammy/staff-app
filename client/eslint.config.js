@@ -1,37 +1,36 @@
-import js from '@eslint/js'
-import globals from 'globals'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import tseslint from 'typescript-eslint';
 
-export default defineConfig([
-  globalIgnores(['dist']),
+export default tseslint.config(
+  // src/legacy is the pre-2B UI, kept only until every screen is replaced
+  { ignores: ['dist', 'src/legacy'] },
   {
-    files: ['**/*.{js,jsx}'],
+    files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,
+      ...tseslint.configs.recommended,
       reactHooks.configs['recommended-latest'],
       reactRefresh.configs.vite,
     ],
-    languageOptions: {
-      ecmaVersion: 2020,
-      globals: globals.browser,
-      parserOptions: {
-        ecmaVersion: 'latest',
-        ecmaFeatures: { jsx: true },
-        sourceType: 'module',
-      },
-    },
+    languageOptions: { ecmaVersion: 2022, globals: globals.browser },
     rules: {
-      'no-unused-vars': [
+      '@typescript-eslint/no-unused-vars': [
         'error',
-        { varsIgnorePattern: '^[A-Z_]', ignoreRestSiblings: true },
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
       ],
     },
   },
   {
-    // Context modules export a Provider component plus a hook by design
-    files: ['src/context/**/*.{js,jsx}'],
+    // UI primitives export variants/helpers next to components by design
+    files: [
+      'src/components/ui/**/*.tsx',
+      'src/lib/**/*.tsx',
+      'src/features/**/*context.tsx',
+      'src/app/router.tsx',
+    ],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
-])
+);
