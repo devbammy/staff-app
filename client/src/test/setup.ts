@@ -1,6 +1,15 @@
-import '@testing-library/jest-dom/vitest';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import * as matchers from '@testing-library/jest-dom/matchers';
+import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers';
+
+// Register explicitly (the side-effect import isn't reliable with this setup)
+expect.extend(matchers);
+
+declare module 'vitest' {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-explicit-any
+  interface Assertion<T = any> extends TestingLibraryMatchers<unknown, T> {}
+}
 
 afterEach(() => {
   cleanup();
