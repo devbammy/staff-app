@@ -71,20 +71,20 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 - [x] Shared `AppError` + `respondWithError` (`lib/errors.ts`). Services throw `AppError`. (4577c27, 7bb1592)
 - [x] **Tenant-ready data** (D5): done (8f56a8a). **Owner:** run `scripts/backfill-organization.ts` on production (dry run first). Optional, since new rows already get the field and old rows only matter once multi-company lands. `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
 - [x] **Transactions where money moves** (D2): done (31b25d7). payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
-- [~] **Auth rebuild:** (9545431)
+- [x] **Auth rebuild:** (9545431), except the two items noted below
   - [x] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.
   - [~] An httpOnly cookie only, plus `GET /auth/me`: done in `/api/auth/*`. The legacy `/staff/login` and `/admin/login` still return tokens for the current UI; **remove them when 2B ships** (closes SEC-07).
   - [x] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
   - [x] Account lockout after repeated failures (rate limiting is done).
-  - [ ] Optional TOTP 2FA for admin roles.
+  - [ ] Optional TOTP 2FA for admin roles. **Deferred to Phase 4** (security pass): it adds a second login step, so it's designed together with the new login screens.
 - [x] **Email service** (D4): done (9545431). a provider interface with a log-only default and a Resend provider enabled by `RESEND_API_KEY`.
-- [ ] **Audit log:** who changed what and when, for every HR or money write. Append-only, with an admin API to filter it.
-- [ ] **Pagination, sorting and filtering** on every list endpoint, with a standard `{ data, meta }` envelope.
-- [ ] **Settings collection:** attendance windows, penalties, office geofences and leave rules, editable by HR, replacing the constants in `config/*Policy.js`.
-- [ ] **Jobs on the free tier** (D3): a boot-time catch-up for missed absent and weekend runs, plus a run lock so two overlapping runs can't double-process.
-- [ ] Observability: structured logs (pino) and a `/api/health` endpoint that checks the database. Sentry is optional later.
-- [ ] Server ESLint + Prettier; a root `package.json` with workspace scripts (`dev`, `test`, `lint`, `typecheck`).
-- [ ] **CI** (GitHub Actions): typecheck, lint, test and build for both apps on every PR. Committed now; it starts running once the branch is pushed.
+- [x] **Audit log:** done (658970b). Covers staff, departments, payroll, leave, reviews, deductions, settings and auth events. who changed what and when, for every HR or money write. Append-only, with an admin API to filter it.
+- [x] **Pagination, sorting and filtering** (972f6e7): opt-in `?page&limit` adds `meta` next to the existing keys, plus search, sort and status filters on the main lists. *Decision:* responses stay resource-keyed (`{ success, staff, meta }`) instead of a `{ data }` envelope, so the current UI keeps working.
+- [x] **Settings collection:** done (e3be0db). Multi-office geofences too. attendance windows, penalties, office geofences and leave rules, editable by HR, replacing the constants in `config/*Policy.js`.
+- [x] **Jobs on the free tier** (D3): done (e3be0db). a boot-time catch-up for missed absent and weekend runs, plus a run lock so two overlapping runs can't double-process.
+- [x] Observability: done (1d1dcd9). structured logs (pino) and a `/api/health` endpoint that checks the database. Sentry is optional later.
+- [x] Server ESLint + Prettier; a root `package.json` with forwarding scripts (no npm workspaces, to keep the separate Vercel and Render installs) (`dev`, `test`, `lint`, `typecheck`).
+- [x] **CI** (GitHub Actions): done (bd8cc26). typecheck, lint, test and build for both apps on every PR. Committed now; it starts running once the branch is pushed.
 
 ### 2B: UI overhaul (D6)
 - [ ] **Design direction:** a new visual language (type, colour, spacing, motion, light and dark themes) that looks nothing like the current UI. Show it to the owner for sign-off on the shell and two key screens before rebuilding the rest.
@@ -173,6 +173,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 **Exit criteria (per module):** end-to-end tests pass, an HR user can complete the main flow without developer help, and permissions are verified.
 
 ## Phase 4: Polish and launch
+- [ ] Security pass: optional TOTP 2FA for admin roles (moved from 2A), dependency audit, and review of npm install scripts held back by `allowScripts`.
 - [ ] Mobile-first responsive pass. Consider a PWA for clock-in.
 - [ ] Accessibility audit (WCAG 2.2 AA).
 - [ ] Performance pass: indexes, query plans, bundle size.
@@ -185,6 +186,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-11: Phase 2A (server foundation) complete except TOTP 2FA (moved to Phase 4). Strict TypeScript server, RBAC and session auth, audit log, tenant-ready data, transactions, settings, job catch-up, logging, CI. 122 tests. Commits 8791b2b to bd8cc26.
 - 2026-11-11: Phase 1 complete on `fix/phase-0-emergency` (local only; push and merge wait until all tasks are done). 70 server tests pass, client lint has 0 errors, and the client build passes. New server modules: `lib/time.js`, `config/attendancePolicy.js`, `config/leavePolicy.js`, `services/{payroll,department,leave}Service.js`, `middleware/{validate,errorHandler}.js`, `validation/*`. New dependencies: zod, helmet, express-rate-limit (runtime); vitest, supertest, mongodb-memory-server (dev). Commits 9ae0aa6 to 5a79b84.
 - 2026-11-10: Phase 0 code fixes on branch `fix/phase-0-emergency`: SEC-02, SEC-03, SEC-04, SEC-05, BUG-01, BUG-02, BUG-03, BUG-06, BUG-11. SEC-01 is partly done (file removed; code regeneration and history purge still open). The leave form also no longer shows false success (UI-01, leave page only). Verified: every server route module imports, and the client lint and build pass for the touched files. Not yet verified against a running database.
 - 2026-11-10: initial audit. Created TASKS.md, CLAUDE.md, docs/AUDIT.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, the README, and the env examples. No app code changed.
