@@ -1,0 +1,16 @@
+{
+  "name": "startech-staff",
+  "private": true,
+  "description": "StarTech Staff HRIS: root task runner. client/ and server/ stay independent npm projects (separate lockfiles; Vercel and Render deploy them separately).",
+  "scripts": {
+    "install:all": "npm --prefix server ci && npm --prefix client ci",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "test": "npm --prefix server test",
+    "typecheck": "npm --prefix server run typecheck",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "build": "npm --prefix client run build",
+    "smoke": "npm --prefix server run smoke",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run smoke"
+  }
+}
