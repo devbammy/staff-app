@@ -18,6 +18,8 @@ const staffSchema = new mongoose.Schema(
     },
     gender: { type: String },
     salary: { type: Number, default: 0 },
+    // DEPRECATED [BUG-05]: legacy running counter, no longer updated.
+    // Deductions live in SalaryHistory; use GET /payroll/me/deductions.
     deductions: {
       type: Number,
       default: 0,

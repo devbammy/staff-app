@@ -43,6 +43,27 @@ const ViewPayrollModal = ({
 
         {/* Financial Breakdown Section */}
         <div className={styles.financialSection}>
+          <div className={styles.metaGrid}>
+            <div className={styles.metaItem}>
+              <label>Base Salary</label>
+              <p>₦{(selectedPayroll.baseSalary || 0).toLocaleString()}</p>
+            </div>
+            <div className={styles.metaItem}>
+              <label>Deductions</label>
+              <p>-₦{(selectedPayroll.totalDeductions || 0).toLocaleString()}</p>
+            </div>
+          </div>
+          {selectedPayroll.deductionBreakdown?.length > 0 && (
+            <ul className={styles.breakdown}>
+              {selectedPayroll.deductionBreakdown.map((d, i) => (
+                <li key={i}>
+                  {new Date(d.date).toISOString().slice(0, 10)} · {d.reason} · -₦
+                  {(d.amount || 0).toLocaleString()}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className={styles.divider}></div>
           <div className={styles.amountRow}>
             <span>Net Salary Payable</span>
             <span className={styles.amount}>

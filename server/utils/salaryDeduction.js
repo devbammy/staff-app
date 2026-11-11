@@ -1,60 +1,53 @@
 import Staff from '../models/Staff.js';
 import SalaryHistory from '../models/SalaryHistory.js';
+import {
+  isWeekendWorkDate,
+  monthStartOf,
+  workDateBounds,
+  workDateOf,
+} from '../lib/time.js';
 
+/**
+ * Record a penalty in SalaryHistory. Idempotent per staff + work date + reason.
+ *
+ * SalaryHistory is the single source of truth for deductions; payroll sums it
+ * per month. The old Staff.deductions running counter is no longer updated
+ * [BUG-05].
+ *
+ * @param {string} staffId
+ * @param {Date} date a work date (or any instant on that Lagos day)
+ * @param {number} amount naira
+ * @param {string} reason use DEDUCTION_REASONS from config/attendancePolicy.js
+ * @returns {Promise<object|null>} the created record, or null if skipped
+ */
 export const handleSalaryDeduction = async (staffId, date, amount, reason) => {
   try {
-    const now = new Date(date);
-
-    // Normalize day (Lagos)
-    const startOfDay = new Date(date);
-    startOfDay.setUTCHours(0, 0, 0, 0); // Always 00:00 UTC
-
-    const endOfDay = new Date(date);
-    endOfDay.setUTCHours(23, 59, 59, 999);
+    const day = workDateOf(date);
 
     // 🚫 Skip weekends
-    const day = startOfDay.getUTCDay();
-    if (day === 0 || day === 6) return;
-
-    // 📅 Month boundaries (for reset)
-    const startOfMonth = new Date(
-      Date.UTC(
-        startOfDay.getUTCFullYear(),
-        startOfDay.getUTCMonth(),
-        1,
-        0,
-        0,
-        0,
-        0
-      )
-    );
+    if (isWeekendWorkDate(day)) return null;
 
     // 🛑 Prevent duplicate deduction for same day + reason
-    const exists = await SalaryHistory.findOne({
+    const { start, end } = workDateBounds(day);
+    const exists = await SalaryHistory.exists({
       staff: staffId,
       reason,
-      date: { $gte: startOfDay, $lte: endOfDay },
+      date: { $gte: start, $lte: end },
     });
+    if (exists) return null;
 
-    if (exists) return;
+    if (!(await Staff.exists({ _id: staffId }))) return null;
 
-    const staff = await Staff.findById(staffId);
-    if (!staff) return;
-
-    // 💸 Log deduction (do NOT mutate base salary)
-    await SalaryHistory.create({
+    return await SalaryHistory.create({
       staff: staffId,
-      date: startOfDay, // Stored as UTC Midnight
+      date: day,
       amount,
       reason,
-      month: startOfMonth,
+      month: monthStartOf(day),
       description: `Deduction for ${reason}`,
-    });
-    // Optional: update cached monthly total on Staff
-    await Staff.findByIdAndUpdate(staffId, {
-      $inc: { deductions: amount },
     });
   } catch (error) {
     console.error('❌ Salary deduction error:', error);
+    return null;
   }
 };

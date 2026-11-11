@@ -168,7 +168,7 @@ const ManageStaff = () => {
                   <th>Name</th>
                   <th>Email</th>
                   <th>Role</th>
-                  <th>Exp. Pay</th>
+                  <th>Base Pay</th>
                   <th>Date Joined</th>
                   <th>Actions</th>
                 </tr>
@@ -187,10 +187,8 @@ const ManageStaff = () => {
                       </span>
                     </td>
                     <td>
-                      {(
-                        (Number(staff.salary) || 0) -
-                        (Number(staff.deductions) || 0)
-                      ).toLocaleString()}
+                      {/* Base salary; deductions live per month in payroll [BUG-05] */}
+                      {(Number(staff.salary) || 0).toLocaleString()}
                     </td>
                     <td>
                       {staff.createdAt

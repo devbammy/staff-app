@@ -36,6 +36,13 @@ export const getMyPayRoll = () => {
   return handleResponse(api.get(`/payroll/me`));
 };
 
+// month: optional 'YYYY-MM' (defaults to the current month on the server)
+export const getMyDeductions = (month) => {
+  return handleResponse(
+    api.get(`/payroll/me/deductions`, { params: month ? { month } : {} }),
+  );
+};
+
 // leaves
 export const applyForLeave = (data) => {
   return handleResponse(api.post(`/leave/apply`, data));

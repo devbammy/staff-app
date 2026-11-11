@@ -8,7 +8,7 @@ const payrollSchema = new mongoose.Schema(
       required: true,
     },
     month: {
-      type: String, // e.g., "2025-01" or "January 2025"
+      type: String, // 'YYYY-MM' (validated on generate)
       required: true,
     },
     baseSalary: {
@@ -21,6 +21,16 @@ const payrollSchema = new mongoose.Schema(
       default: 0,
       help: 'Accumulated penalties from lateness/absence',
     },
+    // Snapshot of the SalaryHistory lines summed into totalDeductions, so the
+    // payslip stays stable even if history changes later [BUG-04]
+    deductionBreakdown: [
+      {
+        _id: false,
+        date: Date,
+        reason: String,
+        amount: Number,
+      },
+    ],
     netSalary: {
       type: Number,
       required: true,

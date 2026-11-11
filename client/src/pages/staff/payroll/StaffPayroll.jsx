@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { toast } from 'sonner';
-import { getMyPayRoll } from '../../../api/staff';
+import { getMyDeductions, getMyPayRoll } from '../../../api/staff';
 import { useStaffAuth } from '../../../context/StaffAuthContext';
 import { formatCurrency, formatDate } from '../../../components/formatHelper';
 import StaffHeader from '../../../components/StaffHeader';
@@ -11,6 +11,7 @@ import styles from './payroll.module.scss';
 const Payroll = () => {
   const { staff } = useStaffAuth();
   const [payrolls, setPayrolls] = useState([]);
+  const [monthDeductions, setMonthDeductions] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -19,22 +20,28 @@ const Payroll = () => {
 
   useEffect(() => {
     const fetchPayrolls = async () => {
-      try {
-        const res = await getMyPayRoll();
-        if (res.success) {
-          setPayrolls(res.data.payrolls || []);
-        }
-      } catch (error) {
-        toast.error('Failed to sync financial records');
-      } finally {
-        setLoading(false);
-      }
+      // handleResponse never throws; branch on success (UI-01)
+      const [payRes, dedRes] = await Promise.all([
+        getMyPayRoll(),
+        getMyDeductions(),
+      ]);
+
+      if (payRes.success) setPayrolls(payRes.data.payrolls || []);
+      else toast.error(payRes.message || 'Failed to sync financial records');
+
+      // This month's penalties so far, from SalaryHistory [BUG-05]
+      if (dedRes.success) setMonthDeductions(dedRes.data.total || 0);
+
+      setLoading(false);
     };
     fetchPayrolls();
-  }, [staff._id]);
+  }, [staff?._id]);
 
-  // Calculate high-level financial summary
-  const netSalary = useMemo(() => staff.salary - staff.deductions, [staff]);
+  // Estimate for the current month: base salary minus penalties so far
+  const netSalary = useMemo(
+    () => Math.max(0, (staff?.salary || 0) - monthDeductions),
+    [staff?.salary, monthDeductions],
+  );
 
   if (loading) return <Loader text="Securing financial data..." />;
 
@@ -77,13 +84,13 @@ const Payroll = () => {
             <div className={styles.subStats}>
               <div className={styles.miniStat}>
                 <label>Base Salary</label>
-                <span>{maskValue(staff.salary)}</span>
+                <span>{maskValue(staff?.salary || 0)}</span>
               </div>
               <div className={styles.miniStat}>
-                <label>Deductions</label>
+                <label>Deductions this month</label>
                 <span className={styles.negative}>
                   {isVisible
-                    ? `-${formatCurrency(staff.deductions)}`
+                    ? `-${formatCurrency(monthDeductions)}`
                     : '••••••'}
                 </span>
               </div>
@@ -112,7 +119,7 @@ const Payroll = () => {
                     <tr key={p._id}>
                       <td className={styles.monthCell}>{p.month}</td>
                       <td className={styles.amountCell}>
-                        {formatCurrency(p.salary || 0)}
+                        {formatCurrency(p.netSalary || 0)}
                       </td>
                       <td>
                         <span

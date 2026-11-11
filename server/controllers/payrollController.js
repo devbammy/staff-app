@@ -1,11 +1,23 @@
 import Payroll from '../models/Payroll.js';
 import SalaryHistory from '../models/SalaryHistory.js';
 import Staff from '../models/Staff.js';
+import { monthKeyOf, parseMonthKey, workDateOf } from '../lib/time.js';
+import { getMonthDeductions } from '../services/payrollService.js';
 
-// ✅ Generate payroll record for a staff for a given month
+const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Check'];
+
+// ✅ Generate payroll record for a staff for a given month ('YYYY-MM').
+// Deductions are summed from that month's SalaryHistory only [BUG-04][BUG-05].
 export const generatePayroll = async (req, res) => {
   try {
     const { staffId, month } = req.body;
+
+    if (!parseMonthKey(month)) {
+      return res.status(400).json({
+        success: false,
+        message: 'month must be in YYYY-MM format',
+      });
+    }
 
     const staff = await Staff.findById(staffId);
     if (!staff) {
@@ -15,7 +27,7 @@ export const generatePayroll = async (req, res) => {
     }
 
     // Check if payroll already exists for this month
-    const existing = await Payroll.findOne({ staff: staffId, month });
+    const existing = await Payroll.exists({ staff: staffId, month });
     if (existing) {
       return res.status(400).json({
         success: false,
@@ -23,24 +35,26 @@ export const generatePayroll = async (req, res) => {
       });
     }
 
-    // 1. Calculate the Net Salary
-    const baseSalary = staff.salary;
-    const totalDeductions = staff.deductions || 0;
+    const { total: totalDeductions, items } = await getMonthDeductions(
+      staff._id,
+      month,
+    );
+    const baseSalary = staff.salary || 0;
     const netSalary = Math.max(0, baseSalary - totalDeductions);
 
-    // 2. Create the record (Ensure your model has these fields)
     const payroll = await Payroll.create({
       staff: staff._id,
       month,
-      baseSalary: baseSalary,
-      deductions: totalDeductions,
-      netSalary: netSalary, // This is the actual amount to be paid
+      baseSalary,
+      totalDeductions,
+      deductionBreakdown: items.map(({ date, reason, amount }) => ({
+        date,
+        reason,
+        amount,
+      })),
+      netSalary,
       status: 'pending',
     });
-
-    // 3. 🧹 RESET staff deductions for the new month
-    staff.deductions = 0;
-    await staff.save();
 
     return res.status(201).json({
       success: true,
@@ -48,7 +62,32 @@ export const generatePayroll = async (req, res) => {
       payroll,
     });
   } catch (error) {
+    // Unique index race: two generate requests at once
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payroll already exists for this month',
+      });
+    }
     console.error('❌ Generate payroll error:', error.message);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// ✅ Staff: this month's (or ?month=YYYY-MM) deductions so far
+export const getMyDeductions = async (req, res) => {
+  try {
+    const month = req.query.month || monthKeyOf(workDateOf(new Date()));
+    const result = await getMonthDeductions(req.staff.id, month);
+    if (!result) {
+      return res.status(400).json({
+        success: false,
+        message: 'month must be in YYYY-MM format',
+      });
+    }
+    return res.status(200).json({ success: true, month, ...result });
+  } catch (error) {
+    console.error('❌ Get my deductions error:', error.message);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -57,6 +96,14 @@ export const generatePayroll = async (req, res) => {
 export const markSalaryPaid = async (req, res) => {
   try {
     const { payrollId } = req.params;
+    const { paymentMethod } = req.body ?? {};
+
+    if (paymentMethod && !PAYMENT_METHODS.includes(paymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: `paymentMethod must be one of: ${PAYMENT_METHODS.join(', ')}`,
+      });
+    }
 
     const payroll = await Payroll.findById(payrollId).populate(
       'staff',
@@ -68,8 +115,15 @@ export const markSalaryPaid = async (req, res) => {
         .json({ success: false, message: 'Payroll not found' });
     }
 
+    if (payroll.status === 'paid') {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Payroll is already marked paid' });
+    }
+
     payroll.status = 'paid';
     payroll.paidAt = new Date();
+    if (paymentMethod) payroll.paymentMethod = paymentMethod;
     await payroll.save();
 
     return res.status(200).json({
@@ -150,15 +204,14 @@ export const getAllSalaryHistory = async (req, res) => {
 
     const query = {};
     if (month) {
-      const startOfMonth = new Date(month);
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-      const endOfMonth = new Date(month);
-      endOfMonth.setMonth(endOfMonth.getMonth() + 1);
-      endOfMonth.setDate(0);
-      endOfMonth.setHours(23, 59, 59, 999);
-
-      query.date = { $gte: startOfMonth, $lte: endOfMonth };
+      // 'YYYY-MM' (or a date string; only year-month is used) [BUG-10]
+      const bounds = parseMonthKey(String(month).slice(0, 7));
+      if (!bounds) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'month must be YYYY-MM' });
+      }
+      query.date = { $gte: bounds.start, $lte: bounds.end };
     }
 
     const records = await SalaryHistory.find(query)
@@ -168,6 +221,7 @@ export const getAllSalaryHistory = async (req, res) => {
 
     res.json({ success: true, records });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('❌ Salary history error:', err.message);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };

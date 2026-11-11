@@ -31,6 +31,7 @@ const StaffDashboard = () => {
   const [recentLeaves, setRecentLeaves] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [latestNet, setLatestNet] = useState(null);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -54,9 +55,13 @@ const StaffDashboard = () => {
           myTask: taskRes?.data?.tasks,
         });
 
-        setRecentTasks(taskRes?.data?.tasks?.slice(-4).reverse() || []);
-        setRecentReviews(reviewRes?.data?.reviews?.slice(-3).reverse() || []);
-        setRecentLeaves(leaveRes?.data?.leaves?.slice(-4).reverse() || []);
+        // Latest payslip net pay (payrolls come sorted newest month first) [UI-09]
+        setLatestNet(payrollRes?.data?.payrolls?.[0]?.netSalary ?? null);
+
+        // APIs return newest first, so take from the front [UI-06]
+        setRecentTasks(taskRes?.data?.tasks?.slice(0, 4) || []);
+        setRecentReviews(reviewRes?.data?.reviews?.slice(0, 3) || []);
+        setRecentLeaves(leaveRes?.data?.leaves?.slice(0, 4) || []);
       } catch (error) {
         toast.error('Failed to sync dashboard data');
       } finally {
@@ -68,7 +73,7 @@ const StaffDashboard = () => {
   }, [staff?._id]);
 
   const taskCount = summary?.myTask?.filter(
-    (t) => t.status === 'pending' || t.status === 'in progress',
+    (t) => t.status === 'pending' || t.status === 'in-progress',
   )?.length;
 
   if (loading) return <Loader text="Setting up your workspace..." />;
@@ -102,7 +107,7 @@ const StaffDashboard = () => {
           </div>
           <div className={styles.payPreview}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>Net Take-home</span>
+              <span>Last Net Pay</span>
               <span
                 onClick={toggleVisibility}
                 className={styles.iconButton}
@@ -113,7 +118,7 @@ const StaffDashboard = () => {
               </span>
             </div>
 
-            <h2>{maskValue(staff?.salary - (staff?.deductions || 0))}</h2>
+            <h2>{latestNet === null ? '—' : maskValue(latestNet)}</h2>
           </div>
         </header>
 
