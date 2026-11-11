@@ -205,7 +205,13 @@ export const router = createBrowserRouter([
               {
                 element: <Gate allow={perm('staff:read')} />,
                 children: [
-                  { path: '/admin/staff', element: soon('People') },
+                  {
+                    path: '/admin/staff',
+                    element: page(
+                      () => import('@/features/admin/PeoplePage'),
+                      'PeoplePage',
+                    ),
+                  },
                   {
                     path: '/admin/add-staff',
                     element: <Navigate to="/admin/staff?new=1" replace />,
@@ -214,22 +220,50 @@ export const router = createBrowserRouter([
               },
               {
                 element: <Gate allow={perm('departments:manage')} />,
-                children: [{ path: '/admin/departments', element: soon('Departments') }],
+                children: [
+                  {
+                    path: '/admin/departments',
+                    element: page(
+                      () => import('@/features/admin/DepartmentsPage'),
+                      'DepartmentsPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('attendance:read')} />,
                 children: [
-                  { path: '/admin/manage-attendance', element: soon('Attendance') },
+                  {
+                    path: '/admin/manage-attendance',
+                    element: page(
+                      () => import('@/features/admin/AttendanceAdminPage'),
+                      'AttendanceAdminPage',
+                    ),
+                  },
                 ],
               },
               {
                 element: <Gate allow={perm('leave:approve')} />,
-                children: [{ path: '/admin/leaves', element: soon('Leave requests') }],
+                children: [
+                  {
+                    path: '/admin/leaves',
+                    element: page(
+                      () => import('@/features/admin/LeaveRequestsPage'),
+                      'LeaveRequestsPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('payroll:read')} />,
                 children: [
-                  { path: '/admin/payroll', element: soon('Payroll') },
+                  {
+                    path: '/admin/payroll',
+                    element: page(
+                      () => import('@/features/admin/PayrollPage'),
+                      'PayrollPage',
+                    ),
+                  },
                   {
                     path: '/admin/salary-history',
                     element: <Navigate to="/admin/payroll?tab=deductions" replace />,
