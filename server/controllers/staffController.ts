@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { respondWithError } from '../lib/errors.js';
 // controllers/staffController.js
 import Staff, { toPublicStaff } from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
@@ -72,7 +73,7 @@ export const getStaffProfile: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, staff });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error' });
+    respondWithError(res, error, 'Get profile');
   }
 };
 
@@ -109,7 +110,7 @@ export const updateStaffProfile: RequestHandler = async (req, res) => {
       staff: updatedData,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error' });
+    respondWithError(res, error, 'Update profile');
   }
 };
 

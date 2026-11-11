@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { respondWithError } from '../lib/errors.js';
 import { v2 as cloudinary } from 'cloudinary';
 import Report from '../models/Report.js';
 import fs from 'fs';
@@ -82,6 +83,6 @@ export const getMyReports: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, reports });
   } catch (err) {
-    res.status(500).json({ success: false, message: 'Error fetching reports' });
+    respondWithError(res, err, 'Get my reports');
   }
 };

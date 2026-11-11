@@ -55,7 +55,7 @@ export const adminLogin: RequestHandler = async (req, res) => {
       });
     }
   } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+    respondWithError(res, error, 'Admin login');
   }
 };
 
@@ -123,7 +123,7 @@ export const getAllStaff: RequestHandler = async (req, res) => {
       staff,
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+    respondWithError(res, error, 'Get all staff');
   }
 };
 
@@ -139,7 +139,7 @@ export const getStaffById: RequestHandler = async (req, res) => {
 
     res.status(200).json(staff);
   } catch (error) {
-    res.status(500).json({ message: 'Server error' });
+    respondWithError(res, error, 'Get staff by id');
   }
 };
 
