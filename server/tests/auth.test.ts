@@ -29,6 +29,11 @@ beforeEach(() => {
 });
 
 describe('bootstrap admin [SEC-06]', () => {
+  // tests/setup.ts seeds an admin with ADMIN_EMAIL; start from an empty DB here
+  beforeEach(async () => {
+    await Staff.deleteMany({});
+  });
+
   it('creates a super_admin from ADMIN_EMAIL/ADMIN_PASSWORD once', async () => {
     expect(await ensureBootstrapAdmin()).toBe('created');
     expect(await ensureBootstrapAdmin()).toBe('exists');
@@ -38,19 +43,19 @@ describe('bootstrap admin [SEC-06]', () => {
     expect(admin.password).not.toBe(process.env.ADMIN_PASSWORD); // hashed
   });
 
-  it('legacy admin login uses the account, not env plaintext', async () => {
+  it('signs in through the account (hashed password), not env plaintext', async () => {
     await ensureBootstrapAdmin();
     const ok = await request(app)
-      .post('/api/admin/login')
+      .post('/api/auth/login')
       .send({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
     expect(ok.status).toBe(200);
+    expect(ok.body.isAdmin).toBe(true);
 
-    // A non-admin staff member can't use the admin login
-    await createStaff({ email: 'plain@test.local' });
-    const denied = await request(app)
+    // The legacy admin login is gone [SEC-07]
+    const legacy = await request(app)
       .post('/api/admin/login')
-      .send({ email: 'plain@test.local', password: 'password123' });
-    expect(denied.status).toBe(401);
+      .send({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD });
+    expect(legacy.status).toBe(404);
   });
 });
 

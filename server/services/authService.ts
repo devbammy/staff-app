@@ -122,8 +122,8 @@ export const startSession = (res: Response, staff: StaffDocument): void => {
 
 export const endSession = (res: Response): void => {
   const opts = getClearCookieOptions();
+  // Also clear cookies from the pre-2B login endpoints, if a browser still has them
   res.clearCookie(SESSION_COOKIE, opts);
-  // Also clear the legacy cookies from the old login endpoints
   res.clearCookie('staffToken', opts);
   res.clearCookie('adminToken', opts);
 };

@@ -37,7 +37,9 @@ describe('tenant-ready data [D5]', () => {
     expect(await Staff.countDocuments({ organization: { $exists: false } })).toBe(2);
 
     expect((await backfillOrganization(true)).staffs).toBe(2);
-    expect(await Staff.countDocuments({ organization: DEFAULT_ORGANIZATION_ID })).toBe(2);
+    // The two legacy rows plus the admin seeded by tests/setup.ts
+    expect(await Staff.countDocuments({ organization: DEFAULT_ORGANIZATION_ID })).toBe(3);
+    expect(await Staff.countDocuments({ organization: { $exists: false } })).toBe(0);
     expect(await Organization.exists({ _id: DEFAULT_ORGANIZATION_ID })).toBeTruthy();
 
     expect((await backfillOrganization(true)).staffs).toBe(0);

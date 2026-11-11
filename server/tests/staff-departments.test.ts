@@ -156,7 +156,7 @@ describe('admin staff management [BUG-16][BUG-17][SEC-10][UI-08]', () => {
     expect(await membersOf(id)).toEqual([String(lead._id)]);
 
     const login = await request(app)
-      .post('/api/staff/login')
+      .post('/api/auth/login')
       .send({ email: 'leaver@test.local', password: 'password123' });
     expect(login.status).toBe(403);
 
@@ -221,7 +221,7 @@ describe('staff self-service [SEC-11][SEC-14][SEC-15]', () => {
   it('rejects NoSQL operator payloads at login', async () => {
     await createStaff();
     const res = await request(app)
-      .post('/api/staff/login')
+      .post('/api/auth/login')
       .send({ email: { $gt: '' }, password: 'password123' });
     expect(res.status).toBe(400);
   });

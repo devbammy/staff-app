@@ -8,66 +8,14 @@ import {
   withMeta,
 } from '../lib/pagination.js';
 import { recordAudit } from '../services/auditService.js';
-import { auditLogin, verifyCredentials } from '../services/authService.js';
-import { env } from '../config/env.js';
-import jwt from 'jsonwebtoken';
 import { departmentLedBy, setStaffDepartment } from '../services/departmentService.js';
 import Staff, { type AdminRole, toPublicStaff } from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
-import { getClearCookieOptions, getCookieOptions } from '../utils/cookieUtils.js';
-
-// Legacy admin login (current UI). Authenticates against a real admin
-// account (seeded from ADMIN_EMAIL/ADMIN_PASSWORD on first boot), no longer
-// a plaintext env comparison. [SEC-06] New clients use POST /api/auth/login.
-export const adminLogin: RequestHandler = async (req, res) => {
-  try {
-    const { email, password } = req.body ?? {};
-    const staff = await verifyCredentials(email, password).catch(async (error) => {
-      await auditLogin(req, email, { error });
-      throw error;
-    });
-    await auditLogin(req, email, { staff });
-    if (!staff.adminRole) {
-      return res
-        .status(401)
-        .json({ success: false, message: 'Invalid admin credentials!' });
-    }
-
-    const adminToken = jwt.sign(
-      {
-        role: 'admin',
-        email: staff.email,
-        sub: String(staff._id),
-        adminRole: staff.adminRole,
-      },
-      env.jwtSecret,
-      { expiresIn: '1d' },
-    );
-    res.cookie('adminToken', adminToken, getCookieOptions());
-
-    return res.status(200).json({
-      role: 'admin',
-      success: true,
-      message: 'Welcome, Admin!',
-      // Still returned for the current UI; removed with the legacy endpoints (SEC-07)
-      adminToken,
-    });
-  } catch (error) {
-    respondWithError(res, error, 'Admin login');
-  }
-};
 
 const handleRuleError = (res: Response, error: unknown, label: string) =>
   respondWithError(res, error, label, 'A staff member with that email already exists');
-
-// Admin logout: the client used to only clear localStorage, leaving the
-// adminToken cookie valid for 24h [SEC-08]
-export const adminLogout: RequestHandler = (req, res) => {
-  res.clearCookie('adminToken', getClearCookieOptions());
-  res.status(200).json({ success: true, message: 'Logged out successfully' });
-};
 
 // Register new user (Admin only). Body validated by createStaffSchema [SEC-10]
 export const registerStaff: RequestHandler = async (req, res) => {

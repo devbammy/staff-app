@@ -1,7 +1,5 @@
 import express from 'express';
 import {
-  adminLogin,
-  adminLogout,
   deleteStaff,
   getAllStaff,
   getDepartmentRecommendations,
@@ -27,8 +25,6 @@ import {
 
 const router = express.Router();
 
-router.post('/login', adminLogin);
-router.post('/logout', adminLogout);
 router.post(
   '/create-staff',
   authorize('staff:manage'),

@@ -15,9 +15,6 @@ const router = express.Router();
 
 // Staff
 router.post('/apply', isStaff, validate(applyLeaveSchema), applyLeave);
-// Deprecated alias kept so older clients keep working during rollout.
-// The :id param is ignored; the staff ID always comes from the session. [SEC-03]
-router.post('/:id/apply', isStaff, validate(applyLeaveSchema), applyLeave);
 router.get('/my-leaves', isStaff, getMyLeaves);
 
 // Admin

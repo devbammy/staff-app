@@ -1,4 +1,4 @@
-// Any signed-in staff member (new session cookie or legacy staffToken).
+// Any signed-in account (session cookie).
 import { authenticate } from './auth.js';
 
 const isStaff = authenticate();

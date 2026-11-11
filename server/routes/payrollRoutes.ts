@@ -33,7 +33,5 @@ router.get('/salary-history', authorize('payroll:read'), getAllSalaryHistory);
 // Staff (own records only) [SEC-04]
 router.get('/me', isStaff, getStaffPayroll);
 router.get('/me/deductions', isStaff, getMyDeductions);
-// Deprecated: kept for older clients; returns 403 unless :staffId is the caller
-router.get('/:staffId', isStaff, getStaffPayroll);
 
 export default router;

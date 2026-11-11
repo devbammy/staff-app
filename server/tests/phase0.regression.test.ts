@@ -8,14 +8,16 @@ import Attendance from '../models/Attendance.js';
 import { adminCookie, createStaff, staffCookie } from './helpers.js';
 
 describe('SEC-03 leave apply uses the session identity', () => {
-  it('files leave for the caller even when another id is in the URL', async () => {
+  it('files leave for the caller even when another staff id is in the body', async () => {
     const alice = await createStaff();
     const bob = await createStaff();
 
     const res = await request(app)
-      .post(`/api/leave/${bob._id}/apply`)
+      .post('/api/leave/apply')
       .set('Cookie', staffCookie(alice))
       .send({
+        staff: String(bob._id),
+        staffId: String(bob._id),
         leaveType: 'casual leave',
         startDate: '2030-01-07',
         endDate: '2030-01-08',
@@ -39,7 +41,7 @@ describe('SEC-03 leave apply uses the session identity', () => {
 });
 
 describe('SEC-04 payroll reads are scoped to the caller', () => {
-  it('returns own payroll on /me and 403 for someone else', async () => {
+  it('returns own payroll on /me and has no route to read someone else', async () => {
     const alice = await createStaff();
     const bob = await createStaff();
     await Payroll.create({
@@ -58,7 +60,7 @@ describe('SEC-04 payroll reads are scoped to the caller', () => {
     const other = await request(app)
       .get(`/api/payroll/${bob._id}`)
       .set('Cookie', staffCookie(alice));
-    expect(other.status).toBe(403);
+    expect(other.status).toBe(404);
   });
 });
 

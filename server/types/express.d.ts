@@ -15,8 +15,8 @@ export interface AuthStaff {
 export interface AuthAdmin {
   role: 'admin';
   email: string;
-  /** Staff id of the admin account; absent only for legacy env-admin tokens */
-  id?: string;
+  /** Staff id of the admin account */
+  id: string;
   adminRole: AdminRole;
   permissions: Permission[];
 }
@@ -27,7 +27,7 @@ declare global {
       staff?: AuthStaff;
       admin?: AuthAdmin;
       /** How the request authenticated */
-      authVia?: 'session' | 'staffToken' | 'bearer' | 'adminToken';
+      authVia?: 'session';
     }
   }
 }
