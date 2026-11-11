@@ -1,152 +1,79 @@
 import Department from '../models/Department.js';
-import Staff from '../models/Staff.js';
+import * as departments from '../services/departmentService.js';
+import { DepartmentRuleError } from '../services/departmentService.js';
 
-/**
- * Admin: Create department and assign team lead
- */
+const handleError = (res, error, label) => {
+  if (error instanceof DepartmentRuleError) {
+    return res
+      .status(error.status)
+      .json({ success: false, message: error.message });
+  }
+  if (error.code === 11000) {
+    return res
+      .status(400)
+      .json({ success: false, message: 'A department with that name already exists' });
+  }
+  console.error(`❌ ${label}:`, error.message);
+  return res.status(500).json({ success: false, message: 'Server error' });
+};
+
+/** Admin: Create department and assign team lead (body: createDepartmentSchema) */
 export const createDepartment = async (req, res) => {
   try {
-    const { name, teamLeadId, memberIds = [] } = req.body;
-
-    if (!name || !teamLeadId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Department name and team lead are required',
-      });
-    }
-
-    const teamLead = await Staff.findById(teamLeadId);
-    if (!teamLead || teamLead.role !== 'manager') {
-      return res.status(400).json({
-        success: false,
-        message: 'Team lead must be a valid staff with manager role',
-      });
-    }
-
-    const department = await Department.create({
-      name,
-      teamLead: teamLeadId,
-      members: memberIds,
-    });
-
-    // Sync staff.department
-    await Staff.updateMany(
-      { _id: { $in: memberIds } },
-      { department: department._id }
-    );
-
-    await Staff.findByIdAndUpdate(teamLeadId, {
-      department: department._id,
-    });
-
+    const department = await departments.createDepartment(req.body);
     res.status(201).json({
       success: true,
       message: 'Department created successfully',
       data: department,
     });
   } catch (error) {
-    console.error('❌ Create department error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    handleError(res, error, 'Create department error');
   }
 };
 
-/**
- * Admin: Update team lead
- */
+/** Admin: Update team lead (body: { teamLeadId }) */
 export const updateTeamLead = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { teamLeadId } = req.body;
-
-    const teamLead = await Staff.findById(teamLeadId);
-    if (!teamLead || teamLead.role !== 'manager') {
-      return res.status(400).json({
-        success: false,
-        message: 'Team lead must be a manager',
-      });
-    }
-
-    const department = await Department.findByIdAndUpdate(
-      id,
-      { teamLead: teamLeadId },
-      { new: true }
+    const department = await departments.changeTeamLead(
+      req.params.id,
+      req.body.teamLeadId,
     );
-
-    if (!department) {
-      return res.status(404).json({
-        success: false,
-        message: 'Department not found',
-      });
-    }
-
-    await Staff.findByIdAndUpdate(teamLeadId, {
-      department: department._id,
-    });
-
     res.status(200).json({
       success: true,
       message: 'Team lead updated',
       data: department,
     });
   } catch (error) {
-    console.error('❌ Update team lead error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    handleError(res, error, 'Update team lead error');
   }
 };
 
-/**
- * Admin: Update department members
- */
+/** Admin: Replace department members (body: { memberIds }) */
 export const updateDepartmentMembers = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { memberIds } = req.body;
-
-    const department = await Department.findByIdAndUpdate(
-      id,
-      { members: memberIds },
-      { new: true }
+    const department = await departments.replaceMembers(
+      req.params.id,
+      req.body.memberIds,
     );
-
-    if (!department) {
-      return res.status(404).json({
-        success: false,
-        message: 'Department not found',
-      });
-    }
-
-    await Staff.updateMany(
-      { _id: { $in: memberIds } },
-      { department: department._id }
-    );
-
     res.status(200).json({
       success: true,
       message: 'Department members updated',
       data: department,
     });
   } catch (error) {
-    console.error('❌ Update department members error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    handleError(res, error, 'Update department members error');
   }
 };
 
-/**
- * Admin: Get all departments
- */
+/** Admin: Get all departments */
 export const getDepartments = async (req, res) => {
   try {
-    const departments = await Department.find()
+    const list = await Department.find()
       .populate('teamLead', 'name email')
       .populate('members', 'name email role');
 
-    res.status(200).json({
-      success: true,
-      count: departments.length,
-      data: departments,
-    });
+    res.status(200).json({ success: true, count: list.length, data: list });
   } catch (error) {
-    console.error('❌ Get departments error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    handleError(res, error, 'Get departments error');
   }
 };

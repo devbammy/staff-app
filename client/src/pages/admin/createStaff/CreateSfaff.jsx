@@ -29,6 +29,11 @@ const CreateStaff = () => {
     setLoading(true);
     try {
       const res = await registerStaff(formData);
+      // handleResponse never throws; branch on success [UI-01]
+      if (!res.success) {
+        toast.error(res.message || 'Error registering staff');
+        return;
+      }
       toast.success(res.message || 'Staff registered successfully');
       setFormData({
         name: '',
@@ -49,15 +54,12 @@ const CreateStaff = () => {
 
   useEffect(() => {
     const loadDepartments = async () => {
-      try {
-        setLoading(true);
-        const res = await getDepartments();
-        setDepartments(res.data.data);
-      } catch (err) {
-        setError('Failed to load departments');
-      } finally {
-        setLoading(false);
-      }
+      // handleResponse never throws; setError didn't exist here [UI-01]
+      setLoading(true);
+      const res = await getDepartments();
+      if (res.success) setDepartments(res.data?.data || []);
+      else toast.error(res.message || 'Failed to load departments');
+      setLoading(false);
     };
 
     loadDepartments();
@@ -154,7 +156,6 @@ const CreateStaff = () => {
                   <option value="siwes">SIWES / Intern</option>
                   <option value="staff">Regular Staff</option>
                   <option value="manager">Manager</option>
-                  <option value="admin">System Admin</option>
                 </select>
               </div>
 

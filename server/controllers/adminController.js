@@ -1,5 +1,9 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import {
+  DepartmentRuleError,
+  departmentLedBy,
+  setStaffDepartment,
+} from '../services/departmentService.js';
 import Staff from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
@@ -48,29 +52,52 @@ export const adminLogin = async (req, res) => {
   }
 };
 
-// Register new user (Admin only)
+const handleRuleError = (res, error, label) => {
+  if (error instanceof DepartmentRuleError) {
+    return res
+      .status(error.status)
+      .json({ success: false, message: error.message });
+  }
+  if (error.code === 11000) {
+    return res
+      .status(400)
+      .json({ success: false, message: 'A staff member with that email already exists' });
+  }
+  console.error(`❌ ${label}:`, error.message);
+  return res.status(500).json({ success: false, message: 'Server error' });
+};
+
+const publicStaff = (staff) => {
+  const data = staff.toObject();
+  delete data.password;
+  return data;
+};
+
+// Register new user (Admin only). Body validated by createStaffSchema [SEC-10]
 export const registerStaff = async (req, res) => {
-  const { name, email, password, role, department, salary, phone, gender } =
-    req.body;
+  const { department, ...fields } = req.body;
 
   try {
-    const userExists = await Staff.findOne({ email });
+    const userExists = await Staff.exists({ email: fields.email });
     if (userExists) {
-      return res.status(400).json({ message: 'Staff already exists' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Staff already exists' });
     }
 
-    const staff = await Staff.create({
-      name,
-      email,
-      password,
-      role,
-      department,
-      salary,
-      phone,
-      gender,
-    });
+    if (department && !(await Department.exists({ _id: department }))) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Department not found' });
+    }
+
+    const staff = await Staff.create(fields);
+
+    // Keep Department.members in sync [BUG-17]
+    if (department) await setStaffDepartment(staff._id, department);
 
     res.status(201).json({
+      success: true,
       _id: staff._id,
       name: staff.name,
       email: staff.email,
@@ -78,15 +105,19 @@ export const registerStaff = async (req, res) => {
       message: 'Staff registered successfully',
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error' });
-    console.log(error);
+    handleRuleError(res, error, 'Register staff error');
   }
 };
 
-// Get all staff members
+// Get staff members. Active only by default; ?status=terminated|all [BUG-16]
 export const getAllStaff = async (req, res) => {
   try {
-    const staff = await Staff.find({ role: { $ne: 'admin' } })
+    const filter = { role: { $ne: 'admin' } };
+    const { status } = req.query;
+    if (status === 'terminated') filter.status = 'terminated';
+    else if (status !== 'all') filter.status = { $ne: 'terminated' };
+
+    const staff = await Staff.find(filter)
       .select('-password')
       .populate('department', 'name');
 
@@ -118,80 +149,115 @@ export const getStaffById = async (req, res) => {
 
 // update staff details
 
+// Body whitelisted by updateStaffSchema [SEC-10]. Department and role changes
+// keep departments consistent [BUG-17].
 export const updateStaff = async (req, res) => {
   try {
     const { id } = req.params;
-    let updatedData = {};
+    const { department, ...fields } = req.body;
 
-    // ✅ If staffData exists (JSON string from form-data)
-    if (req.body.staffData) {
-      try {
-        updatedData = JSON.parse(req.body.staffData);
-      } catch (error) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid JSON format in staffData',
-        });
-      }
-    } else {
-      // ✅ Otherwise, just take body directly
-      updatedData = req.body;
-    }
-
-    // ✅ Hash password if provided
-    if (updatedData.password) {
-      const salt = await bcrypt.genSalt(10);
-      updatedData.password = await bcrypt.hash(updatedData.password, salt);
-    }
-
-    // ✅ Update staff in DB
-    const updatedStaff = await Staff.findByIdAndUpdate(
-      id,
-      { $set: updatedData },
-      { new: true, runValidators: true },
-    );
-
-    if (!updatedStaff) {
+    const staff = await Staff.findById(id);
+    if (!staff) {
       return res
         .status(404)
         .json({ success: false, message: 'Staff not found!' });
     }
 
+    const led = await departmentLedBy(staff._id);
+    const departmentChanging =
+      department !== undefined && String(department) !== String(staff.department);
+
+    if (led && fields.role && fields.role !== 'manager') {
+      return res.status(400).json({
+        success: false,
+        message: `This person leads "${led.name}". Assign a new team lead before changing their role.`,
+      });
+    }
+    if (led && departmentChanging) {
+      return res.status(400).json({
+        success: false,
+        message: `This person leads "${led.name}". Assign a new team lead before moving them.`,
+      });
+    }
+    if (department && !(await Department.exists({ _id: department }))) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Department not found' });
+    }
+
+    // save() runs the password-hashing hook
+    staff.set(fields);
+    await staff.save();
+
+    if (departmentChanging) await setStaffDepartment(staff._id, department);
+
+    const updated = await Staff.findById(id).populate('department', 'name');
     res.status(200).json({
       success: true,
       message: 'Staff updated successfully',
-      staff: updatedStaff,
+      staff: publicStaff(updated), // never return the password hash
     });
   } catch (error) {
-    console.error('❌ Update Staff Error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    handleRuleError(res, error, 'Update staff error');
   }
 };
 
-// delete a staff member
+// "Delete" terminates instead: HR records are kept and the person loses
+// access [BUG-16]
 export const deleteStaff = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const staff = await Staff.findByIdAndDelete(id);
-
+    const staff = await Staff.findById(id);
     if (!staff) {
-      return res.status(404).json({
+      return res
+        .status(404)
+        .json({ success: false, message: 'Staff not found' });
+    }
+
+    if (staff.status === 'terminated') {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Staff is already deactivated' });
+    }
+
+    const led = await departmentLedBy(staff._id);
+    if (led) {
+      return res.status(400).json({
         success: false,
-        message: 'Staff not found',
+        message: `This person leads "${led.name}". Assign a new team lead first.`,
       });
     }
 
+    staff.status = 'terminated';
+    staff.terminatedAt = new Date();
+    await staff.save();
+    await setStaffDepartment(staff._id, null);
+
     res.status(200).json({
       success: true,
-      message: 'Staff deleted successfully',
+      message: 'Staff deactivated. Their records are kept.',
     });
   } catch (error) {
-    console.error('❌ Delete Staff Error:', error.message);
-    res.status(500).json({
-      success: false,
-      message: 'Server error',
-    });
+    handleRuleError(res, error, 'Deactivate staff error');
+  }
+};
+
+// Reinstate a deactivated staff member
+export const reactivateStaff = async (req, res) => {
+  try {
+    const staff = await Staff.findById(req.params.id);
+    if (!staff) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'Staff not found' });
+    }
+    staff.status = 'active';
+    staff.terminatedAt = undefined;
+    await staff.save();
+    res.status(200).json({ success: true, message: 'Staff reactivated' });
+  } catch (error) {
+    handleRuleError(res, error, 'Reactivate staff error');
   }
 };
 

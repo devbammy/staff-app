@@ -14,11 +14,26 @@ export const staffLogin = async (req, res) => {
         .json({ success: false, message: 'Email and password required' });
     }
 
-    const staff = await Staff.findOne({ email });
+    // Reject operator objects like { "$gt": "" } (NoSQL injection)
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Email and password required' });
+    }
+
+    const staff = await Staff.findOne({ email: email.trim() });
     if (!staff || !(await staff.matchPassword(password))) {
       return res
         .status(401)
         .json({ success: false, message: 'Invalid credentials' });
+    }
+
+    // Deactivated accounts can't sign in [BUG-16]
+    if (staff.status === 'terminated') {
+      return res.status(403).json({
+        success: false,
+        message: 'This account has been deactivated. Contact HR.',
+      });
     }
 
     // 1. Use your Utility
@@ -47,7 +62,9 @@ export const staffLogin = async (req, res) => {
 // Get staff profile
 export const getStaffProfile = async (req, res) => {
   try {
-    const staff = await Staff.findById(req.staff.id).select('-password');
+    const staff = await Staff.findById(req.staff.id)
+      .select('-password')
+      .populate('department', 'name');
     if (!staff) return res.status(404).json({ message: 'Staff not found' });
 
     res.status(200).json({ success: true, staff });
@@ -63,11 +80,20 @@ export const updateStaffProfile = async (req, res) => {
 
     if (!staff) return res.status(404).json({ message: 'Staff not found' });
 
-    staff.name = req.body.name || staff.name;
-    staff.department = req.body.department || staff.department;
+    // Body whitelisted by updateProfileSchema: name, phone, password change.
+    // Department is admin-managed and can't be self-assigned. [SEC-11]
+    const { name, phone, currentPassword, newPassword } = req.body;
 
-    if (req.body.password) {
-      staff.password = req.body.password;
+    if (name !== undefined) staff.name = name;
+    if (phone !== undefined) staff.phone = phone;
+
+    if (newPassword) {
+      if (!(await staff.matchPassword(currentPassword))) {
+        return res
+          .status(400)
+          .json({ success: false, message: 'Current password is incorrect' });
+      }
+      staff.password = newPassword; // hashed by the pre-save hook
     }
 
     await staff.save();

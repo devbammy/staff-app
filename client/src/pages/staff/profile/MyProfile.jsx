@@ -6,17 +6,12 @@ import StaffHeader from '../../../components/StaffHeader';
 import styles from './profile.module.scss';
 
 const MyProfile = () => {
-  const { staff, refreshStaffData } = useStaffAuth();
+  const { staff } = useStaffAuth();
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [profile, setProfile] = useState({
-    gender: 'Male',
-    documents: [
-      { name: 'Employment Letter.pdf', url: '#' },
-      { name: 'ID Card.png', url: '#' },
-    ],
-  });
+  // Real profile data only; no placeholder values [UI-07]
+  const [profile, setProfile] = useState({});
 
   const [formData, setFormData] = useState({
     name: '',
@@ -63,25 +58,20 @@ const MyProfile = () => {
       return;
     }
 
-    try {
-      setLoading(true);
-      const res = await updateStaffProfile(formData);
+    setLoading(true);
+    // Only fields the API accepts; email is admin-managed [UI-07]
+    const res = await updateStaffProfile({
+      name: formData.name,
+      phone: formData.phone,
+    });
+    setLoading(false);
 
-      if (res?.success) {
-        toast.success('Profile updated successfully');
-        setProfile((prev) => ({ ...prev, ...formData }));
-        setEditing(false);
-
-        // Optional: refresh global context data
-        if (refreshStaffData) refreshStaffData();
-      } else {
-        toast.error(res?.message || 'Failed to update profile');
-      }
-    } catch (error) {
-      console.error('Error updating profile:', error);
-      toast.error('Request failed. Please try again.');
-    } finally {
-      setLoading(false);
+    if (res?.success) {
+      toast.success('Profile updated successfully');
+      setProfile((prev) => ({ ...prev, ...formData }));
+      setEditing(false);
+    } else {
+      toast.error(res?.message || 'Failed to update profile');
     }
   };
 
@@ -131,7 +121,7 @@ const MyProfile = () => {
               <label>Role</label>
               <input
                 type="text"
-                value={profile.portfolio || 'Frontend Developer'}
+                value={profile.role || '—'}
                 disabled
               />
             </div>
@@ -139,7 +129,7 @@ const MyProfile = () => {
               <label>Department</label>
               <input
                 type="text"
-                value={profile.department || 'Product'}
+                value={profile.department?.name || 'Not assigned'}
                 disabled
               />
             </div>
@@ -148,25 +138,33 @@ const MyProfile = () => {
           <div className={styles.formGrid}>
             <div className={styles.formGroup}>
               <label>Salary</label>
-              <input type="text" value={profile.salary || '₦0'} disabled />
+              <input
+                type="text"
+                value={`₦${(profile.salary || 0).toLocaleString()}`}
+                disabled
+              />
             </div>
             <div className={styles.formGroup}>
               <label>Gender</label>
-              <input type="text" value={profile.gender || 'Male'} disabled />
+              <input type="text" value={profile.gender || '—'} disabled />
             </div>
           </div>
 
           <div className={styles.documents}>
             <h3>Documents</h3>
-            <ul>
-              {profile.documents?.map((doc, i) => (
-                <li key={i}>
-                  <a href={doc.url} target="_blank" rel="noopener noreferrer">
-                    {doc.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {profile.documents?.length ? (
+              <ul>
+                {profile.documents.map((url, i) => (
+                  <li key={url}>
+                    <a href={url} target="_blank" rel="noopener noreferrer">
+                      Document {i + 1}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No documents on file. HR will upload them here.</p>
+            )}
           </div>
 
           <div className={styles.btnGroup}>

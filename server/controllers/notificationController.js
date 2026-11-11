@@ -19,7 +19,11 @@ export const sendNotificationToAll = async (req, res) => {
         .json({ message: 'Title and message are required' });
     }
 
-    const staffList = await Staff.find({}, '_id');
+    // Active staff only [BUG-16]
+    const staffList = await Staff.find(
+      { role: { $ne: 'admin' }, status: { $ne: 'terminated' } },
+      '_id',
+    );
     const recipients = staffList.map((s) => s._id);
 
     const notification = await Notification.create({
@@ -73,9 +77,18 @@ export const markAsRead = async (req, res) => {
     const { id } = req.params;
     const staffId = req.staff.id;
 
-    await Notification.findByIdAndUpdate(id, {
-      $addToSet: { readBy: staffId },
-    });
+    // Only recipients can mark a notification read; otherwise read rates can
+    // exceed 100% [SEC-15]
+    const result = await Notification.updateOne(
+      { _id: id, recipients: staffId },
+      { $addToSet: { readBy: staffId } },
+    );
+
+    if (result.matchedCount === 0) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'Notification not found' });
+    }
 
     res.status(200).json({ success: true, message: 'Marked as read' });
   } catch (error) {

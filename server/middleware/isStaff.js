@@ -22,22 +22,32 @@ const isStaff = async (req, res, next) => {
       });
     }
 
-    // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Confirm staff exists in DB
-    const staff = await Staff.findById(decoded.id).select('-password');
-    if (!staff) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Staff not found' });
+    const staff = await Staff.findById(decoded.id).select(
+      'role status name department',
+    );
+    if (!staff || staff.status === 'terminated') {
+      return res.status(401).json({
+        success: false,
+        message: 'Session is no longer valid. Please log in again.',
+      });
     }
 
-    req.staff = decoded; // attach decoded payload
+    // Authorize against the *current* DB role, not the role baked into the
+    // token, so promotions/demotions apply immediately. [SEC-14]
+    req.staff = {
+      id: staff._id.toString(),
+      role: staff.role,
+      name: staff.name,
+      department: staff.department ?? null,
+    };
 
     next();
   } catch (error) {
-    console.error('Staff Auth Error:', error.message);
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('Staff Auth Error:', error.message);
+    }
     return res.status(401).json({
       success: false,
       message: 'Invalid or expired staff session',

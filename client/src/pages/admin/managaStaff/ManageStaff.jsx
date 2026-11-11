@@ -9,7 +9,6 @@ import EditStaffModal from '../../../components/edit-staff-modal/EditStaffModal'
 const ManageStaff = () => {
   // === STATE ===
   const [staffList, setStaffList] = useState([]);
-  const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -24,20 +23,14 @@ const ManageStaff = () => {
   // === FETCH STAFF ===
   const fetchStaff = useCallback(async () => {
     setLoading(true);
-    try {
-      const res = await getAllStaff();
-      // Defensive check for production API structure
-      const data = res?.data?.staff || res?.staff || [];
-      const count = res?.data?.count ?? data.length;
-
+    const res = await getAllStaff();
+    if (res.success) {
+      const data = res.data?.staff || [];
       setStaffList(data);
-      setStaffCount(count);
-    } catch (err) {
-      console.error('Fetch Error:', err);
-      toast.error('Failed to fetch staff records');
-    } finally {
-      setLoading(false);
+    } else {
+      toast.error(res.message || 'Failed to fetch staff records');
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -84,17 +77,22 @@ const ManageStaff = () => {
   const goToPage = (pageNum) => setCurrentPage(pageNum);
 
   // === ACTIONS ===
+  // Deactivates (soft delete); records are kept [BUG-16]
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this staff member?'))
+    if (
+      !window.confirm(
+        'Deactivate this staff member? They will lose access, but their records are kept.',
+      )
+    )
       return;
 
-    try {
-      await deleteStaff(id);
-      toast.success('Staff deleted successfully');
-      fetchStaff();
-    } catch (err) {
-      toast.error('Failed to delete staff');
+    const res = await deleteStaff(id);
+    if (!res.success) {
+      toast.error(res.message || 'Failed to deactivate staff');
+      return;
     }
+    toast.success(res.message || 'Staff deactivated');
+    fetchStaff();
   };
 
   const handleEdit = (staff) => {
@@ -112,17 +110,18 @@ const ManageStaff = () => {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
-    try {
-      setUpdating(true);
-      await updateStaff(editingId, editData);
-      toast.success('Staff updated successfully');
-      setEditingId(null);
-      fetchStaff();
-    } catch (err) {
-      toast.error('Failed to update staff');
-    } finally {
-      setUpdating(false);
+    setUpdating(true);
+    const res = await updateStaff(editingId, editData);
+    setUpdating(false);
+
+    // handleResponse never throws; branch on success [UI-01]
+    if (!res.success) {
+      toast.error(res.message || 'Failed to update staff');
+      return;
     }
+    toast.success('Staff updated successfully');
+    setEditingId(null);
+    fetchStaff();
   };
 
   return (
@@ -207,7 +206,7 @@ const ManageStaff = () => {
                           className={styles.deleteBtn}
                           onClick={() => handleDelete(staff._id)}
                         >
-                          Delete
+                          Deactivate
                         </button>
                       </div>
                     </td>

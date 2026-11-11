@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { getDepartments } from '../../api/admin';
 import styles from './editStaff.module.scss';
 
@@ -13,12 +14,10 @@ const EditStaffModal = ({
 
   useEffect(() => {
     const loadDepartments = async () => {
-      try {
-        const res = await getDepartments();
-        setDepartments(res.data.data);
-      } catch (err) {
-        setError('Failed to load departments');
-      }
+      // handleResponse never throws; setError didn't exist here [UI-01]
+      const res = await getDepartments();
+      if (res.success) setDepartments(res.data?.data || []);
+      else toast.error(res.message || 'Failed to load departments');
     };
 
     loadDepartments();
@@ -59,7 +58,6 @@ const EditStaffModal = ({
               <option value="siwes">SIWES</option>
               <option value="staff">Staff</option>
               <option value="manager">Manager</option>
-              <option value="admin">Admin</option>
             </select>
           </div>
           <div className={styles.formGroup}>
