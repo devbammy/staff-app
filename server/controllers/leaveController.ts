@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import Leave from '../models/Leave.js';
-import { LEAVE_POLICY } from '../config/leavePolicy.js';
+import { getSettings } from '../services/settingsService.js';
 import { addDays, workDateOf } from '../lib/time.js';
 import { reconcileApprovedLeave } from '../services/leaveService.js';
 import { AppError, respondWithError } from '../lib/errors.js';
@@ -18,6 +18,7 @@ export const applyLeave: RequestHandler = async (req, res) => {
 
     // Identity comes from the authenticated session only, never the URL [SEC-03]
     const id = req.staff!.id;
+    const LEAVE_POLICY = (await getSettings()).leave;
 
     if (start > end) {
       return res

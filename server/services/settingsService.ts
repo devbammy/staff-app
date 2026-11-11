@@ -1,0 +1,106 @@
+import type { Request } from 'express';
+import Setting from '../models/Setting.js';
+import { DEFAULT_ORGANIZATION_ID } from '../models/Organization.js';
+import { AppError } from '../lib/errors.js';
+import { recordAudit } from './auditService.js';
+import {
+  attendanceSettingsSchema,
+  leaveSettingsSchema,
+  officeSchema,
+  type Settings,
+  settingsSchema,
+} from '../validation/settingsSchemas.js';
+import { z } from 'zod';
+
+/** Built-in defaults: the values the app ran with before Settings existed. */
+export const DEFAULT_SETTINGS: Settings = {
+  attendance: {
+    clockInOpens: '08:30',
+    lateAfter: '09:15',
+    clockInCloses: '09:30',
+    absentJobAt: '10:00',
+    penalties: { late: 500, absent: 500 },
+  },
+  offices: [{ name: 'Head office', lat: 9.0567, lng: 7.4969, radiusMeters: 1000 }],
+  leave: {
+    backdatableTypes: ['sick leave', 'emergency leave'],
+    maxBackdateDays: 14,
+    maxRequestDays: 120,
+  },
+};
+
+/** 'HH:MM' → { hours, minutes } */
+export const clockTime = (hhmm: string) => {
+  const [hours, minutes] = hhmm.split(':').map(Number);
+  return { hours, minutes };
+};
+
+const CACHE_MS = 30_000;
+let cache: { value: Settings; at: number } | null = null;
+
+/** For tests and after writes. */
+export const resetSettingsCache = (): void => {
+  cache = null;
+};
+
+/** Stored sections merged over defaults; an invalid stored section falls back. */
+const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
+  const pick = <T>(schema: z.ZodType<T>, value: unknown, fallback: T): T => {
+    const r = schema.safeParse(value);
+    return r.success ? r.data : fallback;
+  };
+  return {
+    attendance: pick(
+      attendanceSettingsSchema,
+      stored.attendance,
+      DEFAULT_SETTINGS.attendance,
+    ),
+    offices: pick(z.array(officeSchema).min(1), stored.offices, DEFAULT_SETTINGS.offices),
+    leave: pick(leaveSettingsSchema, stored.leave, DEFAULT_SETTINGS.leave),
+  };
+};
+
+/** Current settings (cached for 30s; writes clear the cache). */
+export const getSettings = async (): Promise<Settings> => {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
+  const doc = await Setting.findOne({ organization: DEFAULT_ORGANIZATION_ID }).lean();
+  const value = merge((doc?.data ?? {}) as Partial<Record<keyof Settings, unknown>>);
+  cache = { value, at: Date.now() };
+  return value;
+};
+
+/**
+ * Replace the sections present in `patch`, validate the merged result, save,
+ * and audit the change.
+ */
+export const updateSettings = async (
+  patch: Partial<Record<keyof Settings, unknown>>,
+  req: Request | null,
+): Promise<Settings> => {
+  const current = await getSettings();
+  const next = { ...current } as Record<string, unknown>;
+  for (const key of ['attendance', 'offices', 'leave'] as const) {
+    if (patch[key] !== undefined) next[key] = patch[key];
+  }
+
+  const parsed = settingsSchema.safeParse(next);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new AppError(`${issue.path.join('.') || 'settings'}: ${issue.message}`);
+  }
+
+  await Setting.updateOne(
+    { organization: DEFAULT_ORGANIZATION_ID },
+    { $set: { data: parsed.data, updatedBy: req?.admin?.email } },
+    { upsert: true },
+  );
+  resetSettingsCache();
+
+  await recordAudit(req, {
+    action: 'settings.update',
+    entity: { type: 'Setting', label: Object.keys(patch).join(', ') },
+    before: current,
+    after: parsed.data,
+  });
+  return parsed.data;
+};

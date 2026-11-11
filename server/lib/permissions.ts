@@ -20,6 +20,8 @@ export const PERMISSIONS = [
   'insights:read',
   'audit:read',
   'settings:manage',
+  // Grant/remove admin roles: super_admin only
+  'roles:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -38,6 +40,7 @@ const HR: Permission[] = [
   'reports:read',
   'insights:read',
   'audit:read',
+  'settings:manage',
 ];
 
 const FINANCE: Permission[] = [

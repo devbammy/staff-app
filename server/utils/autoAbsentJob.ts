@@ -3,7 +3,10 @@ import Attendance from '../models/Attendance.js';
 import Staff from '../models/Staff.js';
 import Leave from '../models/Leave.js';
 import { handleSalaryDeduction } from './salaryDeduction.js';
-import { ATTENDANCE_POLICY, DEDUCTION_REASONS } from '../config/attendancePolicy.js';
+import { DEDUCTION_REASONS } from '../config/attendancePolicy.js';
+import { env } from '../config/env.js';
+import { runOnce } from '../lib/jobs.js';
+import { clockTime, getSettings } from '../services/settingsService.js';
 import {
   LAGOS_TZ,
   isWeekendWorkDate,
@@ -12,13 +15,15 @@ import {
   workDateOf,
 } from '../lib/time.js';
 
+export const AUTO_ABSENT_JOB = 'auto-absent';
+
 /**
  * Staff expected to clock in on a given work date. [BUG-20]
  * Excludes legacy 'admin' rows, terminated staff, and anyone created after
  * that day's clock-in window closed (they never had a chance to clock in).
  */
-export const expectedStaffQuery = (workDate: Date) => {
-  const { hours, minutes } = ATTENDANCE_POLICY.clockInCloses;
+export const expectedStaffQuery = (workDate: Date, clockInCloses: string) => {
+  const { hours, minutes } = clockTime(clockInCloses);
   return {
     role: { $ne: 'admin' },
     status: { $ne: 'terminated' },
@@ -37,10 +42,11 @@ export const runAutoAbsent = async (now = new Date()) => {
 
   if (isWeekendWorkDate(today)) return summary;
 
+  const { attendance: policy } = await getSettings();
   const { start, end } = workDateBounds(today);
 
   const [allStaff, records, leaves] = await Promise.all([
-    Staff.find(expectedStaffQuery(today), '_id name'),
+    Staff.find(expectedStaffQuery(today, policy.clockInCloses), '_id name'),
     Attendance.find(
       { date: { $gte: start, $lte: end } },
       'staff status clockInTime salaryDeducted',
@@ -92,7 +98,7 @@ export const runAutoAbsent = async (now = new Date()) => {
       await handleSalaryDeduction(
         staffId,
         today,
-        ATTENDANCE_POLICY.penalties.absent,
+        policy.penalties.absent,
         DEDUCTION_REASONS.absent,
       );
 
@@ -109,20 +115,42 @@ export const runAutoAbsent = async (now = new Date()) => {
   return summary;
 };
 
-export default function startAutoAbsentJob() {
-  const { hours, minutes } = ATTENDANCE_POLICY.absentJobAt;
+/**
+ * Run today's auto-absent once the configured time has passed, at most once
+ * per day. Called every 10 minutes and on boot, so a run missed while the
+ * free-tier instance slept is caught up as soon as it wakes. [D3]
+ */
+export const autoAbsentTick = async (now = new Date()) => {
+  const today = workDateOf(now);
+  if (isWeekendWorkDate(today))
+    return { ran: false as const, reason: 'weekend' as const };
 
-  // Runs in Lagos time regardless of the server's timezone [BUG-10]
-  cron.schedule(
-    `${minutes} ${hours} * * 1-5`,
-    async () => {
-      try {
-        const summary = await runAutoAbsent();
-        console.log('✅ Auto-absent job completed.', summary);
-      } catch (err) {
-        console.error('❌ Auto-absent job error:', err);
-      }
-    },
-    { timezone: LAGOS_TZ },
+  const { attendance } = await getSettings();
+  const { hours, minutes } = clockTime(attendance.absentJobAt);
+  if (now < lagosTimeOn(today, hours, minutes)) {
+    return { ran: false as const, reason: 'too-early' as const };
+  }
+
+  return runOnce(AUTO_ABSENT_JOB, today.toISOString().slice(0, 10), () =>
+    runAutoAbsent(now),
   );
+};
+
+const tick = async () => {
+  try {
+    const outcome = await autoAbsentTick();
+    if (outcome.ran && !env.isTest) {
+      console.log('✅ Auto-absent job completed.', outcome.result);
+    }
+  } catch (err) {
+    console.error('❌ Auto-absent job error:', err);
+  }
+};
+
+export default function startAutoAbsentJob() {
+  // Every 10 minutes on weekdays, Lagos time; the tick decides whether it's
+  // time and makes sure each day runs once. [BUG-10][D3]
+  cron.schedule('*/10 * * * 1-5', tick, { timezone: LAGOS_TZ });
+  // Catch up immediately on boot (e.g. after the instance slept past 10:00)
+  void tick();
 }

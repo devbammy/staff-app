@@ -13,6 +13,11 @@ import {
 } from '../controllers/adminController.js';
 import { authorize } from '../middleware/auth.js';
 import { listAuditLogs } from '../controllers/auditController.js';
+import {
+  getSettingsHandler,
+  updateSettingsHandler,
+} from '../controllers/settingsController.js';
+import { settingsUpdateSchema } from '../validation/settingsSchemas.js';
 import validate from '../middleware/validate.js';
 import {
   adminRoleSchema,
@@ -42,11 +47,20 @@ router.put(
 router.delete('/delete-staff/:id', authorize('staff:manage'), deleteStaff);
 router.patch(
   '/staff/:id/admin-role',
-  authorize('settings:manage'),
+  authorize('roles:manage'),
   validate(adminRoleSchema),
   setAdminRole,
 );
 router.patch('/reactivate-staff/:id', authorize('staff:manage'), reactivateStaff);
+
+// HR-editable settings: attendance windows, penalties, offices, leave rules
+router.get('/settings', authorize('settings:manage'), getSettingsHandler);
+router.put(
+  '/settings',
+  authorize('settings:manage'),
+  validate(settingsUpdateSchema),
+  updateSettingsHandler,
+);
 
 // Audit log (read-only; entries are append-only)
 router.get('/audit-logs', authorize('audit:read'), listAuditLogs);

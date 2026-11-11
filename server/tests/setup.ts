@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { resetSettingsCache } from '../services/settingsService.js';
 
 // A single-node replica set, so code paths that use transactions [D2] run
 // for real in tests (a standalone server can't run transactions).
@@ -14,6 +15,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  resetSettingsCache();
   const { collections } = mongoose.connection;
   await Promise.all(Object.values(collections).map((c) => c.deleteMany({})));
 });

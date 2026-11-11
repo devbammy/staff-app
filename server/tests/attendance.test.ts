@@ -4,11 +4,12 @@ import app from '../app.js';
 import Attendance from '../models/Attendance.js';
 import Leave from '../models/Leave.js';
 import SalaryHistory from '../models/SalaryHistory.js';
-import { OFFICE_LOCATION } from '../config/location.js';
+import { DEFAULT_SETTINGS } from '../services/settingsService.js';
 import { runAutoAbsent } from '../utils/autoAbsentJob.js';
 import { createStaff, staffCookie } from './helpers.js';
 
-const AT_OFFICE = { lat: OFFICE_LOCATION.lat, lng: OFFICE_LOCATION.lng, accuracy: 10 };
+const HQ = DEFAULT_SETTINGS.offices[0];
+const AT_OFFICE = { lat: HQ.lat, lng: HQ.lng, accuracy: 10 };
 
 // Monday 2030-01-07; Lagos = UTC+1
 const lagos = (hhmm, day = '2030-01-07') => new Date(`${day}T${hhmm}:00+01:00`);

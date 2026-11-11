@@ -3,8 +3,9 @@ import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
-import { OFFICE_LOCATION } from '../config/location.js';
-import { ATTENDANCE_POLICY, DEDUCTION_REASONS } from '../config/attendancePolicy.js';
+import { DEDUCTION_REASONS } from '../config/attendancePolicy.js';
+import { clockTime, getSettings } from '../services/settingsService.js';
+import type { Settings } from '../validation/settingsSchemas.js';
 import { getDistanceInMeters } from '../utils/getDistance.js';
 import {
   LAGOS_TZ,
@@ -16,8 +17,6 @@ import {
   workDateOf,
 } from '../lib/time.js';
 
-const { clockInOpens, lateAfter, clockInCloses } = ATTENDANCE_POLICY;
-
 interface ClockTime {
   hours: number;
   minutes: number;
@@ -28,12 +27,23 @@ const fmt = ({ hours, minutes }: ClockTime) =>
     hours < 12 ? 'AM' : 'PM'
   }`;
 
-/** Today's clock-in window as instants. [BUG-09] */
-const windowFor = (workDate: Date) => ({
-  opens: lagosTimeOn(workDate, clockInOpens.hours, clockInOpens.minutes),
-  late: lagosTimeOn(workDate, lateAfter.hours, lateAfter.minutes),
-  closes: lagosTimeOn(workDate, clockInCloses.hours, clockInCloses.minutes),
+const at = (workDate: Date, hhmm: string) => {
+  const { hours, minutes } = clockTime(hhmm);
+  return lagosTimeOn(workDate, hours, minutes);
+};
+
+/** Today's clock-in window as instants, from HR settings. [BUG-09] */
+const windowFor = (workDate: Date, a: Settings['attendance']) => ({
+  opens: at(workDate, a.clockInOpens),
+  late: at(workDate, a.lateAfter),
+  closes: at(workDate, a.clockInCloses),
 });
+
+/** Nearest configured office and whether the point is inside its geofence. */
+const nearestOffice = (lat: number, lng: number, offices: Settings['offices']) =>
+  offices
+    .map((o) => ({ office: o, distance: getDistanceInMeters(lat, lng, o.lat, o.lng) }))
+    .sort((x, y) => x.distance - y.distance)[0];
 
 interface AttendanceState {
   status?: string | null;
@@ -56,6 +66,7 @@ export const clockIn: RequestHandler = async (req, res) => {
 
     const now = new Date();
     const today = workDateOf(now);
+    const settings = await getSettings();
 
     // 🗓️ Weekend: no clock-in needed
     if (isWeekendWorkDate(today)) {
@@ -82,13 +93,9 @@ export const clockIn: RequestHandler = async (req, res) => {
     }
 
     // 📍 Distance check (client-supplied; see SEC-12)
-    const distance = getDistanceInMeters(
-      lat,
-      lng,
-      OFFICE_LOCATION.lat,
-      OFFICE_LOCATION.lng,
-    );
-    const isLocationValid = distance <= OFFICE_LOCATION.radiusMeters;
+    // Any configured office counts (multi-site) [Phase 2 settings]
+    const { office, distance } = nearestOffice(lat, lng, settings.offices);
+    const isLocationValid = distance <= office.radiusMeters;
 
     if (!isLocationValid) {
       return res.status(403).json({
@@ -99,19 +106,19 @@ export const clockIn: RequestHandler = async (req, res) => {
     }
 
     // ⏰ Time window
-    const window = windowFor(today);
+    const window = windowFor(today, settings.attendance);
 
     if (now < window.opens) {
       return res.status(400).json({
         success: false,
-        message: `Clock-in opens at ${fmt(clockInOpens)}.`,
+        message: `Clock-in opens at ${fmt(clockTime(settings.attendance.clockInOpens))}.`,
       });
     }
 
     if (now >= window.closes) {
       return res.status(400).json({
         success: false,
-        message: `Clock-in closed at ${fmt(clockInCloses)}.`,
+        message: `Clock-in closed at ${fmt(clockTime(settings.attendance.clockInCloses))}.`,
       });
     }
 
@@ -162,7 +169,7 @@ export const clockIn: RequestHandler = async (req, res) => {
       await handleSalaryDeduction(
         staffId,
         today,
-        ATTENDANCE_POLICY.penalties.late,
+        settings.attendance.penalties.late,
         DEDUCTION_REASONS.late,
       );
     }
@@ -250,7 +257,7 @@ export const getTodayAttendance: RequestHandler = async (req, res) => {
     const now = new Date();
     const today = workDateOf(now);
 
-    const window = windowFor(today);
+    const window = windowFor(today, (await getSettings()).attendance);
     const windowInfo = {
       opensAt: window.opens,
       lateAt: window.late,
