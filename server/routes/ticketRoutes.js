@@ -9,13 +9,15 @@ import {
 } from '../controllers/ticketController.js';
 import isStaff from '../middleware/isStaff.js';
 import isAdmin from '../middleware/isAdmin.js';
+import validate from '../middleware/validate.js';
+import { createTicketSchema, replyTicketSchema } from '../validation/miscSchemas.js';
 
 const router = express.Router();
 
 // client/staff routes
-router.post('/create', isStaff, createTicket);
+router.post('/create', isStaff, validate(createTicketSchema), createTicket);
 router.get('/my-tickets', isStaff, getMyTickets);
-router.put('/reply/:ticketId', isStaff, replyTicket);
+router.put('/reply/:ticketId', isStaff, validate(replyTicketSchema), replyTicket);
 router.put('/resolve/:ticketId', isStaff, resolveTicket);
 router.put('/close/:ticketId', isStaff, closeTicket);
 
@@ -23,6 +25,6 @@ router.put('/close/:ticketId', isStaff, closeTicket);
 router.get('/all', isAdmin, getAllTickets);
 // Separate path: the old duplicate PUT /reply/:ticketId was shadowed by the
 // isStaff route above, so admins could never reply [BUG-06]
-router.put('/admin/reply/:ticketId', isAdmin, replyTicket);
+router.put('/admin/reply/:ticketId', isAdmin, validate(replyTicketSchema), replyTicket);
 
 export default router;

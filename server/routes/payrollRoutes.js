@@ -9,12 +9,14 @@ import {
 } from '../controllers/payrollController.js';
 import isAdmin from '../middleware/isAdmin.js';
 import isStaff from '../middleware/isStaff.js';
+import validate from '../middleware/validate.js';
+import { generatePayrollSchema, markPaidSchema } from '../validation/miscSchemas.js';
 
 const router = express.Router();
 
 // Admin
-router.post('/generate', isAdmin, generatePayroll);
-router.put('/:payrollId/pay', isAdmin, markSalaryPaid);
+router.post('/generate', isAdmin, validate(generatePayrollSchema), generatePayroll);
+router.put('/:payrollId/pay', isAdmin, validate(markPaidSchema), markSalaryPaid);
 router.get('/all', isAdmin, getAllPayrolls);
 router.get('/salary-history', isAdmin, getAllSalaryHistory);
 

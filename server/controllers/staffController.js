@@ -1,7 +1,10 @@
 // controllers/staffController.js
 import Staff from '../models/Staff.js';
 import generateToken from '../utils/generateToken.js';
-import { getCookieOptions } from '../utils/cookieUtils.js';
+import {
+  getClearCookieOptions,
+  getCookieOptions,
+} from '../utils/cookieUtils.js';
 
 // Staff login
 export const staffLogin = async (req, res) => {
@@ -112,7 +115,8 @@ export const updateStaffProfile = async (req, res) => {
 };
 
 // Staff logout
+// No auth required: an expired session must still be able to log out
 export const staffLogout = (req, res) => {
-  res.clearCookie('staffToken');
+  res.clearCookie('staffToken', getClearCookieOptions()); // [SEC-09]
   res.status(200).json({ success: true, message: 'Logged out successfully' });
 };

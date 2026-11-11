@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 
@@ -10,6 +11,9 @@ import mongoose from 'mongoose';
 const validate = (schema) => (req, res, next) => {
   const result = schema.safeParse(req.body ?? {});
   if (!result.success) {
+    // Don't leave an already-uploaded temp file behind
+    if (req.file?.path) fs.unlink(req.file.path, () => {});
+
     const details = result.error.issues.map((i) => ({
       field: i.path.join('.'),
       message: i.message,

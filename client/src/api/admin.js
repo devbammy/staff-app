@@ -10,6 +10,11 @@ export const adminLogin = (credentials) => {
   return handleResponse(api.post('/admin/login', credentials));
 };
 
+// Clears the httpOnly adminToken cookie on the server [SEC-08]
+export const adminLogout = () => {
+  return handleResponse(api.post('/admin/logout'));
+};
+
 // ===================== STAFF =====================
 export const registerStaff = (credentials) => {
   return handleResponse(api.post('/admin/create-staff', credentials));

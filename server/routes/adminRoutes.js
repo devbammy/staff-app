@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   adminLogin,
+  adminLogout,
   deleteStaff,
   getAllStaff,
   getDepartmentRecommendations,
@@ -19,6 +20,7 @@ import {
 const router = express.Router();
 
 router.post('/login', adminLogin);
+router.post('/logout', adminLogout);
 router.post('/create-staff', isAdmin, validate(createStaffSchema), registerStaff);
 router.get('/get-all-staff', isAdmin, getAllStaff);
 router.get('/get-staff/:id', isAdmin, getStaffById);

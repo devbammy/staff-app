@@ -19,6 +19,6 @@ router.put(
   validate(updateProfileSchema),
   updateStaffProfile,
 );
-router.post('/logout', isStaff, staffLogout);
+router.post('/logout', staffLogout);
 
 export default router;

@@ -8,7 +8,10 @@ import Staff from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
 import Notification from '../models/Notification.js';
-import { getCookieOptions } from '../utils/cookieUtils.js';
+import {
+  getClearCookieOptions,
+  getCookieOptions,
+} from '../utils/cookieUtils.js';
 
 export const adminLogin = async (req, res) => {
   try {
@@ -22,6 +25,8 @@ export const adminLogin = async (req, res) => {
     }
 
     if (
+      typeof email === 'string' &&
+      typeof password === 'string' &&
       email === process.env.ADMIN_EMAIL &&
       password === process.env.ADMIN_PASSWORD
     ) {
@@ -71,6 +76,13 @@ const publicStaff = (staff) => {
   const data = staff.toObject();
   delete data.password;
   return data;
+};
+
+// Admin logout: the client used to only clear localStorage, leaving the
+// adminToken cookie valid for 24h [SEC-08]
+export const adminLogout = (req, res) => {
+  res.clearCookie('adminToken', getClearCookieOptions());
+  res.status(200).json({ success: true, message: 'Logged out successfully' });
 };
 
 // Register new user (Admin only). Body validated by createStaffSchema [SEC-10]
