@@ -1,3 +1,4 @@
+import type { ClientSession } from 'mongoose';
 import Attendance from '../models/Attendance.js';
 import Payroll from '../models/Payroll.js';
 import SalaryHistory from '../models/SalaryHistory.js';
@@ -39,6 +40,7 @@ export interface LeaveLike {
 export const reconcileApprovedLeave = async (
   leave: LeaveLike,
   now: Date = new Date(),
+  session: ClientSession | null = null,
 ): Promise<ReconciliationSummary> => {
   const summary: ReconciliationSummary = {
     daysConvertedToLeave: 0,
@@ -56,7 +58,9 @@ export const reconcileApprovedLeave = async (
     if (!lockedCache.has(monthKey)) {
       lockedCache.set(
         monthKey,
-        Boolean(await Payroll.exists({ staff: leave.staff, month: monthKey })),
+        Boolean(
+          await Payroll.exists({ staff: leave.staff, month: monthKey }).session(session),
+        ),
       );
     }
     return lockedCache.get(monthKey) ?? false;
@@ -79,6 +83,7 @@ export const reconcileApprovedLeave = async (
         clockInTime: { $exists: false },
       },
       { $set: { status: 'leave', salaryDeducted: false } },
+      { session: session ?? undefined },
     );
     summary.daysConvertedToLeave += converted.modifiedCount;
 
@@ -87,11 +92,11 @@ export const reconcileApprovedLeave = async (
       staff: leave.staff,
       reason: DEDUCTION_REASONS.absent,
       date: { $gte: start, $lte: end },
-    });
+    }).session(session);
     for (const p of penalties) {
       summary.deductionsReversed += 1;
       summary.amountReversed += p.amount || 0;
-      await p.deleteOne();
+      await p.deleteOne({ session });
     }
   }
 

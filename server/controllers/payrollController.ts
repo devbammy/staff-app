@@ -2,9 +2,12 @@ import type { RequestHandler } from 'express';
 import type { PopulatedPerson } from '../types/common.js';
 import Payroll from '../models/Payroll.js';
 import SalaryHistory from '../models/SalaryHistory.js';
-import Staff from '../models/Staff.js';
 import { monthKeyOf, parseMonthKey, workDateOf } from '../lib/time.js';
-import { getMonthDeductions } from '../services/payrollService.js';
+import {
+  generatePayrollForMonth,
+  getMonthDeductions,
+} from '../services/payrollService.js';
+import { respondWithError } from '../lib/errors.js';
 
 const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Check'];
 
@@ -13,67 +16,23 @@ const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Check'];
 export const generatePayroll: RequestHandler = async (req, res) => {
   try {
     const { staffId, month } = req.body;
-
-    if (!parseMonthKey(month)) {
-      return res.status(400).json({
-        success: false,
-        message: 'month must be in YYYY-MM format',
-      });
-    }
-
-    const staff = await Staff.findById(staffId);
-    if (!staff) {
-      return res.status(404).json({ success: false, message: 'Staff not found' });
-    }
-
-    // Check if payroll already exists for this month
-    const existing = await Payroll.exists({ staff: staffId, month });
-    if (existing) {
-      return res.status(400).json({
-        success: false,
-        message: 'Payroll already exists for this month',
-      });
-    }
-
-    const deductions = await getMonthDeductions(staff._id, month);
-    if (!deductions) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'month must be in YYYY-MM format' });
-    }
-    const { total: totalDeductions, items } = deductions;
-    const baseSalary = staff.salary || 0;
-    const netSalary = Math.max(0, baseSalary - totalDeductions);
-
-    const payroll = await Payroll.create({
-      staff: staff._id,
+    const { payroll, staffName, netSalary } = await generatePayrollForMonth(
+      staffId,
       month,
-      baseSalary,
-      totalDeductions,
-      deductionBreakdown: items.map(({ date, reason, amount }) => ({
-        date,
-        reason,
-        amount,
-      })),
-      netSalary,
-      status: 'pending',
-    });
-
+    );
     return res.status(201).json({
       success: true,
-      message: `Payroll generated for ${staff.name}. Net: ₦${netSalary}`,
+      message: `Payroll generated for ${staffName}. Net: ₦${netSalary}`,
       payroll,
     });
   } catch (error) {
     // Unique index race: two generate requests at once
-    if (error.code === 11000) {
-      return res.status(400).json({
-        success: false,
-        message: 'Payroll already exists for this month',
-      });
-    }
-    console.error('❌ Generate payroll error:', error.message);
-    return res.status(500).json({ success: false, message: 'Server error' });
+    return respondWithError(
+      res,
+      error,
+      'Generate payroll',
+      'Payroll already exists for this month',
+    );
   }
 };
 

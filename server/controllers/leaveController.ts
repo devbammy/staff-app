@@ -3,6 +3,8 @@ import Leave from '../models/Leave.js';
 import { LEAVE_POLICY } from '../config/leavePolicy.js';
 import { addDays, workDateOf } from '../lib/time.js';
 import { reconcileApprovedLeave } from '../services/leaveService.js';
+import { AppError, respondWithError } from '../lib/errors.js';
+import { withTransaction } from '../lib/transactions.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -120,28 +122,29 @@ export const updateLeaveStatus: RequestHandler = async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const leave = await Leave.findById(id);
-    if (!leave)
-      return res.status(404).json({ success: false, message: 'Leave not found' });
+    // The decision, attendance changes and penalty reversals commit together
+    // (or not at all). Re-reading inside the transaction also makes two
+    // simultaneous approvals safe: the loser sees it's no longer pending. [D2]
+    const leave = await withTransaction(async (session) => {
+      const doc = await Leave.findById(id).session(session);
+      if (!doc) throw new AppError('Leave not found', 404);
+      if (doc.status !== 'pending') {
+        throw new AppError(`This request was already ${doc.status}`);
+      }
 
-    if (leave.status !== 'pending') {
-      return res.status(400).json({
-        success: false,
-        message: `This request was already ${leave.status}`,
-      });
-    }
+      doc.status = status;
+      // Record who decided [BUG-12]
+      doc.reviewedByEmail = req.admin?.email || null;
+      doc.reviewedAt = new Date();
 
-    leave.status = status;
-    // Record who decided [BUG-12]
-    leave.reviewedByEmail = req.admin?.email || null;
-    leave.reviewedAt = new Date();
+      // Undo absences/penalties already recorded for past leave days [BUG-12]
+      if (status === 'approved') {
+        doc.reconciliation = await reconcileApprovedLeave(doc, new Date(), session);
+      }
 
-    // Undo absences/penalties already recorded for past leave days [BUG-12]
-    if (status === 'approved') {
-      leave.reconciliation = await reconcileApprovedLeave(leave);
-    }
-
-    await leave.save();
+      await doc.save({ session });
+      return doc;
+    });
 
     let message = `Leave ${status}`;
     const r = leave.reconciliation;
@@ -154,7 +157,6 @@ export const updateLeaveStatus: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message, leave });
   } catch (error) {
-    console.error('❌ Update leave status error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
+    respondWithError(res, error, 'Update leave status');
   }
 };
