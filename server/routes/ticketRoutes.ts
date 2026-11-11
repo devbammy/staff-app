@@ -6,11 +6,16 @@ import {
   replyTicket,
   closeTicket,
   resolveTicket,
+  adminSetTicketStatus,
 } from '../controllers/ticketController.js';
 import isStaff from '../middleware/isStaff.js';
 import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
-import { createTicketSchema, replyTicketSchema } from '../validation/miscSchemas.js';
+import {
+  createTicketSchema,
+  replyTicketSchema,
+  ticketStatusSchema,
+} from '../validation/miscSchemas.js';
 
 const router = express.Router();
 
@@ -30,6 +35,12 @@ router.put(
   authorize('tickets:manage'),
   validate(replyTicketSchema),
   replyTicket,
+);
+router.put(
+  '/admin/status/:ticketId',
+  authorize('tickets:manage'),
+  validate(ticketStatusSchema),
+  adminSetTicketStatus,
 );
 
 export default router;

@@ -97,6 +97,23 @@ describe('SEC-05 / BUG-06 tickets', () => {
     expect(saved.messages.at(-1).senderRole).toBe('staff');
   });
 
+  it('lets an admin resolve a ticket (audited); staff cannot use the admin route', async () => {
+    const bob = await createStaff();
+    const ticket = await makeTicket(bob);
+    await request(app)
+      .put(`/api/tickets/admin/status/${ticket._id}`)
+      .set('Cookie', adminCookie())
+      .send({ status: 'resolved' })
+      .expect(200);
+    expect((await Ticket.findById(ticket._id)).status).toBe('resolved');
+
+    const denied = await request(app)
+      .put(`/api/tickets/admin/status/${ticket._id}`)
+      .set('Cookie', staffCookie(bob))
+      .send({ status: 'closed' });
+    expect(denied.status).toBe(403);
+  });
+
   it('lets an admin reply on the admin route', async () => {
     const bob = await createStaff();
     const ticket = await makeTicket(bob);

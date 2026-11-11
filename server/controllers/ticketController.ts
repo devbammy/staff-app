@@ -2,6 +2,7 @@ import type { Request, RequestHandler, Response } from 'express';
 import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import { respondWithError } from '../lib/errors.js';
 import Ticket from '../models/Ticket.js';
+import { recordAudit } from '../services/auditService.js';
 
 // Staff may only act on tickets they created [SEC-05]
 const isTicketOwner = (ticket: { createdBy?: unknown }, req: Request) =>
@@ -148,5 +149,28 @@ export const closeTicket: RequestHandler = async (req, res) => {
       .json({ success: true, message: 'Ticket closed successfully', ticket });
   } catch (err) {
     respondWithError(res, err, 'Error closing ticket');
+  }
+};
+
+// Admin: mark a ticket resolved or closed (tickets:manage)
+export const adminSetTicketStatus: RequestHandler = async (req, res) => {
+  try {
+    const { status } = req.body as { status: 'open' | 'resolved' | 'closed' };
+    const ticket = await Ticket.findById(String(req.params.ticketId));
+    if (!ticket) {
+      return res.status(404).json({ success: false, message: 'Ticket not found' });
+    }
+    const before = ticket.status;
+    ticket.status = status;
+    await ticket.save();
+    await recordAudit(req, {
+      action: 'ticket.status',
+      entity: { type: 'Ticket', id: ticket._id, label: ticket.title },
+      before: { status: before },
+      after: { status },
+    });
+    res.status(200).json({ success: true, message: `Ticket ${status}`, ticket });
+  } catch (err) {
+    respondWithError(res, err, 'Set ticket status');
   }
 };

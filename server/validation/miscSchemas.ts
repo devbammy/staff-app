@@ -42,3 +42,7 @@ export const createReportSchema = z.object({
   department: nonEmpty(100),
   message: nonEmpty(5000),
 });
+
+export const ticketStatusSchema = z.object({
+  status: z.enum(['open', 'resolved', 'closed']),
+});
