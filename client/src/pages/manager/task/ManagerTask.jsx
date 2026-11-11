@@ -38,7 +38,7 @@ const ManagerTask = () => {
       if (res.success) {
         setTasks(res.data.tasks || res.tasks);
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to fetch department tasks');
     } finally {
       setLoading(false);
@@ -52,7 +52,7 @@ const ManagerTask = () => {
       if (res.success) {
         setStaffList(res.members || res.data.members);
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to fetch department members client');
     }
   };
@@ -76,9 +76,11 @@ const ManagerTask = () => {
         fetchTasks();
         setShowCreateModal(false);
         setNewTask({ title: '', description: '', assignedTo: '', dueDate: '' });
+      } else {
+        toast.error(res.message || 'Failed to assign task'); // [UI-01]
       }
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to assign task');
+    } catch {
+      toast.error('Failed to assign task');
     }
   };
 

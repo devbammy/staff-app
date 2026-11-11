@@ -43,13 +43,9 @@ const ManageAttendance = () => {
 
   // === FETCH STAFF ===
   const fetchStaff = async () => {
-    try {
-      const res = await getAllStaff();
-      setStaffList(res?.data.staff || []);
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to fetch staff');
-    }
+    const res = await getAllStaff();
+    if (res.success) setStaffList(res.data?.staff || []);
+    else toast.error(res.message || 'Failed to fetch staff');
   };
 
   useEffect(() => {

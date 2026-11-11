@@ -30,19 +30,20 @@ const ViewTask = ({
   const handleUpdate = async (e) => {
     e.preventDefault();
     setLoading(true);
-    try {
-      const res = await updateTask(showDetailsModal._id, formData);
-      if (res.success) {
-        toast.success('Task updated successfully');
-        setEditing(false);
-        await fetchTasks();
-        setShowDetailsModal(null);
-      }
-    } catch {
-      toast.error('Failed to update task');
-    } finally {
-      setLoading(false);
+    // department is derived by the server from the assignee
+    const { department: _department, ...payload } = formData;
+    const res = await updateTask(showDetailsModal._id, payload);
+    setLoading(false);
+
+    // handleResponse never throws; branch on success [UI-01]
+    if (!res.success) {
+      toast.error(res.message || 'Failed to update task');
+      return;
     }
+    toast.success('Task updated successfully');
+    setEditing(false);
+    await fetchTasks();
+    setShowDetailsModal(null);
   };
 
   return (

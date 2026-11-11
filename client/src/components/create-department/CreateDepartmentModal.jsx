@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { useDepartments } from '../../context/DepartmentContext';
 import { useStaff } from '../../context/StaffContext';
@@ -22,20 +23,22 @@ const CreateDepartmentModal = () => {
   const handleSubmit = async () => {
     if (!name.trim()) return toast.error('Name is required');
 
-    try {
-      setCreating(true);
-      await addDepartment({ name, teamLeadId, memberIds });
+    // handleResponse never throws: the old code always showed success, and
+    // its catch referenced an undefined `err` [UI-01]
+    setCreating(true);
+    const res = await addDepartment({ name, teamLeadId, memberIds });
+    setCreating(false);
 
-      setName('');
-      setTeamLeadId('');
-      setMemberIds([]);
-      setIsOpen(false);
-      toast.success('Department created!');
-    } catch (error) {
-      toast.error(err.message || 'Failed to create department');
-    } finally {
-      setCreating(false);
+    if (!res?.success) {
+      toast.error(res?.message || 'Failed to create department');
+      return;
     }
+
+    setName('');
+    setTeamLeadId('');
+    setMemberIds([]);
+    setIsOpen(false);
+    toast.success('Department created!');
   };
 
   return (

@@ -12,21 +12,19 @@ const CreateNotification = ({ setCreateNotification, onSuccess }) => {
     e.preventDefault();
     setLoading(true);
 
-    try {
-      const res = await sendNotification({ title, message });
-      if (res.success) {
-        toast.success('Announcement broadcasted successfully');
-        setTitle('');
-        setMessage('');
-        onSuccess?.(); // Refresh the list in the background
-        setCreateNotification(false);
-      }
-    } catch (error) {
-      console.log(error);
-      toast.error('Failed to send notification');
-    } finally {
-      setLoading(false);
+    const res = await sendNotification({ title, message });
+    setLoading(false);
+
+    // handleResponse never throws; branch on success [UI-01]
+    if (!res.success) {
+      toast.error(res.message || 'Failed to send notification');
+      return;
     }
+    toast.success('Announcement broadcasted successfully');
+    setTitle('');
+    setMessage('');
+    onSuccess?.(); // Refresh the list in the background
+    setCreateNotification(false);
   };
 
   return (

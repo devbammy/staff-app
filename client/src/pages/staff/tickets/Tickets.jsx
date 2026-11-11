@@ -21,7 +21,7 @@ const Tickets = () => {
       setLoading(true);
       const { success, data } = await getMyTickets();
       if (success) setTickets(data.tickets);
-    } catch (err) {
+    } catch {
       toast.error('Error fetching tickets');
     } finally {
       setLoading(false);
@@ -39,14 +39,16 @@ const Tickets = () => {
 
     try {
       setLoading(true);
-      const { success } = await createTicket(formData);
+      const { success, message } = await createTicket(formData);
       if (success) {
         toast.success('Ticket submitted successfully');
         setShowModal(false);
         setFormData({ title: '', category: '', message: '' });
         fetchTickets();
+      } else {
+        toast.error(message || 'Error creating ticket'); // [UI-01]
       }
-    } catch (err) {
+    } catch {
       toast.error('Error creating ticket');
     } finally {
       setLoading(false);

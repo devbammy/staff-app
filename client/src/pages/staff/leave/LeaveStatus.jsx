@@ -18,7 +18,7 @@ const LeaveStatus = () => {
         } else {
           toast.error(res.message || 'Failed to load records');
         }
-      } catch (error) {
+      } catch {
         toast.error('Failed to fetch leave requests');
       } finally {
         setLoading(false);

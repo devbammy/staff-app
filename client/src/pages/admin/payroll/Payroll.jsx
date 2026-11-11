@@ -27,26 +27,21 @@ const Payroll = () => {
   const [newPayroll, setNewPayroll] = useState({ staffId: "", month: "" });
 
   const fetchPayrolls = async () => {
-    try {
-      const res = await getAllPayrolls();
-      if (res.success) {
-        setPayrolls(res?.data?.payrolls ?? []);
-        setPayrollsCount(res?.data?.count ?? 0);
-      }
-    } catch {
-      toast.error("Error fetching payrolls");
-    } finally {
-      setLoading(false);
+    // handleResponse never throws; branch on success [UI-01]
+    const res = await getAllPayrolls();
+    if (res.success) {
+      setPayrolls(res?.data?.payrolls ?? []);
+      setPayrollsCount(res?.data?.count ?? 0);
+    } else {
+      toast.error(res.message || "Error fetching payrolls");
     }
+    setLoading(false);
   };
 
   const fetchStaff = async () => {
-    try {
-      const res = await getAllStaff();
-      if (res.success) setStaffList(res.data.staff);
-    } catch {
-      toast.error("Failed to load staff list");
-    }
+    const res = await getAllStaff();
+    if (res.success) setStaffList(res.data.staff);
+    else toast.error(res.message || "Failed to load staff list");
   };
 
   useEffect(() => {
@@ -58,20 +53,19 @@ const Payroll = () => {
     e.preventDefault();
     if (!newPayroll.staffId || !newPayroll.month)
       return toast.error("Required fields missing");
-    try {
-      setGenerating(true);
-      const res = await generatePayroll(newPayroll.staffId, newPayroll.month);
-      if (res.success) {
-        toast.success("Payroll generated");
-        await fetchPayrolls();
-        setShowModal(false);
-        setNewPayroll({ staffId: "", month: "" });
-      }
-    } catch (error) {
-      toast.error("Error generating payroll");
-    } finally {
-      setGenerating(false);
+    setGenerating(true);
+    const res = await generatePayroll(newPayroll.staffId, newPayroll.month);
+    setGenerating(false);
+
+    // e.g. "Payroll already exists for this month" used to fail silently
+    if (!res.success) {
+      toast.error(res.message || "Error generating payroll");
+      return;
     }
+    toast.success(res.message || "Payroll generated");
+    await fetchPayrolls();
+    setShowModal(false);
+    setNewPayroll({ staffId: "", month: "" });
   };
 
   const handleMarkPaid = async (id) => {
@@ -79,15 +73,13 @@ const Payroll = () => {
       if (!window.confirm("Mark this salary as paid?")) return;
     }
 
-    try {
-      const res = await markSalaryPaid(id);
-      if (res.success) {
-        toast.success("Salary updated to Paid");
-        fetchPayrolls();
-      }
-    } catch {
-      toast.error("Failed to update payment status");
+    const res = await markSalaryPaid(id);
+    if (!res.success) {
+      toast.error(res.message || "Failed to update payment status");
+      return;
     }
+    toast.success("Salary updated to Paid");
+    fetchPayrolls();
   };
 
   const pendingPayments =

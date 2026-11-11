@@ -23,7 +23,7 @@ const Reports = () => {
         setReports(data.reports);
         setFiltered(data.reports);
       } else toast.error(message || 'Failed to fetch reports');
-    } catch (err) {
+    } catch {
       toast.error('Error fetching reports');
     } finally {
       setLoading(false);

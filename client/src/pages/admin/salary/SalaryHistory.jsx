@@ -40,7 +40,7 @@ const SalaryHistory = () => {
 
         setRecords(res?.data?.records || []);
         setFiltered(res?.data?.records || []);
-      } catch (err) {
+      } catch {
         toast.error("Error loading salary records");
       } finally {
         setLoading(false);

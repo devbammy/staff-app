@@ -17,7 +17,7 @@ const MyReports = () => {
       const { success, data, message } = await getMyReports();
       if (success) setReports(data.reports);
       else toast.error(message || 'Failed to fetch reports');
-    } catch (err) {
+    } catch {
       toast.error('Error fetching reports');
     } finally {
       setLoading(false);

@@ -1,11 +1,9 @@
-import { useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { assets } from '../assets';
 import styles from './comps.module.scss';
 
 const AdminHeader = () => {
   const { logout } = useAdminAuth();
-  const nav = useNavigate();
   const hour = new Date().getHours();
 
   const greeting =

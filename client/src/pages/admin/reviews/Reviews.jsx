@@ -54,6 +54,9 @@ const Reviews = () => {
         loadReviews();
         setShowModal(false);
         setNewReview({ staffId: '', rating: '', comments: '', period: '' });
+      } else {
+        // e.g. duplicate review for the period [UI-01]
+        toast.error(res.message || 'Error adding review');
       }
     } catch {
       toast.error('Error adding review');

@@ -25,7 +25,7 @@ const MyAttendance = () => {
         );
         setAttendances(sorted);
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to sync attendance logs');
     } finally {
       setLoading(false);

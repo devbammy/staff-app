@@ -70,7 +70,7 @@ const StaffHeader = () => {
     try {
       const data = await getTodayAttendance();
       setAttendance(data?.data || null);
-    } catch (err) {
+    } catch {
       setAttendance(null);
     }
   };

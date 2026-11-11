@@ -9,14 +9,10 @@ const Recommendations = () => {
 
   useEffect(() => {
     const load = async () => {
-      try {
-        const res = await fetchRecommendations();
-        if (res?.success) setData(res.data.data);
-      } catch (error) {
-        toast.error('Failed to load department insights');
-      } finally {
-        setLoading(false);
-      }
+      const res = await fetchRecommendations();
+      if (res?.success) setData(res.data.data);
+      else toast.error(res?.message || 'Failed to load department insights');
+      setLoading(false);
     };
     load();
   }, []);

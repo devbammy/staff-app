@@ -20,7 +20,7 @@ const MyTasks = () => {
         setTasks(res.data.tasks || []);
         setTaskCount(res.data.count || 0);
       }
-    } catch (error) {
+    } catch {
       toast.error('Error fetching tasks');
     } finally {
       setLoading(false);
@@ -41,8 +41,10 @@ const MyTasks = () => {
         toast.success(status ? `Status updated to ${status}` : 'Comment added');
         fetchTasks();
         if (!status) setComments((prev) => ({ ...prev, [id]: '' }));
+      } else {
+        toast.error(res?.message || 'Update failed'); // [UI-01]
       }
-    } catch (error) {
+    } catch {
       toast.error('Update failed');
     } finally {
       setUpdating(null);

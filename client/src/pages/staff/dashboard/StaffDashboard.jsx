@@ -62,7 +62,7 @@ const StaffDashboard = () => {
         setRecentTasks(taskRes?.data?.tasks?.slice(0, 4) || []);
         setRecentReviews(reviewRes?.data?.reviews?.slice(0, 3) || []);
         setRecentLeaves(leaveRes?.data?.leaves?.slice(0, 4) || []);
-      } catch (error) {
+      } catch {
         toast.error('Failed to sync dashboard data');
       } finally {
         setLoading(false);

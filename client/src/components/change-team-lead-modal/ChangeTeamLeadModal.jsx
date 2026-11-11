@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { useDepartments } from '../../context/DepartmentContext';
 import { useStaff } from '../../context/StaffContext';
@@ -14,7 +15,12 @@ const ChangeTeamLeadModal = ({ department }) => {
 
   const handleSubmit = async () => {
     if (!teamLeadId) return;
-    await changeTeamLead(department._id, teamLeadId);
+    const res = await changeTeamLead(department._id, teamLeadId);
+    if (!res?.success) {
+      toast.error(res?.message || 'Failed to change team lead'); // [UI-01]
+      return;
+    }
+    toast.success('Team lead updated');
     setOpen(false);
   };
 

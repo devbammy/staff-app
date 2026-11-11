@@ -23,7 +23,7 @@ const Notification = () => {
       setLoading(true);
       const { data } = await getNotificationReport();
       if (data.success) setNotifications(data.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to fetch notifications');
     } finally {
       setLoading(false);
@@ -42,16 +42,15 @@ const Notification = () => {
   const deleteNotification = async (id) => {
     if (!window.confirm('Are you sure you want to delete this announcement?'))
       return;
-    try {
-      await deleteNotificationApi(id);
-      toast.success('Notification removed');
-      fetchNotifications();
-    } catch (error) {
-      toast.error('Failed to delete');
+    // handleResponse never throws; this always reported success [UI-01]
+    const res = await deleteNotificationApi(id);
+    if (!res.success) {
+      toast.error(res.message || 'Failed to delete');
+      return;
     }
+    toast.success('Notification removed');
+    fetchNotifications();
   };
-
-  console.log(notifications);
 
   return (
     <div className={styles.notificationPage}>

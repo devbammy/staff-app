@@ -37,8 +37,10 @@ const ManagerNotification = () => {
         toast.success('Notification sent to your department');
         setForm({ title: '', message: '' });
         loadNotifications(); // Refresh list
+      } else {
+        toast.error(res?.message || 'Failed to send notification'); // [UI-01]
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to send notification');
     } finally {
       setIsSubmitting(false);
@@ -53,8 +55,10 @@ const ManagerNotification = () => {
       if (res?.success) {
         toast.success('Notification deleted');
         loadNotifications();
+      } else {
+        toast.error(res?.message || 'Failed to delete notification'); // [UI-01]
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete notification');
     }
   };

@@ -14,18 +14,12 @@ const Leaves = () => {
   const [selectedLeave, setSelectedLeave] = useState(null);
 
   const fetchLeaves = async () => {
-    try {
-      setLoading(true);
-      const res = await getAllLeaves();
+    setLoading(true);
+    const res = await getAllLeaves();
+    setLoading(false);
 
-      if (res.success) {
-        setLeaves(res.data.leaves);
-      }
-    } catch (err) {
-      toast.error("Failed to fetch leaves");
-    } finally {
-      setLoading(false);
-    }
+    if (res.success) setLeaves(res.data.leaves);
+    else toast.error(res.message || "Failed to fetch leaves");
   };
 
   useEffect(() => {

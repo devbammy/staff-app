@@ -39,7 +39,7 @@ const Create = ({ onClose }) => {
       } else {
         toast.error(resMsg || 'Error submitting report');
       }
-    } catch (err) {
+    } catch {
       toast.error('Something went wrong. Please try again.');
     } finally {
       setLoading(false);

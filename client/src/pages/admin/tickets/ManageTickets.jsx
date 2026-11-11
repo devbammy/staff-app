@@ -39,16 +39,21 @@ const ManageTickets = () => {
 
     try {
       setRefreshing(true);
-      const { success, message: msg } = await replyTicketAsAdmin(selected._id, {
-        message: reply,
-        senderRole: 'admin',
-      });
+      // The server decides the sender role [SEC-05]
+      const {
+        success,
+        data,
+        message: msg,
+      } = await replyTicketAsAdmin(selected._id, { message: reply });
       if (success) {
         toast.success(msg);
         setReply('');
+        // Use the server's updated ticket; reading `tickets` here gave the
+        // stale pre-refetch copy, so the new reply didn't show
+        if (data?.ticket) setSelected(data.ticket);
         await fetchTickets();
-        const updated = tickets.find((t) => t._id === selected._id);
-        setSelected(updated);
+      } else {
+        toast.error(msg || 'Error sending reply'); // [UI-01]
       }
     } catch {
       toast.error('Error sending reply');

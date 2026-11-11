@@ -7,7 +7,6 @@ import styles from './reviews.module.scss';
 
 const MyReviews = () => {
   const [reviews, setReviews] = useState([]);
-  const [reviewCount, setReviewCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,9 +15,8 @@ const MyReviews = () => {
         const res = await getMyReviews();
         if (res?.success) {
           setReviews(res.data.reviews || []);
-          setReviewCount(res.data.count);
         }
-      } catch (error) {
+      } catch {
         toast.error('Error fetching reviews');
       } finally {
         setLoading(false);

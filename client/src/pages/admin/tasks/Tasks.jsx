@@ -80,6 +80,8 @@ const Tasks = () => {
           department: '',
           dueDate: '',
         });
+      } else {
+        toast.error(res.message || 'Failed to assign task'); // [UI-01]
       }
     } catch {
       toast.error('Failed to assign task');
@@ -94,6 +96,8 @@ const Tasks = () => {
       if (res.success) {
         setTasks(tasks.filter((task) => task._id !== id));
         toast.success('Task deleted');
+      } else {
+        toast.error(res.message || 'Failed to delete task'); // [UI-01]
       }
     } catch {
       toast.error('Failed to delete task');
@@ -110,6 +114,8 @@ const Tasks = () => {
           tasks.map((t) => (t._id === id ? { ...t, status: newStatus } : t)),
         );
         toast.success('Status updated');
+      } else {
+        toast.error(res.message || 'Failed to update status'); // [UI-01]
       }
     } catch {
       toast.error('Failed to update status');

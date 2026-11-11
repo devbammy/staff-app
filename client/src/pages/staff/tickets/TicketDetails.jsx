@@ -25,7 +25,7 @@ const TicketDetails = () => {
         const found = data?.tickets.find((t) => t._id === id);
         setTicket(found);
       }
-    } catch (err) {
+    } catch {
       toast.error('Error loading ticket');
     } finally {
       setLoading(false);
@@ -46,13 +46,13 @@ const TicketDetails = () => {
 
     try {
       setRefreshing(true);
-      const { success } = await replyTicket(id, {
-        message: reply,
-        senderRole: 'staff',
-      });
+      // The server decides the sender role [SEC-05]
+      const { success, message } = await replyTicket(id, { message: reply });
       if (success) {
         setReply('');
         fetchTicket();
+      } else {
+        toast.error(message || 'Error sending reply'); // [UI-01]
       }
     } catch {
       toast.error('Error sending reply');
@@ -65,10 +65,12 @@ const TicketDetails = () => {
     if (window.confirm('Mark this issue as resolved and close the ticket?')) {
       try {
         setRefreshing(true);
-        const { success } = await closeTicket(id);
+        const { success, message } = await closeTicket(id);
         if (success) {
           toast.success('Ticket closed');
           navigate('/staff/tickets');
+        } else {
+          toast.error(message || 'Error closing ticket'); // [UI-01]
         }
       } catch {
         toast.error('Error closing ticket');

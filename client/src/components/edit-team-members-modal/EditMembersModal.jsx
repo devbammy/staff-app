@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { useState } from 'react';
 import { useDepartments } from '../../context/DepartmentContext';
 import { useStaff } from '../../context/StaffContext';
@@ -19,8 +20,15 @@ const EditMembersModal = ({ department }) => {
     );
   };
 
+  // The server enforces department rules (e.g. a member who leads another
+  // department); show its reason instead of closing silently [UI-01]
   const handleSubmit = async () => {
-    await changeMembers(department?._id, memberIds);
+    const res = await changeMembers(department?._id, memberIds);
+    if (!res?.success) {
+      toast.error(res?.message || 'Failed to update members');
+      return;
+    }
+    toast.success('Members updated');
     setOpen(false);
   };
 
