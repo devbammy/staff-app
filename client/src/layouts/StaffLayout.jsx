@@ -31,7 +31,7 @@ const StaffLayout = () => {
       ],
     },
 
-    ...(staff.role === 'manager'
+    ...(staff?.role === 'manager'
       ? [
           {
             group: 'Team Management',

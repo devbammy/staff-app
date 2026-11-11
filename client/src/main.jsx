@@ -4,21 +4,15 @@ import { Toaster } from 'sonner';
 import { StaffAuthProvider } from './context/StaffAuthContext';
 import './index.css';
 import { AdminAuthProvider } from './context/AdminAuthContext';
-import { DepartmentProvider } from './context/DepartmentContext';
-import { StaffProvider } from './context/StaffContext';
-import { TeamLeadProvider } from './context/ManagerContext';
 
+// Only auth providers are global. Data providers (departments, staff list,
+// team-lead dashboard) are mounted inside their protected routes so they
+// don't fire admin/manager requests for every visitor. [UI-02]
 createRoot(document.getElementById('root')).render(
   <AdminAuthProvider>
-    <DepartmentProvider>
-      <TeamLeadProvider>
-        <StaffAuthProvider>
-          <StaffProvider>
-            <AppRoutes />
-            <Toaster position="top-right" />
-          </StaffProvider>
-        </StaffAuthProvider>
-      </TeamLeadProvider>
-    </DepartmentProvider>
+    <StaffAuthProvider>
+      <AppRoutes />
+      <Toaster position="top-right" />
+    </StaffAuthProvider>
   </AdminAuthProvider>,
 );

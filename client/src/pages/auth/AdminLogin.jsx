@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { assets } from '../../assets';
 import styles from './auth.module.scss';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
   const { login, authLoading } = useAdminAuth();
+  const [searchParams] = useSearchParams();
+
+  // Set by the 401 interceptor in api/axios.js [UI-05]
+  useEffect(() => {
+    if (searchParams.get('expired')) {
+      toast.info('Your session has expired. Please sign in again.');
+    }
+  }, [searchParams]);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: '',

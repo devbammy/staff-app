@@ -1,4 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import { DepartmentProvider } from '../context/DepartmentContext';
+import { StaffProvider } from '../context/StaffContext';
+import { TeamLeadProvider } from '../context/ManagerContext';
 
 import App from '../App';
 import NotFound from '../pages/NotFound';
@@ -57,7 +60,12 @@ const AppRoutes = () => {
           path="/admin"
           element={
             <ProtectedRoute role="admin">
-              <AdminLayout />
+              {/* Admin-only data, fetched only once an admin is signed in [UI-02] */}
+              <DepartmentProvider>
+                <StaffProvider>
+                  <AdminLayout />
+                </StaffProvider>
+              </DepartmentProvider>
             </ProtectedRoute>
           }
         >
@@ -98,9 +106,21 @@ const AppRoutes = () => {
           <Route path="/staff/tickets/:id" element={<TicketDetails />} />
           <Route path="/staff/my-reports" element={<MyReports />} />
           <Route path="/staff/rules" element={<Rules />} />
-          <Route path="manager-dashboard" element={<ManagerDashboard />} />
-          <Route path="team-notifications" element={<ManagerNotification />} />
-          <Route path="team-tasks" element={<ManagerTask />} />
+
+          {/* Team-lead pages: managers only, with their own data provider [UI-02][UI-05] */}
+          <Route
+            element={
+              <ProtectedRoute role="staff" staffRole="manager">
+                <TeamLeadProvider>
+                  <Outlet />
+                </TeamLeadProvider>
+              </ProtectedRoute>
+            }
+          >
+            <Route path="manager-dashboard" element={<ManagerDashboard />} />
+            <Route path="team-notifications" element={<ManagerNotification />} />
+            <Route path="team-tasks" element={<ManagerTask />} />
+          </Route>
         </Route>
 
         {/* 404 */}
