@@ -40,7 +40,7 @@ Named tokens (CSS variables; Tailwind theme maps them). Status colours are **fun
 
 ## Type
 - **Schibsted Grotesk** (variable, self-hosted via Fontsource) is the only family. It's a sturdy newspaper grotesk with real character at large sizes, and stays plain at 14px.
-- **Numbers** (times, naira, counts) always use `tabular-nums`, so columns of money and times line up.
+- **Numbers** (times, naira, counts) use lining figures. Schibsted's tabular figures widen commas and colons, so they are not used; money columns are right-aligned instead.
 - **Scale** (px): 12 / 14 / 16 / 20 / 26 / 34 / 44. UI body is 14 on desktop and 16 on mobile. Line-height 1.5 for body, 1.15 for display.
 - **Weights:** 400 body, 560 labels and buttons, 700 display. Big numbers (today's time, net pay) are set large and light (500), not bold.
 - **Case and characters:** sentence case everywhere. No all-caps labels, no eyebrow labels above headings, and no `→` glyphs on buttons.

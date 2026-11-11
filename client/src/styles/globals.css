@@ -126,9 +126,11 @@
   }
 }
 
-/* Numbers (time, naira, counts) always line up */
+/* Numbers (time, naira, counts). Schibsted Grotesk's tabular figures
+   ('tnum') also widen commas and colons ("₦5 , 084", "09 : 00"), so use
+   lining figures instead; money columns are right-aligned. */
 @utility tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums;
 }
 
 /* Motion: responses to actions, plus the one load moment (ribbon needle) */
