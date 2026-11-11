@@ -8,6 +8,7 @@ import {
   getMonthDeductions,
 } from '../services/payrollService.js';
 import { respondWithError } from '../lib/errors.js';
+import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import { recordAudit } from '../services/auditService.js';
 
 const PAYMENT_METHODS = ['Bank Transfer', 'Cash', 'Check'];
@@ -151,21 +152,34 @@ export const getStaffPayroll: RequestHandler = async (req, res) => {
 // ✅ Get all payrolls (admin overview)
 export const getAllPayrolls: RequestHandler = async (req, res) => {
   try {
-    const payrolls = await Payroll.find()
-      .populate({
-        path: 'staff',
-        select: 'name email department',
-        populate: {
-          path: 'department',
-          select: 'name',
-        },
-      })
-      .sort({ month: -1 });
+    // Optional: ?month=YYYY-MM, ?status=pending|paid, ?page=&limit=
+    const filter: Record<string, unknown> = {};
+    const { month, status } = req.query;
+    if (typeof month === 'string' && parseMonthKey(month)) filter.month = month;
+    if (status === 'pending' || status === 'paid') filter.status = status;
+
+    const pagination = optionalPagination(req.query as Record<string, unknown>);
+    const { items: payrolls, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Payroll.find(filter)
+            .populate({
+              path: 'staff',
+              select: 'name email department',
+              populate: { path: 'department', select: 'name' },
+            })
+            .sort({ month: -1, createdAt: -1 }),
+          pagination,
+        ),
+      () => Payroll.countDocuments(filter),
+    );
 
     return res.status(200).json({
       success: true,
-      count: payrolls.length,
+      count: meta?.total ?? payrolls.length,
       payrolls,
+      ...(meta && { meta }),
     });
   } catch (error) {
     console.error('❌ Get all payrolls error:', error.message);

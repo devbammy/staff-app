@@ -4,6 +4,7 @@ import { LEAVE_POLICY } from '../config/leavePolicy.js';
 import { addDays, workDateOf } from '../lib/time.js';
 import { reconcileApprovedLeave } from '../services/leaveService.js';
 import { AppError, respondWithError } from '../lib/errors.js';
+import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import { withTransaction } from '../lib/transactions.js';
 import { recordAudit } from '../services/auditService.js';
 
@@ -101,15 +102,33 @@ export const getMyLeaves: RequestHandler = async (req, res) => {
 // Admin views all leave requests
 export const getAllLeaves: RequestHandler = async (req, res) => {
   try {
-    const leaves = await Leave.find()
-      .sort({ createdAt: -1 })
-      .populate({
-        path: 'staff',
-        select: 'name email role department',
-        populate: { path: 'department', select: 'name' },
-      });
+    // Optional: ?status=pending|approved|rejected, ?page=&limit=
+    const filter: Record<string, unknown> = {};
+    const { status } = req.query;
+    if (
+      typeof status === 'string' &&
+      ['pending', 'approved', 'rejected'].includes(status)
+    ) {
+      filter.status = status;
+    }
+    const pagination = optionalPagination(req.query as Record<string, unknown>);
+    const { items: leaves, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Leave.find(filter)
+            .sort({ createdAt: -1 })
+            .populate({
+              path: 'staff',
+              select: 'name email role department',
+              populate: { path: 'department', select: 'name' },
+            }),
+          pagination,
+        ),
+      () => Leave.countDocuments(filter),
+    );
 
-    res.status(200).json({ success: true, leaves });
+    res.status(200).json({ success: true, leaves, ...(meta && { meta }) });
   } catch (error) {
     console.error('❌ Get all leaves error:', error.message);
     res.status(500).json({ success: false, message: 'Server error' });

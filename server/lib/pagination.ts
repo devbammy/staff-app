@@ -58,3 +58,27 @@ export const parseSort = (
   const field = desc ? value.slice(1) : value;
   return allowed.includes(field) ? { [field]: desc ? -1 : 1 } : fallback;
 };
+
+/** Apply a pagination (if any) to a Mongoose query. */
+export const applyPage = <Q extends { skip(n: number): Q; limit(n: number): Q }>(
+  query: Q,
+  pagination: Pagination | null,
+): Q => (pagination ? query.skip(pagination.skip).limit(pagination.limit) : query);
+
+/**
+ * Run a paginated (or not) find + count. Returns `meta` only when paginated,
+ * so the response shape is unchanged for clients that don't paginate.
+ */
+export const withMeta = async <T>(
+  pagination: Pagination | null,
+  run: () => Promise<T[]>,
+  count: () => Promise<number>,
+): Promise<{ items: T[]; meta?: PageMeta }> => {
+  if (!pagination) return { items: await run() };
+  const [items, total] = await Promise.all([run(), count()]);
+  return { items, meta: pageMeta(total, pagination) };
+};
+
+/** Escape user input for a case-insensitive "contains" regex search. */
+export const containsRegex = (value: string) =>
+  new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');

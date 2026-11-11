@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import type { PopulatedPerson } from '../types/common.js';
 import Task from '../models/Task.js';
 import Staff from '../models/Staff.js';
@@ -62,18 +63,28 @@ export const viewTasks: RequestHandler = async (req, res) => {
     if (staffId) filter.assignedTo = String(staffId);
     if (department) filter.department = String(department);
 
-    const tasks = await Task.find(filter)
-      .populate({
-        path: 'assignedTo',
-        select: 'name email department',
-        populate: { path: 'department', select: 'name' },
-      })
-      .sort({ createdAt: -1 });
+    const pagination = optionalPagination(req.query as Record<string, unknown>);
+    const { items: tasks, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Task.find(filter)
+            .populate({
+              path: 'assignedTo',
+              select: 'name email department',
+              populate: { path: 'department', select: 'name' },
+            })
+            .sort({ createdAt: -1 }),
+          pagination,
+        ),
+      () => Task.countDocuments(filter),
+    );
 
     return res.status(200).json({
       success: true,
-      count: tasks.length,
+      count: meta?.total ?? tasks.length,
       tasks,
+      ...(meta && { meta }),
     });
   } catch (error) {
     console.error('❌ View tasks error:', error.message);

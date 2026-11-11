@@ -1,4 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
+import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
+import { respondWithError } from '../lib/errors.js';
 import Ticket from '../models/Ticket.js';
 
 // Staff may only act on tickets they created [SEC-05]
@@ -31,27 +33,34 @@ export const createTicket: RequestHandler = async (req, res) => {
       .status(201)
       .json({ success: true, message: 'Ticket created successfully', ticket });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error creating ticket',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error creating ticket');
   }
 };
 
 // Get all tickets (admin)
 export const getAllTickets: RequestHandler = async (req, res) => {
   try {
-    const tickets = await Ticket.find()
-      .populate('createdBy', 'name email role')
-      .sort({ createdAt: -1 });
-    res.status(200).json({ success: true, tickets });
+    // Optional: ?status=open|resolved|closed, ?page=&limit=
+    const filter: Record<string, unknown> = {};
+    const { status } = req.query;
+    if (typeof status === 'string' && ['open', 'resolved', 'closed'].includes(status)) {
+      filter.status = status;
+    }
+    const pagination = optionalPagination(req.query as Record<string, unknown>);
+    const { items: tickets, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Ticket.find(filter)
+            .populate('createdBy', 'name email role')
+            .sort({ createdAt: -1 }),
+          pagination,
+        ),
+      () => Ticket.countDocuments(filter),
+    );
+    res.status(200).json({ success: true, tickets, ...(meta && { meta }) });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching tickets',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error fetching tickets');
   }
 };
 
@@ -63,11 +72,7 @@ export const getMyTickets: RequestHandler = async (req, res) => {
     });
     res.status(200).json({ success: true, tickets });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching tickets',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error fetching tickets');
   }
 };
 
@@ -97,11 +102,7 @@ export const replyTicket: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Reply added successfully', ticket });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error replying to ticket',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error replying to ticket');
   }
 };
 
@@ -124,11 +125,7 @@ export const resolveTicket: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Ticket marked as resolved', ticket });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error resolving ticket',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error resolving ticket');
   }
 };
 
@@ -150,10 +147,6 @@ export const closeTicket: RequestHandler = async (req, res) => {
       .status(200)
       .json({ success: true, message: 'Ticket closed successfully', ticket });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error closing ticket',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error closing ticket');
   }
 };

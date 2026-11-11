@@ -62,11 +62,7 @@ export const getAllReports: RequestHandler = async (req, res) => {
 
     res.status(200).json({ success: true, reports });
   } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching reports',
-      error: err.message,
-    });
+    respondWithError(res, err, 'Error fetching reports');
   }
 };
 

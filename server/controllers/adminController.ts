@@ -1,5 +1,12 @@
 import type { RequestHandler, Response } from 'express';
 import { respondWithError } from '../lib/errors.js';
+import {
+  applyPage,
+  containsRegex,
+  optionalPagination,
+  parseSort,
+  withMeta,
+} from '../lib/pagination.js';
 import { recordAudit } from '../services/auditService.js';
 import { auditLogin, verifyCredentials } from '../services/authService.js';
 import { env } from '../config/env.js';
@@ -109,14 +116,39 @@ export const getAllStaff: RequestHandler = async (req, res) => {
     if (status === 'terminated') filter.status = 'terminated';
     else if (status !== 'all') filter.status = { $ne: 'terminated' };
 
-    const staff = await Staff.find(filter)
-      .select('-password')
-      .populate('department', 'name');
+    // Optional filters for the new UI: ?q= (name/email), ?department=, ?role=
+    const { q, department, role } = req.query;
+    if (typeof q === 'string' && q.trim()) {
+      const rx = containsRegex(q.trim());
+      filter.$or = [{ name: rx }, { email: rx }];
+    }
+    if (typeof department === 'string' && department) filter.department = department;
+    if (typeof role === 'string' && ['staff', 'manager', 'siwes'].includes(role)) {
+      filter.role = role;
+    }
+
+    const pagination = optionalPagination(req.query as Record<string, unknown>);
+    const sort = parseSort(req.query.sort, ['name', 'createdAt', 'salary', 'email'], {
+      createdAt: -1,
+    });
+    const { items: staff, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Staff.find(filter)
+            .select('-password')
+            .populate('department', 'name')
+            .sort(sort),
+          pagination,
+        ),
+      () => Staff.countDocuments(filter),
+    );
 
     res.status(200).json({
       success: true,
-      count: staff.length,
+      count: meta?.total ?? staff.length,
       staff,
+      ...(meta && { meta }),
     });
   } catch (error) {
     respondWithError(res, error, 'Get all staff');

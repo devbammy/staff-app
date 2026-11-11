@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
@@ -415,14 +416,27 @@ export const getAllAttendances: RequestHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: error });
     }
 
-    const attendances = await Attendance.find(filter)
-      .populate('staff', 'name email department role')
-      .sort({ date: -1 });
+    const pagination = optionalPagination(req.query as Record<string, unknown>, {
+      defaultLimit: 50,
+      maxLimit: 500,
+    });
+    const { items: attendances, meta } = await withMeta(
+      pagination,
+      () =>
+        applyPage(
+          Attendance.find(filter)
+            .populate('staff', 'name email department role')
+            .sort({ date: -1 }),
+          pagination,
+        ),
+      () => Attendance.countDocuments(filter),
+    );
 
     return res.status(200).json({
       success: true,
-      count: attendances.length,
+      count: meta?.total ?? attendances.length,
       attendances,
+      ...(meta && { meta }),
     });
   } catch (error) {
     console.error('❌ Get all attendances error:', error);
