@@ -9,10 +9,19 @@ const taskSchema = new mongoose.Schema(
       ref: 'Staff',
       required: true,
     },
+    // Role of the assigner ('Admin' | 'Manager'). Kept as a string for
+    // backwards compatibility with existing rows.
     assignedBy: {
       type: String,
       enum: ['Admin', 'Manager'],
       required: true,
+    },
+    // The team lead who assigned it (null for admin-assigned and legacy
+    // tasks). [BUG-07][BUG-19]
+    assignedById: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Staff',
+      default: null,
     },
 
     department: {

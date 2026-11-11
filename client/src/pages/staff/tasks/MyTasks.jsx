@@ -81,7 +81,7 @@ const MyTasks = () => {
                   <div className={styles.cardTop}>
                     <div className={styles.titleArea}>
                       <span className={styles.deptBadge}>
-                        Assigned by: {task.assignedBy.name || 'Manager'}
+                        Assigned by: {task.assignedByName || task.assignedBy}
                       </span>
                       <h3>{task.title}</h3>
                       <p>{task.description}</p>

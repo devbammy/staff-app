@@ -17,7 +17,7 @@ export const assignTaskByTeamLead = async (req, res) => {
     }
 
     // Ensure staff belongs to department
-    if (!department.members.includes(assignedTo)) {
+    if (!department.members.some((m) => m.equals(assignedTo))) {
       return res.status(403).json({
         success: false,
         message: 'Cannot assign task outside your department',
@@ -29,6 +29,7 @@ export const assignTaskByTeamLead = async (req, res) => {
       description,
       assignedTo,
       assignedBy: 'Manager',
+      assignedById: teamLeadId, // [BUG-07]
       department: department._id,
       dueDate,
     });
@@ -91,14 +92,28 @@ export const updateTaskByTeamLead = async (req, res) => {
         .status(404)
         .json({ success: false, message: 'Task not found' });
 
-    if (task.assignedBy.toString() !== teamLeadId) {
+    // A team lead may edit any task in the department they lead. The old check
+    // compared the role string 'Manager' to an id and always failed. [BUG-07]
+    const department = await Department.findOne({ teamLead: teamLeadId });
+    if (!department || !task.department?.equals(department._id)) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to modify this task',
       });
     }
 
-    Object.assign(task, req.body);
+    // Body is whitelisted by updateTaskSchema [SEC-10]
+    const { assignedTo, ...fields } = req.body;
+    if (assignedTo) {
+      if (!department.members.some((m) => m.equals(assignedTo))) {
+        return res.status(403).json({
+          success: false,
+          message: 'Cannot assign task outside your department',
+        });
+      }
+      task.assignedTo = assignedTo;
+    }
+    task.set(fields);
     await task.save();
 
     res.status(200).json({

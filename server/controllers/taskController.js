@@ -1,28 +1,33 @@
 import Task from '../models/Task.js';
 import Staff from '../models/Staff.js';
-import Department from '../models/Department.js';
 
-// ✅ Admin: Assign task
+const populateTask = (query) =>
+  query
+    .populate({
+      path: 'assignedTo',
+      select: 'name email department',
+      populate: { path: 'department', select: 'name' },
+    })
+    .populate({ path: 'department', select: 'name' });
+
+// ✅ Admin: Assign task (body validated by createTaskSchema)
 export const assignTask = async (req, res) => {
   try {
-    if (!req.admin) {
-      return res.status(403).json({
-        success: false,
-        message: 'Admin access required',
-      });
-    }
-
     const { title, description, assignedTo, dueDate } = req.body;
 
-    const targetStaff = await Staff.findById(assignedTo).populate(
-      'department',
-      'name',
-    );
+    const targetStaff = await Staff.findById(assignedTo).select('department');
 
     if (!targetStaff) {
-      return res.status(404).json({
+      return res
+        .status(404)
+        .json({ success: false, message: 'Staff not found' });
+    }
+
+    // Tasks belong to a department [BUG-18]
+    if (!targetStaff.department) {
+      return res.status(400).json({
         success: false,
-        message: 'Staff not found',
+        message: 'Assign this staff member to a department before giving them tasks',
       });
     }
 
@@ -31,23 +36,11 @@ export const assignTask = async (req, res) => {
       description,
       assignedTo,
       assignedBy: 'Admin',
-      department: targetStaff.department._id,
+      department: targetStaff.department,
       dueDate,
     });
 
-    const populatedTask = await Task.findById(task._id)
-      .populate({
-        path: 'assignedTo',
-        select: 'name email department',
-        populate: {
-          path: 'department',
-          select: 'name',
-        },
-      })
-      .populate({
-        path: 'department',
-        select: 'name',
-      });
+    const populatedTask = await populateTask(Task.findById(task._id));
 
     return res.status(201).json({
       success: true,
@@ -56,50 +49,24 @@ export const assignTask = async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Assign task error:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Server error',
-    });
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
 // ✅ Admin: View all tasks (filter optional)
 export const viewTasks = async (req, res) => {
   try {
-    let filter = {};
-
-    // ================= ADMIN =================
-    if (req.admin) {
-      const { status, staffId, department } = req.query;
-      if (status) filter.status = status;
-      if (staffId) filter.assignedTo = staffId;
-      if (department) filter.department = department;
-    }
-
-    // ================= TEAM LEAD =================
-    if (req.staff && req.staff.role === 'manager') {
-      const department = await Department.findOne({
-        teamLead: req.staff.id,
-      });
-
-      if (!department) {
-        return res.status(403).json({
-          success: false,
-          message: 'You are not assigned as a team lead',
-        });
-      }
-
-      filter.department = department._id;
-    }
+    const filter = {};
+    const { status, staffId, department } = req.query;
+    if (status) filter.status = String(status);
+    if (staffId) filter.assignedTo = String(staffId);
+    if (department) filter.department = String(department);
 
     const tasks = await Task.find(filter)
       .populate({
         path: 'assignedTo',
         select: 'name email department',
-        populate: {
-          path: 'department',
-          select: 'name',
-        },
+        populate: { path: 'department', select: 'name' },
       })
       .sort({ createdAt: -1 });
 
@@ -110,23 +77,38 @@ export const viewTasks = async (req, res) => {
     });
   } catch (error) {
     console.error('❌ View tasks error:', error.message);
-    return res.status(500).json({
-      success: false,
-      message: 'Server error',
-    });
+    return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
-// ✅ Admin: Update task
+// ✅ Admin: Update task (body whitelisted by updateTaskSchema) [SEC-10]
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const updatedData = req.body;
+    const update = { ...req.body };
 
-    const task = await Task.findByIdAndUpdate(id, updatedData, {
-      new: true,
-      runValidators: true,
-    });
+    // Reassigning moves the task to the new assignee's department
+    if (update.assignedTo) {
+      const target = await Staff.findById(update.assignedTo).select('department');
+      if (!target) {
+        return res
+          .status(404)
+          .json({ success: false, message: 'Staff not found' });
+      }
+      if (!target.department) {
+        return res.status(400).json({
+          success: false,
+          message: 'Assignee has no department',
+        });
+      }
+      update.department = target.department;
+    }
+
+    const task = await Task.findByIdAndUpdate(
+      id,
+      { $set: update },
+      { new: true, runValidators: true },
+    );
     if (!task)
       return res
         .status(404)
@@ -161,28 +143,19 @@ export const deleteTask = async (req, res) => {
 // ✅ Staff: View assigned tasks
 export const viewMyTasks = async (req, res) => {
   try {
-    const staffId = req.staff.id;
-
-    const tasks = await Task.find({ assignedTo: staffId })
-      .populate({
-        path: 'assignedBy',
-        select: 'name email department',
-        populate: {
-          path: 'department',
-          select: 'name',
-        },
-      })
+    const tasks = await Task.find({ assignedTo: req.staff.id })
+      // assignedBy is a role string; the person is assignedById [BUG-19]
+      .populate({ path: 'assignedById', select: 'name' })
+      .populate({ path: 'department', select: 'name' })
       .sort({ createdAt: -1 })
       .lean();
 
-    const formattedTasks = tasks.map((task) => ({
+    const formattedTasks = tasks.map(({ assignedById, ...task }) => ({
       ...task,
-      assignedBy: {
-        _id: task.assignedBy?._id,
-        name: task.assignedBy?.name || 'System Admin',
-        email: task.assignedBy?.email || '',
-        department: task.assignedBy?.department?.name || 'No Department',
-      },
+      assignedById: assignedById?._id ?? null,
+      assignedByName:
+        assignedById?.name ||
+        (task.assignedBy === 'Admin' ? 'Admin' : 'Team Lead'),
     }));
 
     return res.status(200).json({
@@ -196,12 +169,12 @@ export const viewMyTasks = async (req, res) => {
   }
 };
 
-// ✅ Staff: Update task status or add comment
+// ✅ Staff: Update task status or add comment (body: staffTaskUpdateSchema)
 export const updateTaskStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status, comment } = req.body;
-    const staffId = req.staff._id || req.staff.id;
+    const staffId = req.staff.id;
 
     const task = await Task.findById(id);
     if (!task)
@@ -209,27 +182,16 @@ export const updateTaskStatus = async (req, res) => {
         .status(404)
         .json({ success: false, message: 'Task not found' });
 
-    // Security check: Only the assigned staff can update
-    if (task.assignedTo.toString() !== staffId.toString()) {
+    // Only the assignee can update
+    if (task.assignedTo.toString() !== String(staffId)) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this task',
       });
     }
 
-    if (status) {
-      if (['pending', 'in-progress', 'completed'].includes(status)) {
-        task.status = status;
-      } else {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Invalid status value' });
-      }
-    }
-
-    if (comment) {
-      task.comments.push({ text: comment, author: staffId });
-    }
+    if (status) task.status = status;
+    if (comment) task.comments.push({ text: comment, author: staffId });
 
     await task.save();
     return res
