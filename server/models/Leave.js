@@ -27,9 +27,21 @@ const leaveSchema = new mongoose.Schema(
       enum: ['pending', 'approved', 'rejected'],
       default: 'pending',
     },
+    // Legacy: the single env-based admin has no Staff id, so this was always
+    // null. Kept for old rows; new reviews use the fields below. [BUG-12]
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Staff',
+    },
+    reviewedByEmail: { type: String },
+    reviewedAt: { type: Date },
+    // What approval changed in attendance/deductions (audit trail)
+    reconciliation: {
+      _id: false,
+      daysConvertedToLeave: { type: Number, default: 0 },
+      deductionsReversed: { type: Number, default: 0 },
+      amountReversed: { type: Number, default: 0 },
+      lockedMonths: [String],
     },
   },
   { timestamps: true }

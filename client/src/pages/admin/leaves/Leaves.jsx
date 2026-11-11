@@ -34,18 +34,18 @@ const Leaves = () => {
 
   const handleStatusChange = async (id, status) => {
     setUpdating(true);
-    try {
-      const res = await updateLeaveStatus(id, { status });
-      if (res.success) {
-        setSelectedLeave(null);
-        toast.success(`Leave request ${status}`);
-        fetchLeaves();
-      }
-    } catch (err) {
-      toast.error("Failed to update status");
-    } finally {
-      setUpdating(false);
+    const res = await updateLeaveStatus(id, { status });
+    setUpdating(false);
+
+    // handleResponse never throws; branch on success [UI-01]
+    if (!res.success) {
+      toast.error(res.message || "Failed to update status");
+      return;
     }
+    setSelectedLeave(null);
+    // Server message includes any absences/penalties reversed [BUG-12]
+    toast.success(res.message || `Leave request ${status}`, { duration: 8000 });
+    fetchLeaves();
   };
 
   const pendingCount = leaves?.filter((l) => l.status === "pending").length;

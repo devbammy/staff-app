@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { applyForLeave } from '../../../api/staff';
 import StaffHeader from '../../../components/StaffHeader';
+import { toDateKey } from '../../../components/getcurrentWeekDates';
 import styles from './leave.module.scss';
 
 const Leave = () => {
@@ -25,6 +26,16 @@ const Leave = () => {
     }
     return 0;
   }, [formData.startDate, formData.endDate]);
+
+  // Mirrors server LEAVE_POLICY: only sick/emergency leave may be backdated,
+  // up to 14 days. The server is authoritative; this just guides the picker.
+  const minStartDate = useMemo(() => {
+    const d = new Date();
+    if (['sick leave', 'emergency leave'].includes(formData.leaveType)) {
+      d.setDate(d.getDate() - 14);
+    }
+    return toDateKey(d);
+  }, [formData.leaveType]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -88,6 +99,7 @@ const Leave = () => {
                     name="startDate"
                     value={formData.startDate}
                     onChange={handleChange}
+                    min={minStartDate}
                     required
                   />
                 </div>
@@ -98,6 +110,7 @@ const Leave = () => {
                     name="endDate"
                     value={formData.endDate}
                     onChange={handleChange}
+                    min={formData.startDate || minStartDate}
                     required
                   />
                 </div>
