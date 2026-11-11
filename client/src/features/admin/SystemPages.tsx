@@ -1,0 +1,798 @@
+import { useEffect, useState } from 'react';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { ChevronDown, LocateFixed, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Field, Input, Select } from '@/components/ui/field';
+import {
+  EmptyState,
+  ErrorNote,
+  Skeleton,
+  Surface,
+  SurfaceHeader,
+} from '@/components/ui/misc';
+import { FilterBar, PageHeader, Pagination } from '@/components/ui/page';
+import { cn } from '@/lib/cn';
+import { formatDate, formatTime, lagosNow, plural, sentence } from '@/lib/format';
+import type { LeaveType, PageMeta } from '@/lib/types';
+
+// ======================= Insights =======================
+interface DeptInsight {
+  department: string;
+  members: number;
+  stats: {
+    tasks: number;
+    completed: number;
+    pending: number;
+    avgCompletionTimeHours: number;
+    avgNotificationReadRate: number;
+    taskPerMember: number;
+  };
+  recommendations: string[];
+  status: 'healthy' | 'attention' | 'no-data';
+}
+
+export const InsightsPage = () => {
+  const insights = useQuery({
+    queryKey: ['admin', 'insights'],
+    queryFn: async () =>
+      (await api.get<{ data: DeptInsight[] }>('/admin/recommendations')).data,
+  });
+  const reading = useQuery({
+    queryKey: ['admin', 'insights', 'reading'],
+    queryFn: async () =>
+      (
+        await api.get<{
+          data: Array<{
+            departmentId: string;
+            departmentName: string;
+            totalNotifications: number;
+            readRate: number;
+          }>;
+        }>('/notifications/analytics/departments')
+      ).data,
+  });
+  const order = { attention: 0, healthy: 1, 'no-data': 2 };
+
+  return (
+    <>
+      <PageHeader
+        title="Insights"
+        description="How each department is doing on tasks and communication, with suggestions where something needs attention."
+      />
+      {insights.isPending ? (
+        <Skeleton className="h-60 w-full" />
+      ) : insights.isError ? (
+        <ErrorNote error={insights.error} onRetry={() => insights.refetch()} />
+      ) : !insights.data.length ? (
+        <Surface>
+          <EmptyState title="No departments yet">
+            Insights appear once people are grouped into departments.
+          </EmptyState>
+        </Surface>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {[...insights.data]
+            .sort((a, b) => order[a.status] - order[b.status])
+            .map((d) => {
+              const done = d.stats.tasks
+                ? Math.round((d.stats.completed / d.stats.tasks) * 100)
+                : 0;
+              return (
+                <Surface key={d.department}>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+                    <div>
+                      <h2 className="text-lg font-bold">{d.department}</h2>
+                      <p className="text-sm text-muted">
+                        {plural(d.members, 'person', 'people')}
+                      </p>
+                    </div>
+                    <Badge
+                      tone={
+                        d.status === 'attention'
+                          ? 'late'
+                          : d.status === 'healthy'
+                            ? 'ontime'
+                            : 'neutral'
+                      }
+                    >
+                      {d.status === 'attention'
+                        ? 'Needs attention'
+                        : d.status === 'healthy'
+                          ? 'On track'
+                          : 'Not enough data'}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-6 p-5 md:grid-cols-[1fr_1fr]">
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                      <div>
+                        <dt className="text-muted">Tasks done</dt>
+                        <dd className="text-xl font-[500] tabular">
+                          {d.stats.completed}{' '}
+                          <span className="text-sm text-muted">
+                            of {d.stats.tasks} ({done}%)
+                          </span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Tasks per person</dt>
+                        <dd className="text-xl font-[500] tabular">
+                          {d.stats.taskPerMember}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Average time to finish</dt>
+                        <dd className="text-xl font-[500] tabular">
+                          {d.stats.avgCompletionTimeHours
+                            ? `${Math.round((d.stats.avgCompletionTimeHours / 24) * 10) / 10} days`
+                            : '—'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted">Team notices read</dt>
+                        <dd className="text-xl font-[500] tabular">
+                          {d.stats.avgNotificationReadRate}%
+                        </dd>
+                      </div>
+                    </dl>
+                    {d.recommendations.length ? (
+                      <ul className="flex flex-col gap-2 text-sm">
+                        {d.recommendations.map((r) => (
+                          <li key={r} className="rounded-control bg-surface-2 px-3 py-2">
+                            {r}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </Surface>
+              );
+            })}
+        </div>
+      )}
+
+      {reading.data?.length ? (
+        <Surface className="mt-6" aria-labelledby="reading">
+          <SurfaceHeader id="reading" title="Announcements read, by department">
+            Share of company and team notices opened by people in each department.
+          </SurfaceHeader>
+          <ul className="flex flex-col gap-3 p-5">
+            {reading.data.map((r) => (
+              <li
+                key={r.departmentId}
+                className="grid grid-cols-[minmax(0,10rem)_1fr_3rem] items-center gap-3 text-sm"
+              >
+                <span className="truncate">{r.departmentName}</span>
+                <span
+                  className="h-2 overflow-hidden rounded-full bg-ink/[0.07]"
+                  aria-hidden
+                >
+                  <span
+                    className="block h-full bg-adire"
+                    style={{ width: `${r.readRate}%` }}
+                  />
+                </span>
+                <span className="text-right tabular">{r.readRate}%</span>
+              </li>
+            ))}
+          </ul>
+        </Surface>
+      ) : null}
+    </>
+  );
+};
+
+// ======================= Audit log =======================
+interface AuditEntry {
+  _id: string;
+  action: string;
+  actor: { type: 'admin' | 'staff' | 'system'; email?: string; name?: string };
+  entity: { type: string; label?: string };
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  meta?: Record<string, unknown> | null;
+  ip?: string;
+  createdAt: string;
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  'staff.create': 'Added a person',
+  'staff.update': 'Changed a person’s details',
+  'staff.deactivate': 'Deactivated a person',
+  'staff.reactivate': 'Reactivated a person',
+  'staff.admin_role': 'Changed admin access',
+  'department.create': 'Created a department',
+  'department.team_lead': 'Changed a team lead',
+  'department.members': 'Changed department members',
+  'payroll.generate': 'Generated payroll',
+  'payroll.mark_paid': 'Marked payroll paid',
+  'leave.approved': 'Approved leave',
+  'leave.rejected': 'Rejected leave',
+  'review.create': 'Wrote a review',
+  'deduction.create': 'Recorded a penalty',
+  'settings.update': 'Changed settings',
+  'ticket.status': 'Changed a ticket’s status',
+  'auth.login': 'Signed in',
+  'auth.login_failed': 'Failed sign-in',
+  'auth.lockout': 'Account locked',
+  'auth.password_changed': 'Changed password',
+  'auth.password_reset': 'Reset password by email',
+};
+
+const AREAS = [
+  ['', 'Everything'],
+  ['staff.', 'People'],
+  ['department.', 'Departments'],
+  ['payroll.', 'Payroll'],
+  ['deduction.', 'Penalties'],
+  ['leave.', 'Leave'],
+  ['settings.', 'Settings'],
+  ['auth.', 'Sign-ins and passwords'],
+] as const;
+
+const show = (v: unknown) =>
+  v === null || v === undefined || v === ''
+    ? '—'
+    : typeof v === 'object'
+      ? JSON.stringify(v)
+      : String(v);
+
+const ChangeTable = ({
+  before,
+  after,
+}: {
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+}) => {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
+  if (!keys.length)
+    return <p className="text-sm text-muted">No field changes recorded.</p>;
+  return (
+    <table className="w-full table-fixed text-left text-sm">
+      <thead>
+        <tr className="text-xs text-muted">
+          <th scope="col" className="w-1/4 py-1 font-[560]">
+            Field
+          </th>
+          <th scope="col" className="py-1 font-[560]">
+            Before
+          </th>
+          <th scope="col" className="py-1 font-[560]">
+            After
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-line">
+        {keys.map((k) => (
+          <tr key={k}>
+            <td className="py-1.5 pr-2 align-top text-muted">{k}</td>
+            <td className="break-all py-1.5 pr-2 align-top">{show(before?.[k])}</td>
+            <td className="break-all py-1.5 align-top font-[560]">{show(after?.[k])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+};
+
+export const AuditLogPage = () => {
+  const [action, setAction] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const list = useQuery({
+    queryKey: ['admin', 'audit', action, from, to, page],
+    queryFn: () =>
+      api.get<{ entries: AuditEntry[]; meta: PageMeta }>('/admin/audit-logs', {
+        action: action || undefined,
+        from: from || undefined,
+        to: to || undefined,
+        page,
+        limit: 50,
+      }),
+    placeholderData: keepPreviousData,
+  });
+  const reset =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => (set(v), setPage(1));
+
+  return (
+    <>
+      <PageHeader
+        title="Audit log"
+        description="Who changed what, and when. Entries can’t be edited or deleted."
+      />
+      <FilterBar>
+        <Field label="Area">
+          {(p) => (
+            <Select
+              {...p}
+              value={action}
+              onChange={(e) => reset(setAction)(e.target.value)}
+              className="w-56"
+            >
+              {AREAS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="From">
+          {(p) => (
+            <Input
+              {...p}
+              type="date"
+              value={from}
+              max={to || lagosNow().dateKey}
+              onChange={(e) => reset(setFrom)(e.target.value)}
+              className="w-44"
+            />
+          )}
+        </Field>
+        <Field label="To">
+          {(p) => (
+            <Input
+              {...p}
+              type="date"
+              value={to}
+              min={from}
+              max={lagosNow().dateKey}
+              onChange={(e) => reset(setTo)(e.target.value)}
+              className="w-44"
+            />
+          )}
+        </Field>
+      </FilterBar>
+      <Surface>
+        {list.isPending ? (
+          <div className="p-5">
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : list.isError ? (
+          <ErrorNote error={list.error} onRetry={() => list.refetch()} />
+        ) : !list.data.entries.length ? (
+          <EmptyState title="No entries for these filters" />
+        ) : (
+          <>
+            <ul className="divide-y divide-line">
+              {list.data.entries.map((e) => {
+                const expanded = open === e._id;
+                const actor =
+                  e.actor.type === 'system'
+                    ? 'System'
+                    : (e.actor.name ??
+                      e.actor.email ??
+                      (e.actor.type === 'admin' ? 'Admin' : 'Staff'));
+                return (
+                  <li key={e._id}>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() => setOpen(expanded ? null : e._id)}
+                      className="flex w-full items-start gap-3 px-5 py-3 text-left hover:bg-surface-2"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            'block',
+                            e.action === 'auth.login_failed' ||
+                              e.action === 'auth.lockout'
+                              ? 'text-absent'
+                              : '',
+                          )}
+                        >
+                          <span className="font-[560]">{actor}</span>{' '}
+                          {(ACTION_LABEL[e.action] ?? e.action).toLowerCase()}
+                          {e.entity.label ? (
+                            <span className="text-muted">: {e.entity.label}</span>
+                          ) : null}
+                        </span>
+                        <span className="text-sm text-muted tabular">
+                          {formatDate(e.createdAt)} at {formatTime(e.createdAt)}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          'mt-1 size-4 shrink-0 text-muted transition-transform',
+                          expanded && 'rotate-180',
+                        )}
+                        aria-hidden
+                      />
+                    </button>
+                    {expanded ? (
+                      <div className="flex flex-col gap-3 bg-surface-2 px-5 py-4">
+                        <ChangeTable before={e.before} after={e.after} />
+                        {e.meta ? (
+                          <p className="break-all text-xs text-muted">
+                            Details: {show(e.meta)}
+                          </p>
+                        ) : null}
+                        <p className="text-xs text-muted">
+                          {e.actor.email ? `${e.actor.email}, ` : ''}
+                          {e.ip ? `from ${e.ip}` : ''}
+                        </p>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination meta={list.data.meta} onPage={setPage} />
+          </>
+        )}
+      </Surface>
+    </>
+  );
+};
+
+// ======================= Settings =======================
+interface Office {
+  name: string;
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+}
+interface Settings {
+  attendance: {
+    clockInOpens: string;
+    lateAfter: string;
+    clockInCloses: string;
+    absentJobAt: string;
+    penalties: { late: number; absent: number };
+  };
+  offices: Office[];
+  leave: {
+    backdatableTypes: LeaveType[];
+    maxBackdateDays: number;
+    maxRequestDays: number;
+  };
+}
+
+const LEAVE_TYPES: LeaveType[] = [
+  'annual leave',
+  'sick leave',
+  'casual leave',
+  'emergency leave',
+  'unpaid leave',
+];
+
+const useSaveSection = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<Settings>) =>
+      api.put<{ settings: Settings }>('/admin/settings', patch),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'settings'] });
+      qc.invalidateQueries({ queryKey: ['attendance'] });
+      toast.success('Settings saved');
+    },
+    onError: (e) => toast.error(e.message, { duration: 8000 }),
+  });
+};
+
+const AttendanceSection = ({ value }: { value: Settings['attendance'] }) => {
+  const save = useSaveSection();
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const set = (k: keyof Settings['attendance'], x: string) =>
+    setV((s) => ({ ...s, [k]: x }));
+  return (
+    <Surface aria-labelledby="s-att">
+      <SurfaceHeader id="s-att" title="Clock-in and penalties">
+        Times are West Africa Time. Changes apply from the next clock-in.
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {(
+            [
+              ['clockInOpens', 'Clock-in opens'],
+              ['lateAfter', 'Late from'],
+              ['clockInCloses', 'Clock-in closes'],
+              ['absentJobAt', 'Absences recorded at'],
+            ] as const
+          ).map(([k, label]) => (
+            <Field key={k} label={label}>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="time"
+                  value={v[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Late penalty (₦)">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                step={100}
+                value={v.penalties.late}
+                onChange={(e) =>
+                  setV((s) => ({
+                    ...s,
+                    penalties: { ...s.penalties, late: Number(e.target.value) },
+                  }))
+                }
+              />
+            )}
+          </Field>
+          <Field label="Absence penalty (₦)">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                step={100}
+                value={v.penalties.absent}
+                onChange={(e) =>
+                  setV((s) => ({
+                    ...s,
+                    penalties: { ...s.penalties, absent: Number(e.target.value) },
+                  }))
+                }
+              />
+            )}
+          </Field>
+        </div>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ attendance: v })}
+        >
+          Save clock-in rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
+
+const OfficesSection = ({ value }: { value: Office[] }) => {
+  const save = useSaveSection();
+  const [offices, setOffices] = useState(value);
+  const [locating, setLocating] = useState<number | null>(null);
+  useEffect(() => setOffices(value), [value]);
+  const update = (i: number, patch: Partial<Office>) =>
+    setOffices((os) => os.map((o, j) => (j === i ? { ...o, ...patch } : o)));
+  const locate = (i: number) => {
+    setLocating(i);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        update(i, {
+          lat: Number(coords.latitude.toFixed(6)),
+          lng: Number(coords.longitude.toFixed(6)),
+        });
+        setLocating(null);
+        toast.success(
+          `Location set (accurate to about ${Math.round(coords.accuracy)} m)`,
+        );
+      },
+      () => {
+        setLocating(null);
+        toast.error(
+          "Your location couldn't be read. Allow location access, or type the coordinates.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
+  };
+
+  return (
+    <Surface aria-labelledby="s-off">
+      <SurfaceHeader id="s-off" title="Office locations">
+        Staff can clock in within the radius of any office. Stand in the office and use
+        your location to set it.
+      </SurfaceHeader>
+      <ul className="divide-y divide-line">
+        {offices.map((o, i) => (
+          <li
+            key={i}
+            className="grid gap-3 p-5 sm:grid-cols-[1.4fr_1fr_1fr_0.8fr_auto] sm:items-end"
+          >
+            <Field label="Name">
+              {(p) => (
+                <Input
+                  {...p}
+                  value={o.name}
+                  onChange={(e) => update(i, { name: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Latitude">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  step="0.000001"
+                  value={o.lat}
+                  onChange={(e) => update(i, { lat: Number(e.target.value) })}
+                />
+              )}
+            </Field>
+            <Field label="Longitude">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  step="0.000001"
+                  value={o.lng}
+                  onChange={(e) => update(i, { lng: Number(e.target.value) })}
+                />
+              )}
+            </Field>
+            <Field label="Radius (m)">
+              {(p) => (
+                <Input
+                  {...p}
+                  type="number"
+                  min={50}
+                  step={50}
+                  value={o.radiusMeters}
+                  onChange={(e) => update(i, { radiusMeters: Number(e.target.value) })}
+                />
+              )}
+            </Field>
+            <div className="flex gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Use my location for ${o.name || 'this office'}`}
+                loading={locating === i}
+                onClick={() => locate(i)}
+              >
+                {locating === i ? null : <LocateFixed />}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Remove ${o.name || 'this office'}`}
+                disabled={offices.length === 1}
+                onClick={() => setOffices((os) => os.filter((_, j) => j !== i))}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2 border-t border-line p-5">
+        <Button
+          onClick={() =>
+            setOffices((os) => [
+              ...os,
+              { name: `Office ${os.length + 1}`, lat: 0, lng: 0, radiusMeters: 500 },
+            ])
+          }
+        >
+          <Plus />
+          Add office
+        </Button>
+        <Button
+          variant="primary"
+          loading={save.isPending}
+          onClick={() => save.mutate({ offices })}
+        >
+          Save offices
+        </Button>
+      </div>
+    </Surface>
+  );
+};
+
+const LeaveSection = ({ value }: { value: Settings['leave'] }) => {
+  const save = useSaveSection();
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const toggle = (t: LeaveType) =>
+    setV((s) => ({
+      ...s,
+      backdatableTypes: s.backdatableTypes.includes(t)
+        ? s.backdatableTypes.filter((x) => x !== t)
+        : [...s.backdatableTypes, t],
+    }));
+  return (
+    <Surface aria-labelledby="s-leave">
+      <SurfaceHeader id="s-leave" title="Leave rules" />
+      <div className="flex flex-col gap-5 p-5">
+        <fieldset>
+          <legend className="mb-2 text-sm font-[560]">
+            Can be requested after the fact
+          </legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {LEAVE_TYPES.map((t) => (
+              <label key={t} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--adire)]"
+                  checked={v.backdatableTypes.includes(t)}
+                  onChange={() => toggle(t)}
+                />
+                {sentence(t)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Up to how many days back">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                max={90}
+                value={v.maxBackdateDays}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, maxBackdateDays: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+          <Field label="Longest single request (days)">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={1}
+                max={365}
+                value={v.maxRequestDays}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, maxRequestDays: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+        </div>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ leave: v })}
+        >
+          Save leave rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
+
+export const SettingsPage = () => {
+  const settings = useQuery({
+    queryKey: ['admin', 'settings'],
+    queryFn: async () =>
+      (await api.get<{ settings: Settings }>('/admin/settings')).settings,
+  });
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        description="Company rules the system applies automatically. Every change is recorded in the audit log."
+      />
+      {settings.isPending ? (
+        <Skeleton className="h-80 w-full" />
+      ) : settings.isError ? (
+        <ErrorNote error={settings.error} onRetry={() => settings.refetch()} />
+      ) : (
+        <div className="flex flex-col gap-6">
+          <AttendanceSection value={settings.data.attendance} />
+          <OfficesSection value={settings.data.offices} />
+          <LeaveSection value={settings.data.leave} />
+        </div>
+      )}
+    </>
+  );
+};

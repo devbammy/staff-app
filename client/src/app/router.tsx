@@ -18,9 +18,6 @@ const TodayPage = lazy(() =>
 const OverviewPage = lazy(() =>
   import('@/features/admin/OverviewPage').then((m) => ({ default: m.OverviewPage })),
 );
-const Placeholder = lazy(() =>
-  import('./Placeholder').then((m) => ({ default: m.Placeholder })),
-);
 
 const PageFallback = () => (
   <div className="flex flex-col gap-4" aria-busy>
@@ -71,11 +68,6 @@ const page = <M extends Record<string, unknown>>(
 };
 
 const perm = (p: Permission) => (s: Session) => can(s, p);
-const soon = (title: string) => (
-  <Lazy>
-    <Placeholder title={title} />
-  </Lazy>
-);
 
 export const router = createBrowserRouter([
   { path: '/login', element: <SignInPage /> },
@@ -272,41 +264,103 @@ export const router = createBrowserRouter([
               },
               {
                 element: <Gate allow={perm('reviews:manage')} />,
-                children: [{ path: '/admin/reviews', element: soon('Reviews') }],
+                children: [
+                  {
+                    path: '/admin/reviews',
+                    element: page(
+                      () => import('@/features/admin/WorkPages'),
+                      'ReviewsAdminPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('tasks:manage')} />,
-                children: [{ path: '/admin/tasks', element: soon('Tasks') }],
+                children: [
+                  {
+                    path: '/admin/tasks',
+                    element: page(
+                      () => import('@/features/admin/WorkPages'),
+                      'TasksAdminPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('tickets:manage')} />,
-                children: [{ path: '/admin/manage-tickets', element: soon('Help desk') }],
+                children: [
+                  {
+                    path: '/admin/manage-tickets',
+                    element: page(
+                      () => import('@/features/admin/WorkPages'),
+                      'HelpDeskAdminPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('announcements:manage')} />,
                 children: [
-                  { path: '/admin/notification', element: soon('Announcements') },
+                  {
+                    path: '/admin/notification',
+                    element: page(
+                      () => import('@/features/admin/WorkPages'),
+                      'AnnouncementsAdminPage',
+                    ),
+                  },
                 ],
               },
               {
                 element: <Gate allow={perm('reports:read')} />,
-                children: [{ path: '/admin/manage-reports', element: soon('Reports') }],
+                children: [
+                  {
+                    path: '/admin/manage-reports',
+                    element: page(
+                      () => import('@/features/admin/WorkPages'),
+                      'ReportsAdminPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('insights:read')} />,
-                children: [{ path: '/admin/recommendations', element: soon('Insights') }],
+                children: [
+                  {
+                    path: '/admin/recommendations',
+                    element: page(
+                      () => import('@/features/admin/SystemPages'),
+                      'InsightsPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('audit:read')} />,
-                children: [{ path: '/admin/audit-log', element: soon('Audit log') }],
+                children: [
+                  {
+                    path: '/admin/audit-log',
+                    element: page(
+                      () => import('@/features/admin/SystemPages'),
+                      'AuditLogPage',
+                    ),
+                  },
+                ],
               },
               {
                 element: <Gate allow={perm('settings:manage')} />,
-                children: [{ path: '/admin/settings', element: soon('Settings') }],
+                children: [
+                  {
+                    path: '/admin/settings',
+                    element: page(
+                      () => import('@/features/admin/SystemPages'),
+                      'SettingsPage',
+                    ),
+                  },
+                ],
               },
             ],
           },
-          { path: '*', element: soon('Page not found') },
+          { path: '*', element: page(() => import('./NotFound'), 'NotFound') },
         ],
       },
     ],

@@ -27,6 +27,7 @@ export const TaskForm = ({
   task,
   saving,
   onSave,
+  onDelete,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -34,6 +35,8 @@ export const TaskForm = ({
   task?: Task | null;
   saving?: boolean;
   onSave: (values: TaskValues) => void;
+  /** Shown as a secondary danger action when editing */
+  onDelete?: () => void;
 }) => {
   const form = useForm<TaskValues>({ resolver: zodResolver(schema) });
   useEffect(() => {
@@ -54,9 +57,16 @@ export const TaskForm = ({
       <DialogContent
         title={task ? 'Edit task' : 'Assign a task'}
         footer={
-          <Button variant="primary" type="submit" form="task-form" loading={saving}>
-            {task ? 'Save task' : 'Assign task'}
-          </Button>
+          <>
+            {task && onDelete ? (
+              <Button variant="danger" className="sm:mr-auto" onClick={onDelete}>
+                Delete task
+              </Button>
+            ) : null}
+            <Button variant="primary" type="submit" form="task-form" loading={saving}>
+              {task ? 'Save task' : 'Assign task'}
+            </Button>
+          </>
         }
       >
         <form
