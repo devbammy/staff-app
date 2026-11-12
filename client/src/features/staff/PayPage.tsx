@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Printer } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
   EmptyState,
   ErrorNote,
@@ -12,14 +11,9 @@ import {
 } from '@/components/ui/misc';
 import { PageHeader } from '@/components/ui/page';
 import { useSession } from '@/features/auth/session';
-import {
-  formatDate,
-  formatMonthKey,
-  formatNaira,
-  formatWorkDay,
-  lagosNow,
-} from '@/lib/format';
+import { formatMonthKey, formatNaira, formatWorkDay, lagosNow } from '@/lib/format';
 import type { Payroll } from '@/lib/types';
+import { PayslipDialog } from '@/features/payroll/PayslipView';
 import { useMyDeductions, useMyPayrolls } from './hooks';
 
 /** Pay is private: amounts are hidden until the person chooses to show them. */
@@ -38,75 +32,6 @@ const useHidden = () => {
     </Button>
   );
   return { money, toggle };
-};
-
-const Payslip = ({ payroll, onClose }: { payroll: Payroll; onClose: () => void }) => {
-  const { data: session } = useSession();
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        title={`Payslip for ${formatMonthKey(payroll.month)}`}
-        description={session?.user.name}
-        footer={
-          <Button onClick={() => window.print()}>
-            <Printer />
-            Print
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-4 print:text-black">
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-line">
-              <tr>
-                <th scope="row" className="py-2.5 text-left font-normal text-muted">
-                  Base salary
-                </th>
-                <td className="py-2.5 text-right tabular">
-                  {formatNaira(payroll.baseSalary)}
-                </td>
-              </tr>
-              {(payroll.deductionBreakdown ?? []).map((d, i) => (
-                <tr key={i}>
-                  <th scope="row" className="py-2.5 text-left font-normal">
-                    {d.reason}
-                    <span className="block text-xs text-muted">
-                      {formatWorkDay(d.date)}
-                    </span>
-                  </th>
-                  <td className="py-2.5 text-right text-absent tabular">
-                    −{formatNaira(d.amount)}
-                  </td>
-                </tr>
-              ))}
-              {payroll.totalDeductions && !payroll.deductionBreakdown?.length ? (
-                <tr>
-                  <th scope="row" className="py-2.5 text-left font-normal">
-                    Deductions
-                  </th>
-                  <td className="py-2.5 text-right text-absent tabular">
-                    −{formatNaira(payroll.totalDeductions)}
-                  </td>
-                </tr>
-              ) : null}
-              <tr className="text-base">
-                <th scope="row" className="py-3 text-left font-bold">
-                  Net pay
-                </th>
-                <td className="py-3 text-right font-bold tabular">
-                  {formatNaira(payroll.netSalary)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="text-sm text-muted">
-            {payroll.status === 'paid'
-              ? `Paid ${formatDate(payroll.paidAt)}${payroll.paymentMethod && payroll.paymentMethod !== 'N/A' ? ` by ${payroll.paymentMethod.toLowerCase()}` : ''}.`
-              : 'Not paid yet. Finance marks it paid once the transfer is made.'}
-          </p>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
 };
 
 export const PayPage = () => {
@@ -133,22 +58,20 @@ export const PayPage = () => {
         </h2>
         <dl className="flex flex-wrap gap-x-10 gap-y-4">
           <div>
-            <dt className="text-sm text-muted">Base salary</dt>
+            <dt className="text-sm text-muted">Monthly gross</dt>
             <dd className="text-2xl font-[500] tabular">{money(base)}</dd>
           </div>
           <div>
-            <dt className="text-sm text-muted">Deductions so far</dt>
+            <dt className="text-sm text-muted">Penalties so far</dt>
             <dd className="text-2xl font-[500] tabular text-absent">
               {deductions.isPending ? '…' : money(soFar)}
             </dd>
           </div>
-          <div>
-            <dt className="text-sm text-muted">Estimated net pay</dt>
-            <dd className="text-2xl font-[500] tabular">
-              {money(Math.max(0, base - soFar))}
-            </dd>
-          </div>
         </dl>
+        <p className="text-sm text-muted">
+          PAYE, pension and NHF are taken when payroll runs. Your payslip shows the exact
+          figures.
+        </p>
         {deductions.data?.items.length ? (
           <ul className="flex flex-col gap-1 text-sm">
             {deductions.data.items.map((d, i) => (
@@ -205,7 +128,13 @@ export const PayPage = () => {
           </ul>
         )}
       </Surface>
-      {open ? <Payslip payroll={open} onClose={() => setOpen(null)} /> : null}
+      {open ? (
+        <PayslipDialog
+          payroll={open}
+          name={session?.user.name}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </>
   );
 };

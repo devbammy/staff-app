@@ -110,10 +110,11 @@ describe('RBAC permissions', () => {
     expect(list.status).toBe(200);
 
     const payroll = await request(app)
-      .post('/api/payroll/generate')
+      .post('/api/payroll/runs')
       .set('Cookie', session)
-      .send({ staffId: String(target._id), month: '2030-01' });
+      .send({ month: '2025-06' });
     expect(payroll.status).toBe(403);
+    expect(target).toBeTruthy();
     expect(hr).toBeTruthy();
   });
 
@@ -123,10 +124,11 @@ describe('RBAC permissions', () => {
     const session = await sessionFor('fin@test.local');
 
     const payroll = await request(app)
-      .post('/api/payroll/generate')
+      .post('/api/payroll/runs')
       .set('Cookie', session)
-      .send({ staffId: String(target._id), month: '2030-01' });
+      .send({ month: '2025-06' });
     expect(payroll.status).toBe(201);
+    expect(target).toBeTruthy();
 
     const create = await request(app)
       .post('/api/admin/create-staff')

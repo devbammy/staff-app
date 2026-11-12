@@ -56,6 +56,7 @@ import {
 import { PersonForm } from './PersonForm';
 import { ProfileDialog } from './ProfileDialog';
 import { RecordChangeDialog } from './RecordChangeDialog';
+import { StructureCard } from '@/features/payroll/StructureCard';
 
 const none = (label = 'Not recorded') => <span className="text-muted">{label}</span>;
 
@@ -697,6 +698,12 @@ const OverviewTab = ({ person }: { person: Staff }) => {
             />
           </div>
         </Surface>
+        {can(session, 'payroll:read') || can(session, 'staff:manage') ? (
+          <StructureCard
+            staffId={person._id}
+            canEdit={can(session, 'payroll:manage') || can(session, 'staff:manage')}
+          />
+        ) : null}
         {can(session, 'roles:manage') && person.status !== 'terminated' ? (
           <AdminAccess person={person} />
         ) : null}

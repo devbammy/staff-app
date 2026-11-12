@@ -170,6 +170,15 @@ export const updateStaff: RequestHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Department not found' });
     }
     if (fields.manager !== undefined) await assertValidManager(staff._id, fields.manager);
+    // With a salary structure, salary is its total: change it there or with a
+    // dated salary change, so the parts and the total can't drift [3.4]
+    if (fields.salary !== undefined && staff.pay && fields.salary !== staff.salary) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'This person has a salary structure. Change it under Pay, or record a salary change.',
+      });
+    }
 
     const before = { ...staff.toObject(), department: staff.department ?? null };
 

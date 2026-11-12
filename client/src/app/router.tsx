@@ -312,6 +312,10 @@ export const router = createBrowserRouter([
                     ),
                   },
                   {
+                    path: '/admin/payroll/runs/:id',
+                    element: page(() => import('@/features/payroll/RunPage'), 'RunPage'),
+                  },
+                  {
                     path: '/admin/salary-history',
                     element: <Navigate to="/admin/payroll?tab=deductions" replace />,
                   },

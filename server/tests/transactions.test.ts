@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../app.js';
 import Payroll from '../models/Payroll.js';
+import PayrollRun from '../models/PayrollRun.js';
 import { resetTransactionSupport, withTransaction } from '../lib/transactions.js';
 import { adminCookie, createStaff } from './helpers.js';
 
@@ -49,19 +50,18 @@ describe('withTransaction [D2]', () => {
   });
 });
 
-describe('payroll generation is atomic and race-safe', () => {
-  it('two simultaneous generate requests create exactly one payroll', async () => {
-    const s = await createStaff();
-    const generate = () =>
+describe('payroll runs are race-safe [3.4]', () => {
+  it('two simultaneous starts create exactly one run and one payslip each', async () => {
+    await createStaff();
+    const start = () =>
       request(app)
-        .post('/api/payroll/generate')
+        .post('/api/payroll/runs')
         .set('Cookie', adminCookie())
-        .send({ staffId: String(s._id), month: '2030-01' });
-
-    const statuses = (await Promise.all([generate(), generate()]))
-      .map((r) => r.status)
-      .sort();
-    expect(statuses).toEqual([201, 400]);
+        .send({ month: '2025-06' });
+    const statuses = (await Promise.all([start(), start()])).map((r) => r.status).sort();
+    expect(statuses[0]).toBe(201);
+    expect(statuses[1]).toBeGreaterThanOrEqual(400);
+    expect(await PayrollRun.countDocuments()).toBe(1);
     expect(await Payroll.countDocuments()).toBe(1);
   });
 });

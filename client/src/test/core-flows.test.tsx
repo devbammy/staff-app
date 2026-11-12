@@ -12,7 +12,6 @@ import { DayRibbon } from '@/features/attendance/DayRibbon';
 import { SignInPage } from '@/features/auth/pages';
 import { TodayPage } from '@/features/staff/TodayPage';
 import { LeavePage } from '@/features/staff/LeavePage';
-import { PayrollPage } from '@/features/admin/PayrollPage';
 import { render } from '@testing-library/react';
 import { mockApi, renderAt, session } from './utils';
 
@@ -209,66 +208,5 @@ describe('leave request', () => {
       await screen.findByText('End date must be on or after the start date'),
     ).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/leave/apply')).toBe(false);
-  });
-});
-
-describe('payroll (finance)', () => {
-  it('generates payroll for a person who has none this month', async () => {
-    const finance = session({
-      permissions: ['payroll:read', 'payroll:manage', 'staff:read'],
-      isAdmin: true,
-    });
-    let generated = false;
-    const calls = mockApi(({ path, method }) => {
-      if (path === '/auth/me') return { body: { success: true, ...finance } };
-      if (path === '/admin/get-all-staff')
-        return {
-          body: {
-            staff: [
-              {
-                _id: 's1',
-                name: 'Kemi Alabi',
-                email: 'k@x',
-                role: 'staff',
-                salary: 290000,
-                department: { _id: 'd', name: 'Design' },
-              },
-            ],
-          },
-        };
-      if (path === '/payroll/all')
-        return {
-          body: {
-            payrolls: generated
-              ? [
-                  {
-                    _id: 'p1',
-                    staff: { _id: 's1', name: 'Kemi Alabi' },
-                    month: '2030-01',
-                    baseSalary: 290000,
-                    totalDeductions: 1000,
-                    netSalary: 289000,
-                    status: 'pending',
-                  },
-                ]
-              : [],
-          },
-        };
-      if (path === '/payroll/generate' && method === 'POST') {
-        generated = true;
-        return { status: 201, body: { success: true } };
-      }
-      return undefined;
-    });
-    renderAt(<PayrollPage />, { path: '/admin/payroll' });
-    await userEvent
-      .setup()
-      .click(await screen.findByRole('button', { name: 'Generate' }));
-    await waitFor(() =>
-      expect(calls.find((c) => c.path === '/payroll/generate')?.body).toMatchObject({
-        staffId: 's1',
-      }),
-    );
-    expect(await screen.findByRole('button', { name: 'Mark paid' })).toBeInTheDocument();
   });
 });

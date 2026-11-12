@@ -3,6 +3,9 @@ import request from 'supertest';
 import app from '../app.js';
 import AuditLog from '../models/AuditLog.js';
 import Payroll from '../models/Payroll.js';
+import PayrollConfig from '../models/PayrollConfig.js';
+import PayrollRun from '../models/PayrollRun.js';
+import { createRun, submitRun } from '../services/payrollRunService.js';
 import * as auditService from '../services/auditService.js';
 import { diff } from '../services/auditService.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
@@ -47,16 +50,25 @@ describe('audit log', () => {
     expect(JSON.stringify(entry)).not.toMatch(/\$2[aby]\$/); // no bcrypt hash
   });
 
-  it('payroll generation rolls back if its audit record cannot be written', async () => {
-    const s = await createStaff();
+  it('payroll approval rolls back if its audit record cannot be written', async () => {
+    await createStaff({ salary: 100000 });
+    const { listConfigs } = await import('../services/payrollConfigService.js');
+    await listConfigs();
+    await PayrollConfig.updateMany(
+      {},
+      { confirmedAt: new Date(), confirmedBy: { name: 'Test' } },
+    );
+    const run = await createRun(null, '2025-06');
+    await submitRun(null, run._id);
     vi.spyOn(auditService, 'recordAudit').mockRejectedValueOnce(new Error('audit down'));
-    const res = await admin('post', '/api/payroll/generate').send({
-      staffId: String(s._id),
-      month: '2030-01',
-    });
-    expect(res.status).toBe(500);
-    expect(await Payroll.countDocuments()).toBe(0);
-    vi.restoreAllMocks();
+    try {
+      const res = await admin('post', `/api/payroll/runs/${run._id}/approve`);
+      expect(res.status).toBe(500);
+      expect((await PayrollRun.findById(run._id))?.status).toBe('review');
+      expect(await Payroll.countDocuments({ locked: true })).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('records automatic deductions as system actions', async () => {

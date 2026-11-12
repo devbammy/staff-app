@@ -57,7 +57,9 @@ const main = async () => {
   const { default: Notification } = await import('../models/Notification.js');
   const { default: SalaryHistory } = await import('../models/SalaryHistory.js');
   const { ensureDefaultOrganization } = await import('../models/Organization.js');
-  const { generatePayrollForMonth } = await import('../services/payrollService.js');
+  const payrollRuns = await import('../services/payrollRunService.js');
+  const { default: PayrollConfig } = await import('../models/PayrollConfig.js');
+  const { listConfigs } = await import('../services/payrollConfigService.js');
   const time = await import('../lib/time.js');
 
   await ensureDefaultOrganization();
@@ -347,16 +349,59 @@ const main = async () => {
     submittedAt: time.addDays(lastWeek, 5),
   });
 
-  // Payroll for last month (paid) so pay screens have history
+  // Payroll [3.4]: rules confirmed (demo only; a real company's accountant
+  // must check them), a few salary structures, a loan and a bonus; last
+  // month paid and locked, this month left as a draft for the walkthrough
+  await listConfigs();
+  await PayrollConfig.updateOne(
+    { version: 1 },
+    {
+      confirmedAt: new Date(),
+      confirmedBy: { name: 'Demo seed' },
+      confirmationNote: 'Demo data only. Not checked by an accountant.',
+    },
+  );
+  await Staff.updateOne(
+    { _id: staff.get('chidi')!._id },
+    {
+      pay: {
+        basic: 140_000,
+        housing: 80_000,
+        transport: 40_000,
+        allowances: [{ name: 'Data allowance', amount: 10_000, taxable: true }],
+        annualRent: 1_200_000,
+      },
+      salary: 270_000,
+    },
+  );
+  const { default: Loan } = await import('../models/Loan.js');
+  const { default: PayItem } = await import('../models/PayItem.js');
   const lastMonth = time.monthKeyOf(time.addDays(time.monthStartOf(today), -1));
-  for (const person of everyone) {
-    if (person.role === 'admin') continue;
-    const { payroll } = await generatePayrollForMonth(person._id, lastMonth);
-    payroll.status = 'paid';
-    payroll.paidAt = time.addDays(time.monthStartOf(today), 1);
-    payroll.paymentMethod = 'Bank Transfer';
-    await payroll.save();
-  }
+  const thisMonth = time.monthKeyOf(today);
+  await Loan.create({
+    staff: staff.get('yemi')!._id,
+    kind: 'advance',
+    description: 'School fees',
+    principal: 120_000,
+    monthlyInstalment: 40_000,
+    startMonth: lastMonth,
+    balance: 120_000,
+    createdBy: { name: 'Ngozi Eze' },
+  });
+  const last = await payrollRuns.createRun(null, lastMonth);
+  await payrollRuns.submitRun(null, last._id);
+  await payrollRuns.approveRun(null, last._id);
+  await payrollRuns.lockRun(null, last._id, 'Bank Transfer');
+  await PayItem.create({
+    staff: staff.get('funke')!._id,
+    month: thisMonth,
+    kind: 'bonus',
+    label: 'Dashboard release bonus',
+    amount: 50_000,
+    taxable: true,
+    createdBy: { name: 'Ngozi Eze' },
+  });
+  await payrollRuns.createRun(null, thisMonth);
 
   // Leave: some pending, approved, rejected
   const leaveFor = async (

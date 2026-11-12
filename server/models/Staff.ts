@@ -34,7 +34,37 @@ const staffSchema = new mongoose.Schema(
       ref: 'Department',
     },
     gender: { type: String },
+    // Monthly gross. With a `pay` structure it's the structure's total
+    // (kept in sync by services/payStructureService.ts) [3.4]
     salary: { type: Number, default: 0 },
+    // Salary structure [3.4]; when missing, payroll splits `salary` using the
+    // default split in the payroll rules
+    pay: {
+      type: new mongoose.Schema(
+        {
+          basic: { type: Number, default: 0, min: 0 },
+          housing: { type: Number, default: 0, min: 0 },
+          transport: { type: Number, default: 0, min: 0 },
+          allowances: {
+            type: [
+              new mongoose.Schema(
+                {
+                  name: { type: String, required: true, trim: true, maxlength: 60 },
+                  amount: { type: Number, required: true, min: 0 },
+                  taxable: { type: Boolean, default: true },
+                },
+                { _id: false },
+              ),
+            ],
+            default: [],
+          },
+          // Declared yearly rent, for PAYE rent relief
+          annualRent: { type: Number, default: 0, min: 0 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     // DEPRECATED [BUG-05]: legacy running counter, no longer updated.
     // Deductions live in SalaryHistory; use GET /payroll/me/deductions.
     deductions: {

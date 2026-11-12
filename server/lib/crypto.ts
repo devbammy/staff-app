@@ -14,6 +14,9 @@ export interface EncryptedValue {
   last4: string;
 }
 
+/** An encrypted value as read back from the database (last4 may be absent). */
+export type StoredSecret = { enc: string; last4?: string | null };
+
 const keyFromEnv = (): Buffer | null => {
   const raw = process.env.FIELD_ENCRYPTION_KEY?.trim();
   if (!raw) return null;
@@ -58,7 +61,7 @@ export const encryptValue = (plain: string): EncryptedValue => {
   };
 };
 
-export const decryptValue = (value: EncryptedValue | null | undefined): string | null => {
+export const decryptValue = (value: StoredSecret | null | undefined): string | null => {
   if (!value?.enc) return null;
   const [version, iv, tag, data] = value.enc.split(':');
   if (version !== 'v1' || !iv || !tag || !data)
@@ -76,5 +79,5 @@ export const decryptValue = (value: EncryptedValue | null | undefined): string |
 };
 
 /** '•••• 1234', or null when nothing is stored. */
-export const maskValue = (value: EncryptedValue | null | undefined): string | null =>
+export const maskValue = (value: StoredSecret | null | undefined): string | null =>
   value?.last4 ? `•••• ${value.last4}` : null;

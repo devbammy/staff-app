@@ -25,18 +25,26 @@ import type { Id } from '../types/common.js';
 
 // ---------- penalties (inside a transaction) ----------
 
-/** Payroll for the person's month exists, so its money can't change. */
+/**
+ * The person's payroll for that month is final (approved or paid, or a
+ * payslip from before payroll runs), so its money can't change. A draft run
+ * doesn't lock anything: it's recalculated. [3.4]
+ */
 export const isMonthLocked = async (
   staffId: Id,
   day: Date,
   session: ClientSession | null = null,
 ) =>
   Boolean(
-    await Payroll.exists({ staff: staffId, month: monthKeyOf(day) }).session(session),
+    await Payroll.exists({
+      staff: staffId,
+      month: monthKeyOf(day),
+      $or: [{ run: { $exists: false } }, { run: null }, { locked: true }],
+    }).session(session),
   );
 
 export const lockedMessage = (day: Date) =>
-  `Payroll for ${formatMonthKey(monthKeyOf(day))} has already been generated, so this day’s attendance can’t change.`;
+  `Payroll for ${formatMonthKey(monthKeyOf(day))} has already been approved, so this day’s attendance can’t change.`;
 
 const addPenalty = async (
   req: Request | null,

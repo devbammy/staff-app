@@ -53,7 +53,12 @@ export const reconcileApprovedLeave = async (
       lockedCache.set(
         monthKey,
         Boolean(
-          await Payroll.exists({ staff: leave.staff, month: monthKey }).session(session),
+          // Final payroll only: a draft run is recalculated [3.4]
+          await Payroll.exists({
+            staff: leave.staff,
+            month: monthKey,
+            $or: [{ run: { $exists: false } }, { run: null }, { locked: true }],
+          }).session(session),
         ),
       );
     }

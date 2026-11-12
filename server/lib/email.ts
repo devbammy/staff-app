@@ -12,6 +12,8 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  /** Files to attach (e.g. a payslip PDF) [3.4] */
+  attachments?: Array<{ filename: string; content: Buffer }>;
 }
 
 export interface EmailProvider {
@@ -54,6 +56,12 @@ class ResendProvider implements EmailProvider {
         subject: message.subject,
         text: message.text,
         html: message.html,
+        ...(message.attachments?.length && {
+          attachments: message.attachments.map((a) => ({
+            filename: a.filename,
+            content: a.content.toString('base64'),
+          })),
+        }),
       }),
     });
     if (!res.ok) {

@@ -282,6 +282,36 @@ export const applyEmploymentEvent = async (
 
     if (changes.length === 0) throw new AppError('Nothing changed');
 
+    // A salary structure scales with the new salary, keeping its proportions [3.4]
+    const salaryChange = changes.find((c) => c.field === 'salary');
+    if (salaryChange && staff.pay && Number(salaryChange.from) > 0) {
+      const factor = Number(salaryChange.to) / Number(salaryChange.from);
+      const k = (n?: number | null) => Math.round((n ?? 0) * factor * 100) / 100;
+      const basic = k(staff.pay.basic);
+      const housing = k(staff.pay.housing);
+      const allowances = staff.pay.allowances.map((a) => ({
+        name: a.name,
+        amount: k(a.amount),
+        taxable: a.taxable,
+      }));
+      // Transport takes the rounding remainder so the total is exact
+      const transport =
+        Math.round(
+          (Number(salaryChange.to) -
+            basic -
+            housing -
+            allowances.reduce((s, a) => s + a.amount, 0)) *
+            100,
+        ) / 100;
+      staff.set('pay', {
+        basic,
+        housing,
+        transport,
+        allowances,
+        annualRent: staff.pay.annualRent ?? 0,
+      });
+    }
+
     await staff.save({ session });
     if (newDepartment !== undefined) {
       await setStaffDepartment(staff._id, newDepartment, session);

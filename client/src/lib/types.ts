@@ -277,6 +277,31 @@ export interface Payroll {
   status: 'pending' | 'paid';
   paidAt?: string;
   paymentMethod?: string;
+  // Payroll runs [3.4]
+  run?: string | null;
+  locked?: boolean;
+  earnings?: PayLine[];
+  deductions?: PayLine[];
+  employer?: PayLine[];
+  paye?: number;
+  pension?: number;
+  nhf?: number;
+  taxableMonthly?: number;
+  warnings?: string[];
+  snapshot?: {
+    name?: string;
+    jobTitle?: string;
+    department?: string;
+    bankName?: string;
+    accountLast4?: string;
+  };
+}
+
+export interface PayLine {
+  code: string;
+  label: string;
+  amount: number;
+  taxable?: boolean;
 }
 
 export interface Deductions {
@@ -539,4 +564,148 @@ export interface ApprovalCounts {
   corrections: number;
   overtime: number;
   timesheets: number;
+}
+
+// ---------- Payroll [3.4] ----------
+
+export interface RunTotals {
+  headcount: number;
+  gross: number;
+  paye: number;
+  pension: number;
+  nhf: number;
+  otherDeductions: number;
+  net: number;
+  employerPension: number;
+  nsitf: number;
+  employerCost: number;
+}
+
+type Who = { id?: string; name?: string };
+
+export interface PayrollRun {
+  _id: string;
+  month: string;
+  status: 'draft' | 'review' | 'approved' | 'locked';
+  configVersion: number;
+  totals: RunTotals;
+  warnings: string[];
+  calculatedAt?: string;
+  createdBy?: Who;
+  submittedBy?: Who;
+  submittedAt?: string;
+  approvedBy?: Who;
+  approvedAt?: string;
+  lockedBy?: Who;
+  lockedAt?: string;
+  paymentMethod?: string;
+  sentBackNote?: string;
+}
+
+export interface TaxBand {
+  upTo: number | null;
+  rate: number;
+}
+
+export interface PayrollRules {
+  payeBands: TaxBand[];
+  reliefs: {
+    pensionDeductible: boolean;
+    nhfDeductible: boolean;
+    rentReliefRate: number;
+    rentReliefCap: number;
+  };
+  pension: { enabled: boolean; employeeRate: number; employerRate: number };
+  nhf: { enabled: boolean; rate: number };
+  nsitf: { enabled: boolean; employerRate: number };
+  overtime: { enabled: boolean; multiplier: number; hoursPerDay: number };
+  defaultSplit: { basic: number; housing: number; transport: number };
+}
+
+export interface PayrollConfig extends PayrollRules {
+  _id: string;
+  version: number;
+  effectiveFrom: string;
+  taxLawLabel?: string;
+  confirmedBy?: Who;
+  confirmedAt?: string;
+  confirmationNote?: string;
+  createdBy?: Who;
+  createdAt: string;
+}
+
+export interface Loan {
+  _id: string;
+  staff: { _id: string; name: string } | string;
+  kind: 'loan' | 'advance';
+  description?: string;
+  principal: number;
+  monthlyInstalment: number;
+  startMonth: string;
+  balance: number;
+  status: 'active' | 'repaid' | 'cancelled';
+  repayments: Array<{ month: string; amount: number }>;
+}
+
+export interface PayItem {
+  _id: string;
+  staff: { _id: string; name: string } | string;
+  month: string;
+  kind: 'bonus' | 'reimbursement' | 'allowance' | 'deduction';
+  label: string;
+  amount: number;
+  taxable: boolean;
+}
+
+export interface PayStructure {
+  basic: number;
+  housing: number;
+  transport: number;
+  allowances: Array<{ name: string; amount: number; taxable?: boolean }>;
+  annualRent?: number;
+}
+
+export interface DeptReportRow {
+  department: string;
+  headcount: number;
+  gross: number;
+  paye: number;
+  pension: number;
+  nhf: number;
+  other: number;
+  net: number;
+  employerPension: number;
+  nsitf: number;
+  employerCost: number;
+}
+
+export interface StatutoryReport {
+  month: string;
+  paye: {
+    total: number;
+    rows: Array<{
+      name: string;
+      tin: string | null;
+      state: string | null;
+      taxable: number;
+      paye: number;
+    }>;
+  };
+  pension: {
+    employee: number;
+    employer: number;
+    byPfa: Array<{ pfa: string; people: number; employee: number; employer: number }>;
+    rows: Array<{
+      name: string;
+      pfa: string | null;
+      rsaPin: string | null;
+      employee: number;
+      employer: number;
+    }>;
+  };
+  nhf: {
+    total: number;
+    rows: Array<{ name: string; nhfNumber: string | null; amount: number }>;
+  };
+  nsitf: { total: number };
 }

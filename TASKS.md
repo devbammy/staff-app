@@ -131,13 +131,13 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Attachments, such as a sick note (private storage, signed links, visible to the person, their line manager and HR).
 
 ### 3.4 Payroll
-- [ ] Salary structure: basic, housing, transport, other allowances.
-- [ ] Statutory deductions, configurable and versioned: PAYE (current Nigerian tax law, **with bands confirmed by an accountant**), pension (employee and employer contributions), NHF, NSITF.
-- [ ] Other deductions and earnings: lateness and absence penalties (from policy), loans and advances, bonuses, reimbursements.
-- [ ] Payroll runs: draft → review → approve (finance) → locked. Locked runs can't be edited, only corrected with adjustments.
-- [ ] Payslips as PDF, emailed to staff and downloadable.
-- [ ] Bank payment schedule export.
-- [ ] Payroll reports: by department, statutory remittance summaries.
+- [x] Salary structure: basic, housing, transport, other allowances (`Staff.pay`; gross kept in `Staff.salary`; a default split for people without one; salary changes scale it).
+- [x] Statutory deductions, configurable and versioned: PAYE (current Nigerian tax law, **with bands confirmed by an accountant**), pension (employee and employer contributions), NHF, NSITF. `PayrollConfig` defaults follow the Nigeria Tax Act 2025 bands, rent relief, PRA 2014 (8%/10%), NHF 2.5% and NSITF 1%. **No run can be approved until finance confirms a version, recording who checked it. Owner: have the accountant check version 1 before the first real payroll.**
+- [x] Other deductions and earnings: lateness and absence penalties (from policy), loans and advances, bonuses, reimbursements. Also unpaid leave (daily rate) and approved overtime (optional). One-off bonuses are taxed once, not annualised.
+- [x] Payroll runs: draft → review → approve (finance) → locked. Locked runs can't be edited, only corrected with adjustments. Approval needs a different person from whoever sent it for review. Only approved payroll locks a month for attendance and leave changes.
+- [x] Payslips as PDF, emailed to staff and downloadable (pdfkit; emailed with the PDF attached when the run is marked paid; staff only ever see final payslips).
+- [x] Bank payment schedule export (CSV or XLSX with full account numbers; needs `staff:sensitive`; audited; flags missing bank details). *Not yet:* bank-specific upload formats or CBN bank codes.
+- [x] Payroll reports: by department, statutory remittance summaries (PAYE with TIN and state, pension by PFA with RSA PIN, NHF, NSITF; XLSX download).
 
 ### 3.5 Performance
 - [ ] Review cycles (quarterly or annual) with templates.
@@ -187,6 +187,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 3.4 Payroll complete: salary structures, versioned statutory rules (approval blocked until confirmed), payroll runs with four-eyes approval, penalties, unpaid leave, overtime, loans and one-off items, PDF payslips by email, bank schedule and statutory reports. The old per-person generate and mark-paid endpoints were removed. 193 server and 25 client tests pass.
 - 2026-11-12: Phase 3.3 Leave management complete: leave types and policies, balance ledger with accrual, carry-over and expiry, two-step approval, working-day counting, team calendar with clash warnings, cancel and recall, and sick notes. New permission `leave:manage`. 182 server and 22 client tests pass.
 - 2026-11-12: Phase 3.2 Attendance and time complete: schedules (remote and hybrid), clock-in by location, office network or reception kiosk QR (SEC-12), Nigerian holidays, missed clock-out auto-close, correction requests with penalty adjustment, overtime approval, and timesheets. New permission `attendance:manage`. 167 server and 20 client tests pass.
 - 2026-11-12: Phase 3.1 Core HR complete: employee profiles with encrypted identifiers, employment details and dated lifecycle, change requests, directory and org chart, document vault, alerts, and CSV/XLSX import and export. New permissions `staff:sensitive` and `documents:manage`. 149 server and 12 client tests pass. Commits bf9741a and the next.
