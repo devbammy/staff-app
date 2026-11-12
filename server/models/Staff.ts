@@ -12,6 +12,12 @@ export type StaffRole = (typeof STAFF_MODEL_ROLES)[number];
 export const ADMIN_ROLES = ['super_admin', 'hr_admin', 'finance'] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
+export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract', 'intern'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+export const EMPLOYMENT_STAGES = ['probation', 'confirmed', 'suspended'] as const;
+export type EmploymentStage = (typeof EMPLOYMENT_STAGES)[number];
+
 const staffSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
@@ -45,6 +51,21 @@ const staffSchema = new mongoose.Schema(
       default: 'active',
     },
     terminatedAt: { type: Date },
+
+    // ---- Employment details (Phase 3.1) ----
+    // Dated changes go through EmploymentEvent (services/employmentService.ts);
+    // these fields hold the current values.
+    jobTitle: { type: String, trim: true },
+    grade: { type: String, trim: true },
+    employmentType: { type: String, enum: [...EMPLOYMENT_TYPES, null], default: null },
+    startDate: { type: Date }, // work date (UTC midnight of the Lagos day)
+    probationEndDate: { type: Date },
+    // Lifecycle within an active account. Exits use status 'terminated'.
+    // Legacy rows without the field are treated as confirmed.
+    employmentStage: { type: String, enum: [...EMPLOYMENT_STAGES, null], default: null },
+    // Reporting line. Falls back to the department team lead when unset.
+    manager: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', default: null },
+    workLocation: { type: String, trim: true },
 
     // ---- Access & account security (Phase 2 auth) ----
     // Admin-panel access on top of the job role; null = no admin access.

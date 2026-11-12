@@ -24,6 +24,7 @@ import reportRoutes from './routes/reportRoutes.js';
 import departmentRoutes from './routes/departmentRoutes.js';
 import managerRoutes from './routes/managerRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import peopleRoutes from './routes/peopleRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -82,7 +83,7 @@ const loginLimiter = rateLimit({
     message: 'Too many login attempts. Try again in 15 minutes.',
   },
 });
-app.use(['/api/auth/login', '/api/staff/login', '/api/admin/login'], loginLimiter);
+app.use('/api/auth/login', loginLimiter);
 // Reset requests always return 200, so count every request (not just
 // failures): 5 per 15 minutes per IP stops the endpoint being used to spam.
 const resetLimiter = rateLimit({
@@ -108,6 +109,7 @@ app.use('/api/tickets', ticketRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/manager', managerRoutes);
+app.use('/api/people', peopleRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { nonEmpty, objectId } from '../middleware/validate.js';
 import { ADMIN_ROLES } from '../models/Staff.js';
 import { passwordRule } from './authSchemas.js';
+import { employmentFields } from './peopleSchemas.js';
 
 // 'admin' is deliberately excluded: admin access does not come from Staff
 // rows, so creating one only produced an account that could do nothing. [UI-08]
@@ -27,6 +28,7 @@ export const createStaffSchema = z.object({
   salary: salary.optional(),
   phone: phone.optional(),
   gender: gender.optional(),
+  ...employmentFields,
 });
 
 // Admin edits. Anything not listed (deductions, status, documents...) can't be
@@ -41,8 +43,11 @@ export const updateStaffSchema = z
     salary: salary.optional(),
     phone: phone.optional(),
     gender: gender.optional(),
+    // Corrections. Dated changes (promotion, transfer…) go through
+    // POST /api/people/:id/events so they appear in the history.
+    ...employmentFields,
   })
-  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Nothing to update');
 
 // Staff self-service. Department is admin-managed; changing the password
 // requires the current one. [SEC-11]

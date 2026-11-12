@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { ensureDefaultOrganization } from './models/Organization.js';
 import { ensureBootstrapAdmin } from './services/authService.js';
 import connectCloudinary from './config/cloudinary.js';
+import { isEncryptionConfigured } from './lib/crypto.js';
 
 // Cron jobs
 import startAutoAbsentJob from './utils/autoAbsentJob.js';
@@ -25,6 +26,12 @@ const bootstrap = async () => {
       console.log(`🔐 Super admin account ${admin} from ADMIN_EMAIL`);
     }
     await connectCloudinary();
+    // Throws on a malformed key, so a bad value fails the boot loudly
+    if (!isEncryptionConfigured()) {
+      console.warn(
+        '⚠️ FIELD_ENCRYPTION_KEY is not set: bank and statutory numbers can’t be saved',
+      );
+    }
 
     // Scheduled jobs write absences and ₦ penalties, so they are opt-in:
     // on in production (NODE_ENV=production, as on Render) or with

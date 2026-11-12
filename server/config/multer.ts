@@ -23,3 +23,32 @@ const upload = multer({
 });
 
 export default upload;
+
+/** Document vault uploads: PDF, Word or images up to 5MB. */
+export const documentUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/') || allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Unsupported file type'));
+    }
+  },
+});
+
+/** Staff import: a CSV or XLSX file up to 1MB, kept in memory. */
+export const spreadsheetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok =
+      /\.(csv|xlsx)$/i.test(file.originalname) ||
+      [
+        'text/csv',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ].includes(file.mimetype);
+    if (ok) cb(null, true);
+    else cb(new Error('Upload a .csv or .xlsx file'));
+  },
+});

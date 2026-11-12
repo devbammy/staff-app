@@ -27,6 +27,8 @@ export const expectedStaffQuery = (workDate: Date, clockInCloses: string) => {
   return {
     role: { $ne: 'admin' },
     status: { $ne: 'terminated' },
+    // Suspended staff aren't expected at work: no absences or penalties
+    employmentStage: { $ne: 'suspended' },
     createdAt: { $lt: lagosTimeOn(workDate, hours, minutes) },
   };
 };

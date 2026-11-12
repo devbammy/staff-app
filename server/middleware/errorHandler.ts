@@ -11,14 +11,26 @@ export const notFound: RequestHandler = (_req, res) => {
  * Last-resort error handler: always JSON, never leaks internals. [SEC-13]
  * Express 5 forwards rejected promises from async handlers here too.
  */
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+const uploadLimitFor = (url: string): string =>
+  /\/api\/people\/import/.test(url)
+    ? '1MB'
+    : /\/api\/people\/[^/]+\/documents/.test(url)
+      ? '5MB'
+      : '500KB';
+
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   // Upload problems (file too large, wrong type) are the client's fault
   if (err instanceof multer.MulterError) {
     const message =
-      err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 500KB)' : err.message;
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `File is too large (max ${uploadLimitFor(req.originalUrl)})`
+        : err.message;
     return res.status(400).json({ success: false, message });
   }
-  if (err?.message === 'Unsupported file type') {
+  if (
+    err?.message === 'Unsupported file type' ||
+    err?.message === 'Upload a .csv or .xlsx file'
+  ) {
     return res.status(400).json({ success: false, message: err.message });
   }
 

@@ -3,6 +3,7 @@ import { respondWithError } from '../lib/errors.js';
 import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
+import Staff from '../models/Staff.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
 import { DEDUCTION_REASONS } from '../config/attendancePolicy.js';
 import { clockTime, getSettings } from '../services/settingsService.js';
@@ -68,6 +69,14 @@ export const clockIn: RequestHandler = async (req, res) => {
     const now = new Date();
     const today = workDateOf(now);
     const settings = await getSettings();
+
+    // Suspended staff aren't expected at work [3.1]
+    if (await Staff.exists({ _id: staffId, employmentStage: 'suspended' })) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your employment is suspended, so clock-in is off. Contact HR.',
+      });
+    }
 
     // 🗓️ Weekend: no clock-in needed
     if (isWeekendWorkDate(today)) {

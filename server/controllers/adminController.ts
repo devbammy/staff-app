@@ -9,6 +9,12 @@ import {
 } from '../lib/pagination.js';
 import { recordAudit } from '../services/auditService.js';
 import { departmentLedBy, setStaffDepartment } from '../services/departmentService.js';
+import {
+  applyEmploymentEvent,
+  assertValidManager,
+  initialStage,
+  recordHire,
+} from '../services/employmentService.js';
 import Staff, { type AdminRole, toPublicStaff } from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
@@ -31,11 +37,19 @@ export const registerStaff: RequestHandler = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Department not found' });
     }
 
+    await assertValidManager(null, fields.manager);
+
     // The admin chose this password: the person must replace it on first sign-in
-    const staff = await Staff.create({ ...fields, mustChangePassword: true });
+    const staff = await Staff.create({
+      ...fields,
+      employmentStage: initialStage(fields.probationEndDate),
+      mustChangePassword: true,
+    });
 
     // Keep Department.members in sync [BUG-17]
     if (department) await setStaffDepartment(staff._id, department);
+    staff.department = department ?? null;
+    await recordHire(req, staff);
 
     await recordAudit(req, {
       action: 'staff.create',
@@ -107,7 +121,10 @@ export const getAllStaff: RequestHandler = async (req, res) => {
 
 export const getStaffById: RequestHandler = async (req, res) => {
   try {
-    const staff = await Staff.findById(req.params.id).select('-password');
+    const staff = await Staff.findById(req.params.id)
+      .select('-password')
+      .populate('department', 'name')
+      .populate('manager', 'name jobTitle');
 
     if (!staff) {
       return res.status(404).json({ message: 'Staff not found!' });
@@ -152,6 +169,7 @@ export const updateStaff: RequestHandler = async (req, res) => {
     if (department && !(await Department.exists({ _id: department }))) {
       return res.status(400).json({ success: false, message: 'Department not found' });
     }
+    if (fields.manager !== undefined) await assertValidManager(staff._id, fields.manager);
 
     const before = { ...staff.toObject(), department: staff.department ?? null };
 
@@ -184,44 +202,14 @@ export const updateStaff: RequestHandler = async (req, res) => {
   }
 };
 
-// "Delete" terminates instead: HR records are kept and the person loses
-// access [BUG-16]
+// "Delete" records an exit instead: HR records are kept and the person loses
+// access [BUG-16]. Same rules as an 'exited' employment event [3.1].
 export const deleteStaff: RequestHandler = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const staff = await Staff.findById(id);
-    if (!staff) {
-      return res.status(404).json({ success: false, message: 'Staff not found' });
-    }
-
-    if (staff.status === 'terminated') {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Staff is already deactivated' });
-    }
-
-    const led = await departmentLedBy(staff._id);
-    if (led) {
-      return res.status(400).json({
-        success: false,
-        message: `This person leads "${led.name}". Assign a new team lead first.`,
-      });
-    }
-
-    const formerDepartment = staff.department ?? null;
-    staff.status = 'terminated';
-    staff.terminatedAt = new Date();
-    await staff.save();
-    await setStaffDepartment(staff._id, null);
-
-    await recordAudit(req, {
-      action: 'staff.deactivate',
-      entity: { type: 'Staff', id: staff._id, label: staff.name },
-      before: { status: 'active', department: formerDepartment },
-      after: { status: 'terminated', department: null },
+    await applyEmploymentEvent(req, String(req.params.id), {
+      type: 'exited',
+      exitReason: 'other',
     });
-
     res.status(200).json({
       success: true,
       message: 'Staff deactivated. Their records are kept.',
@@ -231,22 +219,10 @@ export const deleteStaff: RequestHandler = async (req, res) => {
   }
 };
 
-// Reinstate a deactivated staff member
+// Reinstate a deactivated staff member (a 'rejoined' employment event)
 export const reactivateStaff: RequestHandler = async (req, res) => {
   try {
-    const staff = await Staff.findById(req.params.id);
-    if (!staff) {
-      return res.status(404).json({ success: false, message: 'Staff not found' });
-    }
-    staff.status = 'active';
-    staff.terminatedAt = undefined;
-    await staff.save();
-    await recordAudit(req, {
-      action: 'staff.reactivate',
-      entity: { type: 'Staff', id: staff._id, label: staff.name },
-      before: { status: 'terminated' },
-      after: { status: 'active' },
-    });
+    await applyEmploymentEvent(req, String(req.params.id), { type: 'rejoined' });
     res.status(200).json({ success: true, message: 'Staff reactivated' });
   } catch (error) {
     handleRuleError(res, error, 'Reactivate staff error');

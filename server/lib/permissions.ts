@@ -7,6 +7,10 @@ import type { AdminRole } from '../models/Staff.js';
 export const PERMISSIONS = [
   'staff:read',
   'staff:manage',
+  // Reveal encrypted identifiers (bank account, RSA PIN, tax ID, NHF)
+  'staff:sensitive',
+  // Document vault: upload, read and archive anyone's documents
+  'documents:manage',
   'departments:manage',
   'attendance:read',
   'leave:approve',
@@ -29,6 +33,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 const HR: Permission[] = [
   'staff:read',
   'staff:manage',
+  'staff:sensitive',
+  'documents:manage',
   'departments:manage',
   'attendance:read',
   'leave:approve',
@@ -45,6 +51,8 @@ const HR: Permission[] = [
 
 const FINANCE: Permission[] = [
   'staff:read',
+  // Finance pays salaries, so it can see bank and statutory numbers
+  'staff:sensitive',
   'attendance:read',
   'payroll:read',
   'payroll:manage',

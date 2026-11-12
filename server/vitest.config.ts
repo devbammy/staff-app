@@ -17,6 +17,8 @@ export default defineConfig({
       JWT_SECRET: 'test-secret',
       ADMIN_EMAIL: 'admin@test.local',
       ADMIN_PASSWORD: 'admin-pass',
+      // 32 bytes, base64 (test-only key)
+      FIELD_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
     },
   },
 });

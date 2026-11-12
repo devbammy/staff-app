@@ -1,5 +1,6 @@
 import Department from '../models/Department.js';
 import Staff from '../models/Staff.js';
+import type { ClientSession } from 'mongoose';
 import type { Id } from '../types/common.js';
 import { AppError } from '../lib/errors.js';
 
@@ -18,18 +19,25 @@ export class DepartmentRuleError extends AppError {}
 export const setStaffDepartment = async (
   staffId: Id,
   departmentId: Id | null,
+  session: ClientSession | null = null,
 ): Promise<void> => {
   await Department.updateMany(
     { members: staffId, ...(departmentId ? { _id: { $ne: departmentId } } : {}) },
     { $pull: { members: staffId } },
+    { session: session ?? undefined },
   );
   if (departmentId) {
     await Department.updateOne(
       { _id: departmentId },
       { $addToSet: { members: staffId } },
+      { session: session ?? undefined },
     );
   }
-  await Staff.updateOne({ _id: staffId }, { department: departmentId ?? null });
+  await Staff.updateOne(
+    { _id: staffId },
+    { department: departmentId ?? null },
+    { session: session ?? undefined },
+  );
 };
 
 /** The department this staff member leads, if any. */
