@@ -1,18 +1,21 @@
-import type { RequestHandler } from 'express';
-import { respondWithError } from '../lib/errors.js';
+import type { Request, RequestHandler } from 'express';
+import { AppError, respondWithError } from '../lib/errors.js';
 import { applyPage, optionalPagination, withMeta } from '../lib/pagination.js';
 import ExcelJS from 'exceljs';
 import Attendance from '../models/Attendance.js';
 import Staff from '../models/Staff.js';
+import Kiosk from '../models/Kiosk.js';
 import { handleSalaryDeduction } from '../utils/salaryDeduction.js';
 import { DEDUCTION_REASONS } from '../config/attendancePolicy.js';
 import { clockTime, getSettings } from '../services/settingsService.js';
+import { type DayPlan, planFor } from '../services/scheduleService.js';
+import { verifyKioskCode } from '../services/kioskService.js';
+import { overtimeMinutes, workedHours } from '../services/attendanceService.js';
 import type { Settings } from '../validation/settingsSchemas.js';
 import { getDistanceInMeters } from '../utils/getDistance.js';
+import { ipInNetworks } from '../lib/network.js';
 import {
   LAGOS_TZ,
-  isWeekendWorkDate,
-  lagosTimeOn,
   monthBounds,
   parseWorkDate,
   workDateBounds,
@@ -28,18 +31,6 @@ const fmt = ({ hours, minutes }: ClockTime) =>
   `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, '0')} ${
     hours < 12 ? 'AM' : 'PM'
   }`;
-
-const at = (workDate: Date, hhmm: string) => {
-  const { hours, minutes } = clockTime(hhmm);
-  return lagosTimeOn(workDate, hours, minutes);
-};
-
-/** Today's clock-in window as instants, from HR settings. [BUG-09] */
-const windowFor = (workDate: Date, a: Settings['attendance']) => ({
-  opens: at(workDate, a.clockInOpens),
-  late: at(workDate, a.lateAfter),
-  closes: at(workDate, a.clockInCloses),
-});
 
 /** Nearest configured office and whether the point is inside its geofence. */
 const nearestOffice = (lat: number, lng: number, offices: Settings['offices']) =>
@@ -61,11 +52,81 @@ const stateOf = (attendance: AttendanceState) => ({
   canClockOut: !!attendance.clockInTime && !attendance.clockOutTime,
 });
 
+const windowInfo = (plan: DayPlan) => ({
+  opensAt: plan.window.opens,
+  lateAt: plan.window.late,
+  closesAt: plan.window.closes,
+  absentAt: plan.window.absentAt,
+  endsAt: plan.window.endsAt,
+});
+
+const dayInfo = (plan: DayPlan) => ({
+  kind: plan.kind,
+  mode: plan.mode,
+  holiday: plan.holiday,
+  schedule: plan.schedule.name,
+});
+
+const OFFICE_HINT = 'Clock in from the office, or scan the code at reception.';
+
+/**
+ * Show presence for an office day [SEC-12]. Returns the clock-in mode, or
+ * throws an AppError explaining what's missing.
+ */
+const checkPresence = async (
+  req: Request,
+  settings: Settings,
+): Promise<{
+  mode: 'office' | 'kiosk';
+  location?: object;
+  isLocationValid?: boolean;
+}> => {
+  const { lat, lng, accuracy, kiosk } = req.body ?? {};
+  if (kiosk) {
+    await verifyKioskCode(kiosk);
+    return { mode: 'kiosk' };
+  }
+
+  const { method, networks } = settings.clockIn;
+  const hasLocation = typeof lat === 'number' && typeof lng === 'number';
+  const inside = hasLocation
+    ? (() => {
+        const { office, distance } = nearestOffice(lat, lng, settings.offices);
+        return distance <= office.radiusMeters;
+      })()
+    : false;
+  const onNetwork = ipInNetworks(req.ip, networks);
+  const location = hasLocation ? { lat, lng, accuracy } : undefined;
+
+  if (method === 'location') {
+    if (!hasLocation) throw new AppError('Location required to clock in');
+    if (!inside) throw new AppError('You are outside the allowed work location', 403);
+  } else if (method === 'network') {
+    if (!onNetwork) {
+      throw new AppError(`You’re not on the office network. ${OFFICE_HINT}`, 403);
+    }
+  } else if (method === 'location_or_network') {
+    if (!inside && !onNetwork) {
+      throw new AppError(
+        hasLocation
+          ? `You are outside the allowed work location. ${OFFICE_HINT}`
+          : `Turn on location or connect to the office network. ${OFFICE_HINT}`,
+        hasLocation ? 403 : 400,
+      );
+    }
+  } else {
+    if (!hasLocation) throw new AppError('Location required to clock in');
+    if (!inside) throw new AppError('You are outside the allowed work location', 403);
+    if (!onNetwork) {
+      throw new AppError(`You’re not on the office network. ${OFFICE_HINT}`, 403);
+    }
+  }
+  return { mode: 'office', location, isLocationValid: hasLocation ? inside : undefined };
+};
+
 export const clockIn: RequestHandler = async (req, res) => {
   try {
     const staffId = req.staff!.id;
-    const { lat, lng, accuracy } = req.body ?? {};
-
     const now = new Date();
     const today = workDateOf(now);
     const settings = await getSettings();
@@ -78,85 +139,66 @@ export const clockIn: RequestHandler = async (req, res) => {
       });
     }
 
-    // 🗓️ Weekend: no clock-in needed
-    if (isWeekendWorkDate(today)) {
-      const weekendRecord = await Attendance.findOneAndUpdate(
+    const plan = await planFor(staffId, now);
+
+    // Rest day or public holiday: nothing to clock [3.2]
+    if (plan.kind !== 'work') {
+      const status = plan.kind === 'holiday' ? 'holiday' : 'weekend';
+      const record = await Attendance.findOneAndUpdate(
         { staff: staffId, date: today },
-        { $setOnInsert: { staff: staffId, date: today, status: 'weekend' } },
+        { $setOnInsert: { staff: staffId, date: today, status } },
         { new: true, upsert: true },
       );
-
       return res.status(200).json({
         success: true,
-        message: 'Weekend recorded.',
-        attendance: weekendRecord,
-        state: { canClockIn: false, canClockOut: false, status: 'weekend' },
+        message:
+          plan.kind === 'holiday'
+            ? `Today is ${plan.holiday!.name}. No clock-in needed.`
+            : 'Weekend recorded.',
+        attendance: record,
+        state: { canClockIn: false, canClockOut: false, status },
       });
     }
 
-    // 🔒 Validate location input
-    if (typeof lat !== 'number' || typeof lng !== 'number') {
+    // Where they are: remote days need nothing; office days need proof
+    const presence =
+      plan.mode === 'remote'
+        ? { mode: 'remote' as const }
+        : await checkPresence(req, settings);
+
+    // ⏰ Time window (from their schedule)
+    if (now < plan.window.opens) {
       return res.status(400).json({
         success: false,
-        message: 'Location required to clock in',
+        message: `Clock-in opens at ${fmt(clockTime(plan.times.clockInOpens))}.`,
       });
     }
-
-    // 📍 Distance check (client-supplied; see SEC-12)
-    // Any configured office counts (multi-site) [Phase 2 settings]
-    const { office, distance } = nearestOffice(lat, lng, settings.offices);
-    const isLocationValid = distance <= office.radiusMeters;
-
-    if (!isLocationValid) {
-      return res.status(403).json({
-        success: false,
-        message: 'You are outside the allowed work location',
-        distance,
-      });
-    }
-
-    // ⏰ Time window
-    const window = windowFor(today, settings.attendance);
-
-    if (now < window.opens) {
+    if (now >= plan.window.closes) {
       return res.status(400).json({
         success: false,
-        message: `Clock-in opens at ${fmt(clockTime(settings.attendance.clockInOpens))}.`,
-      });
-    }
-
-    if (now >= window.closes) {
-      return res.status(400).json({
-        success: false,
-        message: `Clock-in closed at ${fmt(clockTime(settings.attendance.clockInCloses))}.`,
+        message: `Clock-in closed at ${fmt(clockTime(plan.times.clockInCloses))}.`,
       });
     }
 
     // 🔎 Duplicate check
     const existing = await Attendance.findOne({ staff: staffId, date: today });
-
     if (existing?.clockInTime) {
-      return res.status(400).json({
-        success: false,
-        message: 'Attendance already recorded for today.',
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Attendance already recorded for today.' });
     }
-
     if (existing?.status === 'absent') {
-      return res.status(400).json({
-        success: false,
-        message: 'Attendance closed. You were marked absent.',
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: 'Attendance closed. You were marked absent.' });
     }
-
     if (existing?.status === 'leave') {
-      return res.status(400).json({
-        success: false,
-        message: 'You are on approved leave today.',
-      });
+      return res
+        .status(400)
+        .json({ success: false, message: 'You are on approved leave today.' });
     }
 
-    const status = now >= window.late ? 'late' : 'present';
+    const status = now >= plan.window.late ? 'late' : 'present';
 
     // A pre-existing empty record (e.g. status 'pending') gets filled in;
     // otherwise a new one is created.
@@ -166,8 +208,12 @@ export const clockIn: RequestHandler = async (req, res) => {
         $set: {
           status,
           clockInTime: now,
-          location: { lat, lng, accuracy },
-          isLocationValid,
+          mode: presence.mode,
+          clientIp: req.ip,
+          scheduledEnd: plan.window.endsAt,
+          ...('location' in presence && presence.location
+            ? { location: presence.location, isLocationValid: presence.isLocationValid }
+            : {}),
         },
         $setOnInsert: { staff: staffId, date: today },
       },
@@ -194,16 +240,12 @@ export const clockIn: RequestHandler = async (req, res) => {
       state: stateOf(attendance),
     });
   } catch (error) {
-    console.error('❌ Clock-in error:', error);
-
-    if (error.code === 11000) {
-      return res.status(400).json({
-        success: false,
-        message: 'Attendance already recorded for today.',
-      });
-    }
-
-    return res.status(500).json({ success: false, message: 'Server error' });
+    return respondWithError(
+      res,
+      error,
+      'Clock-in',
+      'Attendance already recorded for today.',
+    );
   }
 };
 
@@ -222,21 +264,18 @@ export const clockOut: RequestHandler = async (req, res) => {
         message: 'No attendance record for today',
       });
     }
-
     if (attendance.status === 'absent') {
       return res.status(400).json({
         success: false,
         message: 'Cannot clock out: marked absent',
       });
     }
-
     if (attendance.clockOutTime) {
       return res.status(400).json({
         success: false,
         message: 'Already clocked out today',
       });
     }
-
     if (!attendance.clockInTime) {
       return res.status(400).json({
         success: false,
@@ -244,52 +283,66 @@ export const clockOut: RequestHandler = async (req, res) => {
       });
     }
 
-    attendance.clockOutTime = now;
-    const hours = (now.getTime() - attendance.clockInTime.getTime()) / 3600000;
-    attendance.workedHours = Math.round(hours * 100) / 100;
+    const settings = await getSettings();
+    const scheduledEnd =
+      attendance.scheduledEnd ?? (await planFor(staffId, today)).window.endsAt;
+    const overtime = overtimeMinutes(
+      now,
+      scheduledEnd,
+      settings.attendance.overtimeMinMinutes,
+    );
+    attendance.set({
+      clockOutTime: now,
+      workedHours: workedHours(attendance.clockInTime, now),
+      scheduledEnd,
+      overtimeMinutes: overtime,
+      overtimeStatus: overtime > 0 ? 'pending' : null,
+    });
     await attendance.save();
 
     return res.status(200).json({
       success: true,
-      message: 'Clock-out recorded',
+      message: overtime
+        ? `Clock-out recorded, with ${overtime} minutes of overtime for your manager to approve.`
+        : 'Clock-out recorded',
       attendance,
       state: stateOf(attendance),
     });
   } catch (error) {
-    console.error('❌ Clock-out error:', error);
-    return res.status(500).json({ success: false, message: 'Server error' });
+    return respondWithError(res, error, 'Clock-out');
   }
 };
 
 /**
- * GET /api/attendance/policy: today's clock-in window and penalties, for any
- * signed-in user (drives the Day Ribbon on staff and admin screens).
+ * GET /api/attendance/policy: the signed-in person's day (work, rest or
+ * holiday, office or remote) and clock-in window, plus penalties and leave
+ * rules. Drives the Day Ribbon and the clock-in button.
  */
-export const getAttendancePolicy: RequestHandler = async (_req, res) => {
+export const getAttendancePolicy: RequestHandler = async (req, res) => {
   try {
     const now = new Date();
     const today = workDateOf(now);
-    const { attendance: policy, offices, leave } = await getSettings();
-    const window = windowFor(today, policy);
+    const { attendance: policy, offices, leave, clockIn } = await getSettings();
+    const [plan, kiosk] = await Promise.all([
+      planFor(req.staff!.id, now),
+      Kiosk.exists({ active: true }),
+    ]);
     res.status(200).json({
       success: true,
       workDate: today.toISOString().slice(0, 10),
-      isWeekend: isWeekendWorkDate(today),
+      isWeekend: plan.kind === 'rest',
+      day: dayInfo(plan),
       now,
-      window: {
-        opensAt: window.opens,
-        lateAt: window.late,
-        closesAt: window.closes,
-        absentAt: at(today, policy.absentJobAt),
-      },
-      times: {
-        clockInOpens: policy.clockInOpens,
-        lateAfter: policy.lateAfter,
-        clockInCloses: policy.clockInCloses,
-        absentJobAt: policy.absentJobAt,
-      },
+      window: windowInfo(plan),
+      times: plan.times,
       penalties: policy.penalties,
       offices: offices.map(({ name, radiusMeters }) => ({ name, radiusMeters })),
+      // Whether the device should send its location on an office day
+      clockIn: {
+        method: clockIn.method,
+        needsLocation: plan.mode === 'office' && clockIn.method !== 'network',
+        kiosk: Boolean(kiosk),
+      },
       // Leave rules too, so the leave form can guide staff without admin access
       leave,
     });
@@ -303,43 +356,36 @@ export const getTodayAttendance: RequestHandler = async (req, res) => {
     const staffId = req.staff!.id;
     const now = new Date();
     const today = workDateOf(now);
+    const plan = await planFor(staffId, now);
+    const base = { window: windowInfo(plan), day: dayInfo(plan) };
 
-    const { attendance: policy } = await getSettings();
-    const window = windowFor(today, policy);
-    const windowInfo = {
-      opensAt: window.opens,
-      lateAt: window.late,
-      closesAt: window.closes,
-      absentAt: at(today, policy.absentJobAt),
-    };
-
-    if (isWeekendWorkDate(today)) {
+    if (plan.kind !== 'work') {
       return res.json({
-        status: 'weekend',
+        status: plan.kind === 'holiday' ? 'holiday' : 'weekend',
         canClockIn: false,
         canClockOut: false,
-        window: windowInfo,
+        ...base,
       });
     }
 
     const attendance = await Attendance.findOne({ staff: staffId, date: today });
 
-    // No clock-in yet: the button is live only inside the shared window
+    // No clock-in yet: the button is live only inside their window
     if (!attendance || (!attendance.clockInTime && attendance.status === 'pending')) {
       return res.json({
         status: 'none',
-        canClockIn: now >= window.opens && now < window.closes,
+        canClockIn: now >= plan.window.opens && now < plan.window.closes,
         canClockOut: false,
-        window: windowInfo,
+        ...base,
       });
     }
 
-    if (['absent', 'leave'].includes(attendance.status)) {
+    if (['absent', 'leave', 'holiday', 'weekend'].includes(attendance.status)) {
       return res.json({
         status: attendance.status,
         canClockIn: false,
         canClockOut: false,
-        window: windowInfo,
+        ...base,
       });
     }
 
@@ -348,7 +394,8 @@ export const getTodayAttendance: RequestHandler = async (req, res) => {
         status: attendance.status,
         canClockIn: false,
         canClockOut: true,
-        window: windowInfo,
+        mode: attendance.mode,
+        ...base,
       });
     }
 
@@ -356,11 +403,12 @@ export const getTodayAttendance: RequestHandler = async (req, res) => {
       status: 'completed',
       canClockIn: false,
       canClockOut: false,
-      window: windowInfo,
+      mode: attendance.mode,
+      overtimeMinutes: attendance.overtimeMinutes ?? 0,
+      ...base,
     });
   } catch (error) {
-    console.error('❌ Attendance state error:', error);
-    res.status(500).json({ message: 'Server error' });
+    respondWithError(res, error, 'Attendance state');
   }
 };
 
@@ -449,7 +497,9 @@ export const getMyAttendance: RequestHandler = async (req, res) => {
 
     const records = await Attendance.find(filter)
       .sort({ date: -1 })
-      .select('date status clockInTime clockOutTime workedHours');
+      .select(
+        'date status clockInTime clockOutTime workedHours mode autoClockedOut overtimeMinutes overtimeStatus corrected',
+      );
 
     // Empty history is not an error [BUG-21]
     return res.status(200).json({

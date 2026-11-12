@@ -4,13 +4,7 @@ import Payroll from '../models/Payroll.js';
 import SalaryHistory from '../models/SalaryHistory.js';
 import type { Id } from '../types/common.js';
 import { DEDUCTION_REASONS } from '../config/attendancePolicy.js';
-import {
-  addDays,
-  isWeekendWorkDate,
-  monthKeyOf,
-  workDateBounds,
-  workDateOf,
-} from '../lib/time.js';
+import { addDays, monthKeyOf, workDateBounds, workDateOf } from '../lib/time.js';
 
 /**
  * When a leave is approved after some of its days already passed, those days
@@ -67,7 +61,8 @@ export const reconcileApprovedLeave = async (
   };
 
   for (let day = first; day <= last && day <= today; day = addDays(day, 1)) {
-    if (isWeekendWorkDate(day)) continue;
+    // No weekday skip: only 'absent' rows change, so rest days and holidays
+    // (which are never absent) are unaffected, and weekend shifts work [3.2]
 
     const monthKey = monthKeyOf(day);
     if (await isLocked(monthKey)) {

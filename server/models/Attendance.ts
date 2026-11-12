@@ -15,11 +15,31 @@ const attendanceSchema = new mongoose.Schema(
       required: true,
     },
 
+    // 'weekend' = a rest day in the person's schedule (not only Sat/Sun)
     status: {
       type: String,
-      enum: ['present', 'late', 'absent', 'pending', 'weekend', 'leave'],
+      enum: ['present', 'late', 'absent', 'pending', 'weekend', 'leave', 'holiday'],
       default: 'pending',
     },
+
+    // How presence was shown [3.2]: inside a geofence or office network,
+    // a reception kiosk QR code, or a remote day in their schedule
+    mode: { type: String, enum: ['office', 'kiosk', 'remote', null], default: null },
+    clientIp: { type: String },
+
+    // Scheduled end of this day (overtime and missed clock-out) [3.2]
+    scheduledEnd: { type: Date },
+    // Closed by the system because they didn't clock out
+    autoClockedOut: { type: Boolean, default: false },
+    overtimeMinutes: { type: Number, default: 0 },
+    overtimeStatus: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected', null],
+      default: null,
+    },
+    overtimeReviewedBy: { id: mongoose.Schema.Types.ObjectId, name: String },
+    // Changed through an approved correction request
+    corrected: { type: Boolean, default: false },
 
     // Whether a ₦ penalty has already been written to SalaryHistory for this day
     salaryDeducted: { type: Boolean, default: false },

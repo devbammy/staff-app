@@ -66,6 +66,12 @@ const staffSchema = new mongoose.Schema(
     // Reporting line. Falls back to the department team lead when unset.
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', default: null },
     workLocation: { type: String, trim: true },
+    // Working pattern [3.2]; null = department's, else the company default
+    schedule: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WorkSchedule',
+      default: null,
+    },
 
     // ---- Access & account security (Phase 2 auth) ----
     // Admin-panel access on top of the job role; null = no admin access.

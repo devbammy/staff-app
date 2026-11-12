@@ -9,6 +9,7 @@ export type Permission =
   | 'documents:manage'
   | 'departments:manage'
   | 'attendance:read'
+  | 'attendance:manage'
   | 'leave:approve'
   | 'payroll:read'
   | 'payroll:manage'
@@ -50,6 +51,7 @@ export interface Staff {
   employmentStage?: EmploymentStage | null;
   manager?: { _id: string; name: string; jobTitle?: string | null } | string | null;
   workLocation?: string | null;
+  schedule?: string | null;
 }
 
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern';
@@ -64,7 +66,7 @@ export interface Session {
 }
 
 export type AttendanceStatus =
-  'present' | 'late' | 'absent' | 'pending' | 'weekend' | 'leave';
+  'present' | 'late' | 'absent' | 'pending' | 'weekend' | 'leave' | 'holiday';
 
 export interface AttendanceRecord {
   _id: string;
@@ -74,6 +76,12 @@ export interface AttendanceRecord {
   clockOutTime?: string;
   workedHours?: number;
   staff?: { _id: string; name: string; email?: string; role?: StaffRole } | string;
+  // [3.2]
+  mode?: 'office' | 'kiosk' | 'remote' | null;
+  autoClockedOut?: boolean;
+  overtimeMinutes?: number;
+  overtimeStatus?: 'pending' | 'approved' | 'rejected' | null;
+  corrected?: boolean;
 }
 
 export interface ClockWindow {
@@ -81,6 +89,17 @@ export interface ClockWindow {
   lateAt: string;
   closesAt: string;
   absentAt: string;
+  endsAt?: string;
+}
+
+export type DayMode = 'office' | 'remote' | 'off';
+
+/** The signed-in person's day [3.2] */
+export interface DayInfo {
+  kind: 'work' | 'rest' | 'holiday';
+  mode: 'office' | 'remote' | null;
+  holiday: { name: string } | null;
+  schedule: string;
 }
 
 export interface TodayState {
@@ -88,6 +107,9 @@ export interface TodayState {
   canClockIn: boolean;
   canClockOut: boolean;
   window?: ClockWindow;
+  day?: DayInfo;
+  mode?: AttendanceRecord['mode'];
+  overtimeMinutes?: number;
 }
 
 export interface AttendancePolicy {
@@ -100,7 +122,10 @@ export interface AttendancePolicy {
     lateAfter: string;
     clockInCloses: string;
     absentJobAt: string;
+    endsAt?: string;
   };
+  day?: DayInfo;
+  clockIn?: { method: ClockInMethod; needsLocation: boolean; kiosk?: boolean };
   penalties: { late: number; absent: number };
   offices: Array<{ name: string; radiusMeters: number }>;
   leave: {
@@ -322,4 +347,101 @@ export interface ImportResult {
   valid: number;
   failed: number;
   rows: Array<{ row: number; name: string; email: string; errors: string[] }>;
+}
+
+// ---------- Attendance and time [3.2] ----------
+
+export type ClockInMethod =
+  'location' | 'network' | 'location_or_network' | 'location_and_network';
+
+export interface ScheduleTimes {
+  clockInOpens: string;
+  lateAfter: string;
+  clockInCloses: string;
+  absentJobAt: string;
+  endsAt: string;
+}
+
+export interface WorkSchedule extends ScheduleTimes {
+  _id: string;
+  name: string;
+  week: DayMode[];
+  people: number;
+  departments: string[];
+}
+
+export interface Holiday {
+  _id: string;
+  date: string;
+  name: string;
+}
+
+export interface Kiosk {
+  _id: string;
+  name: string;
+  lastSeenAt?: string;
+  createdAt: string;
+  createdBy?: { name?: string };
+}
+
+type Person = { _id: string; name: string; email?: string };
+
+export interface AttendanceCorrection {
+  _id: string;
+  staff: Person | string;
+  date: string;
+  clockIn?: string;
+  clockOut?: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  reviewedBy?: { name?: string };
+  reviewNote?: string;
+  outcome?: {
+    statusBefore?: string;
+    statusAfter?: string;
+    penaltiesReversed?: number;
+    penaltiesAdded?: number;
+  };
+  current?: {
+    status: AttendanceStatus;
+    clockInTime?: string;
+    clockOutTime?: string;
+  } | null;
+  createdAt: string;
+}
+
+export interface OvertimeItem {
+  _id: string;
+  staff: Person;
+  date: string;
+  clockInTime?: string;
+  clockOutTime?: string;
+  scheduledEnd?: string;
+  overtimeMinutes: number;
+  overtimeStatus: 'pending' | 'approved' | 'rejected';
+  overtimeReviewedBy?: { name?: string };
+}
+
+export interface TimesheetEntry {
+  date: string;
+  hours: number;
+  note?: string | null;
+}
+
+export interface Timesheet {
+  _id?: string;
+  staff?: (Person & { employmentType?: string }) | string;
+  weekStart: string;
+  entries: TimesheetEntry[];
+  totalHours: number;
+  status: 'new' | 'draft' | 'submitted' | 'approved' | 'rejected';
+  reviewNote?: string;
+  reviewedBy?: { name?: string };
+  submittedAt?: string;
+}
+
+export interface ApprovalCounts {
+  corrections: number;
+  overtime: number;
+  timesheets: number;
 }

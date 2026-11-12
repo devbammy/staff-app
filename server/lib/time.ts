@@ -123,3 +123,20 @@ export const monthStartOf = (workDate: DateInput): Date => {
   const d = new Date(workDate);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 };
+
+/** 'YYYY-MM' → 'March 2030' (for messages). */
+export const formatMonthKey = (key: string): string => {
+  const [y, m] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+};
+
+/** Monday of the week containing a work date. */
+export const weekStartOf = (workDate: DateInput): Date => {
+  const d = new Date(workDate);
+  const back = (d.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back));
+};

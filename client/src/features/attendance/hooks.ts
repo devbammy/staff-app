@@ -82,16 +82,38 @@ const currentPosition = () =>
     );
   });
 
-interface ClockResponse {
+export interface ClockResponse {
   message: string;
+  state?: { status?: string };
   attendance: AttendanceRecord;
 }
 
+/**
+ * Clock in. What the server needs depends on the day [3.2]:
+ * - a reception kiosk code (scanned QR) needs nothing else
+ * - remote days and network-only offices need no location
+ * - "location or network" tries location but goes ahead without it
+ * - otherwise the device location is required
+ */
 export const useClockIn = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
-      api.post<ClockResponse>('/attendance/clock-in', await currentPosition()),
+    mutationFn: async (
+      opts: { kiosk?: string; policy?: Pick<AttendancePolicy, 'clockIn'> } = {},
+    ) => {
+      if (opts.kiosk) {
+        return api.post<ClockResponse>('/attendance/clock-in', { kiosk: opts.kiosk });
+      }
+      const rules = opts.policy?.clockIn;
+      if (rules && !rules.needsLocation) {
+        return api.post<ClockResponse>('/attendance/clock-in', {});
+      }
+      if (rules?.method === 'location_or_network') {
+        const position = await currentPosition().catch(() => ({}));
+        return api.post<ClockResponse>('/attendance/clock-in', position);
+      }
+      return api.post<ClockResponse>('/attendance/clock-in', await currentPosition());
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ['attendance'] }),
   });
 };

@@ -17,45 +17,137 @@ export const officeSchema = z.object({
   radiusMeters: z.number().int().min(50).max(50_000),
 });
 
+/** What a weekday is in a schedule. Index 0 = Sunday … 6 = Saturday. */
+export const DAY_MODES = ['office', 'remote', 'off'] as const;
+export type DayMode = (typeof DAY_MODES)[number];
+export const weekSchema = z.array(z.enum(DAY_MODES)).length(7);
+export const DEFAULT_WEEK: DayMode[] = [
+  'off',
+  'office',
+  'office',
+  'office',
+  'office',
+  'office',
+  'off',
+];
+
+/** Shared rules for a set of clock-in times (settings default or a schedule). */
+// Partial so it also type-checks under the tests' non-strict config
+export const refineTimes = (
+  a: Partial<
+    Record<
+      'clockInOpens' | 'lateAfter' | 'clockInCloses' | 'absentJobAt' | 'endsAt',
+      string
+    >
+  >,
+  ctx: z.RefinementCtx,
+) => {
+  if (
+    !a.clockInOpens ||
+    !a.lateAfter ||
+    !a.clockInCloses ||
+    !a.absentJobAt ||
+    !a.endsAt
+  ) {
+    return;
+  }
+  const [open, late, close, job, ends] = [
+    a.clockInOpens,
+    a.lateAfter,
+    a.clockInCloses,
+    a.absentJobAt,
+    a.endsAt,
+  ].map(minutesOf);
+  if (!(open < late)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['lateAfter'],
+      message: 'Must be after clock-in opens',
+    });
+  }
+  if (!(late <= close)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['clockInCloses'],
+      message: 'Must be at or after the late time',
+    });
+  }
+  if (!(close <= job)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['absentJobAt'],
+      message: 'Must be at or after clock-in closes',
+    });
+  }
+  if (!(ends > close)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endsAt'],
+      message: 'The working day must end after clock-in closes',
+    });
+  }
+};
+
 export const attendanceSettingsSchema = z
   .object({
     clockInOpens: hhmm,
     lateAfter: hhmm,
     clockInCloses: hhmm,
     absentJobAt: hhmm,
+    // Expected end of the working day: overtime and missed clock-outs [3.2]
+    endsAt: hhmm.default('17:00'),
+    // Default week for anyone without a schedule (Sun … Sat)
+    week: weekSchema.default(DEFAULT_WEEK),
+    // Minutes past the end of the day before it counts as overtime
+    overtimeMinMinutes: z.number().int().min(0).max(600).default(30),
+    // How far back staff can ask for an attendance correction
+    correctionWindowDays: z.number().int().min(1).max(90).default(30),
     penalties: z.object({
       late: z.number().int().min(0).max(100_000),
       absent: z.number().int().min(0).max(100_000),
     }),
   })
   .superRefine((a, ctx) => {
-    const [open, late, close, job] = [
-      a.clockInOpens,
-      a.lateAfter,
-      a.clockInCloses,
-      a.absentJobAt,
-    ].map(minutesOf);
-    if (!(open < late)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['lateAfter'],
-        message: 'Must be after clock-in opens',
-      });
-    }
-    if (!(late <= close)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['clockInCloses'],
-        message: 'Must be at or after the late time',
-      });
-    }
-    if (!(close <= job)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['absentJobAt'],
-        message: 'Must be at or after clock-in closes',
-      });
-    }
+    refineTimes(a, ctx);
+  });
+
+/**
+ * How an office day's clock-in proves presence [SEC-12]:
+ * - location: device location inside an office geofence (spoofable)
+ * - network: request from an allow-listed office IP/CIDR
+ * - location_or_network / location_and_network: combinations
+ * A reception kiosk QR code always counts as being at the office.
+ */
+export const CLOCK_IN_METHODS = [
+  'location',
+  'network',
+  'location_or_network',
+  'location_and_network',
+] as const;
+
+const ipOrCidr = z
+  .string()
+  .trim()
+  .refine((v) => {
+    const [addr, bits] = v.split('/');
+    const isV4 =
+      /^(\d{1,3})(\.\d{1,3}){3}$/.test(addr) &&
+      addr.split('.').every((n) => Number(n) <= 255);
+    const isV6 = addr.includes(':') && /^[0-9a-f:.]+$/i.test(addr);
+    if (!isV4 && !isV6) return false;
+    if (bits === undefined) return true;
+    const n = Number(bits);
+    return Number.isInteger(n) && n >= 0 && n <= (isV4 ? 32 : 128);
+  }, 'Use an IP address like 102.89.1.10 or a range like 102.89.1.0/24');
+
+export const clockInSettingsSchema = z
+  .object({
+    method: z.enum(CLOCK_IN_METHODS).default('location'),
+    networks: z.array(ipOrCidr).max(50).default([]),
+  })
+  .refine((c) => c.method === 'location' || c.networks.length > 0, {
+    path: ['networks'],
+    message: 'Add at least one office network for this method',
   });
 
 export const leaveSettingsSchema = z.object({
@@ -68,6 +160,7 @@ export const settingsSchema = z.object({
   attendance: attendanceSettingsSchema,
   offices: z.array(officeSchema).min(1, 'Keep at least one office location').max(20),
   leave: leaveSettingsSchema,
+  clockIn: clockInSettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -81,5 +174,6 @@ export const settingsUpdateSchema = z
     attendance: z.unknown().optional(),
     offices: z.unknown().optional(),
     leave: z.unknown().optional(),
+    clockIn: z.unknown().optional(),
   })
-  .refine((v) => v.attendance || v.offices || v.leave, 'Nothing to update');
+  .refine((v) => v.attendance || v.offices || v.leave || v.clockIn, 'Nothing to update');

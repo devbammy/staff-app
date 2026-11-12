@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import {
   EmptyState,
   ErrorNote,
@@ -21,7 +21,8 @@ import {
 import { FilterBar, PageHeader, Pagination } from '@/components/ui/page';
 import { cn } from '@/lib/cn';
 import { formatDate, formatTime, lagosNow, plural, sentence } from '@/lib/format';
-import type { LeaveType, PageMeta } from '@/lib/types';
+import type { ClockInMethod, DayMode, LeaveType, PageMeta } from '@/lib/types';
+import { WEEKDAY_NAMES } from '@/features/time/hooks';
 
 // ======================= Insights =======================
 interface DeptInsight {
@@ -448,9 +449,14 @@ interface Settings {
     lateAfter: string;
     clockInCloses: string;
     absentJobAt: string;
+    endsAt: string;
+    week: DayMode[];
+    overtimeMinMinutes: number;
+    correctionWindowDays: number;
     penalties: { late: number; absent: number };
   };
   offices: Office[];
+  clockIn: { method: ClockInMethod; networks: string[] };
   leave: {
     backdatableTypes: LeaveType[];
     maxBackdateDays: number;
@@ -484,7 +490,7 @@ const AttendanceSection = ({ value }: { value: Settings['attendance'] }) => {
   const save = useSaveSection();
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
-  const set = (k: keyof Settings['attendance'], x: string) =>
+  const set = (k: keyof Settings['attendance'], x: string | number) =>
     setV((s) => ({ ...s, [k]: x }));
   return (
     <Surface aria-labelledby="s-att">
@@ -492,13 +498,14 @@ const AttendanceSection = ({ value }: { value: Settings['attendance'] }) => {
         Times are West Africa Time. Changes apply from the next clock-in.
       </SurfaceHeader>
       <div className="flex flex-col gap-5 p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {(
             [
               ['clockInOpens', 'Clock-in opens'],
               ['lateAfter', 'Late from'],
               ['clockInCloses', 'Clock-in closes'],
               ['absentJobAt', 'Absences recorded at'],
+              ['endsAt', 'Working day ends'],
             ] as const
           ).map(([k, label]) => (
             <Field key={k} label={label}>
@@ -506,12 +513,72 @@ const AttendanceSection = ({ value }: { value: Settings['attendance'] }) => {
                 <Input
                   {...p}
                   type="time"
-                  value={v[k]}
+                  value={v[k] as string}
                   onChange={(e) => set(k, e.target.value)}
                 />
               )}
             </Field>
           ))}
+        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 font-[560]">Standard week</legend>
+          <p className="text-sm text-muted">
+            For everyone without a schedule. Departments and people can have their own
+            under Working time.
+          </p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 lg:grid-cols-7">
+            {[1, 2, 3, 4, 5, 6, 0].map((i) => (
+              <Field key={i} label={WEEKDAY_NAMES[i]}>
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={v.week[i]}
+                    onChange={(e) =>
+                      setV((s) => ({
+                        ...s,
+                        week: s.week.map((d, j) =>
+                          j === i ? (e.target.value as DayMode) : d,
+                        ),
+                      }))
+                    }
+                  >
+                    <option value="office">Office</option>
+                    <option value="remote">Remote</option>
+                    <option value="off">Off</option>
+                  </Select>
+                )}
+              </Field>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Overtime counts after (minutes)" hint="Past the end of the day">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                max={600}
+                value={v.overtimeMinMinutes}
+                onChange={(e) => set('overtimeMinMinutes', Number(e.target.value))}
+              />
+            )}
+          </Field>
+          <Field
+            label="Fix requests allowed for (days)"
+            hint="How far back staff can ask"
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={1}
+                max={90}
+                value={v.correctionWindowDays}
+                onChange={(e) => set('correctionWindowDays', Number(e.target.value))}
+              />
+            )}
+          </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Late penalty (₦)">
@@ -556,6 +623,94 @@ const AttendanceSection = ({ value }: { value: Settings['attendance'] }) => {
           onClick={() => save.mutate({ attendance: v })}
         >
           Save clock-in rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
+
+const CLOCK_IN_METHODS: Array<[ClockInMethod, string, string]> = [
+  [
+    'location',
+    'Location',
+    'The phone’s location must be inside an office area. Easy to set up, but location can be faked.',
+  ],
+  [
+    'network',
+    'Office Wi-Fi',
+    'The phone must be on an office network (by IP address). Location isn’t used.',
+  ],
+  ['location_or_network', 'Location or office Wi-Fi', 'Either one is enough.'],
+  [
+    'location_and_network',
+    'Location and office Wi-Fi',
+    'Both are needed. The strictest option.',
+  ],
+];
+
+const ClockInSection = ({ value }: { value: Settings['clockIn'] }) => {
+  const save = useSaveSection();
+  const [method, setMethod] = useState(value.method);
+  const [networks, setNetworks] = useState(value.networks.join('\n'));
+  useEffect(() => {
+    setMethod(value.method);
+    setNetworks(value.networks.join('\n'));
+  }, [value]);
+  const list = networks
+    .split(/[\s,]+/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  return (
+    <Surface aria-labelledby="s-clockin">
+      <SurfaceHeader id="s-clockin" title="How clock-in proves someone is at the office">
+        Applies to office days. Remote days need nothing, and a reception kiosk code
+        always counts.
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <fieldset className="flex flex-col gap-3">
+          <legend className="sr-only">Method</legend>
+          {CLOCK_IN_METHODS.map(([m, label, hint]) => (
+            <label key={m} className="flex items-start gap-3 text-sm">
+              <input
+                type="radio"
+                name="clock-in-method"
+                className="mt-1 size-4 accent-adire"
+                checked={method === m}
+                onChange={() => setMethod(m)}
+              />
+              <span>
+                <span className="font-[560]">{label}</span>
+                <span className="block text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {method !== 'location' ? (
+          <Field
+            label="Office networks"
+            hint="Public IP addresses or ranges, one per line, e.g. 102.89.1.10 or 102.89.1.0/24. Ask your internet provider for them."
+          >
+            {(p) => (
+              <Textarea
+                {...p}
+                rows={3}
+                value={networks}
+                onChange={(e) => setNetworks(e.target.value)}
+              />
+            )}
+          </Field>
+        ) : null}
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() =>
+            save.mutate({
+              clockIn: { method, networks: method === 'location' ? [] : list },
+            })
+          }
+        >
+          Save clock-in method
         </Button>
       </div>
     </Surface>
@@ -789,6 +944,7 @@ export const SettingsPage = () => {
       ) : (
         <div className="flex flex-col gap-6">
           <AttendanceSection value={settings.data.attendance} />
+          <ClockInSection value={settings.data.clockIn} />
           <OfficesSection value={settings.data.offices} />
           <LeaveSection value={settings.data.leave} />
         </div>

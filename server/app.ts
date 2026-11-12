@@ -25,6 +25,8 @@ import departmentRoutes from './routes/departmentRoutes.js';
 import managerRoutes from './routes/managerRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import peopleRoutes from './routes/peopleRoutes.js';
+import timesheetRoutes from './routes/timesheetRoutes.js';
+import kioskRoutes from './routes/kioskRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -53,7 +55,7 @@ app.use(
     origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'X-Kiosk-Token'],
   }),
 );
 
@@ -110,6 +112,8 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/manager', managerRoutes);
 app.use('/api/people', peopleRoutes);
+app.use('/api/timesheets', timesheetRoutes);
+app.use('/api/kiosk', kioskRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

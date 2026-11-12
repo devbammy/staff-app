@@ -5,6 +5,8 @@ import { AppError } from '../lib/errors.js';
 import { recordAudit } from './auditService.js';
 import {
   attendanceSettingsSchema,
+  clockInSettingsSchema,
+  DEFAULT_WEEK,
   leaveSettingsSchema,
   officeSchema,
   type Settings,
@@ -19,6 +21,10 @@ export const DEFAULT_SETTINGS: Settings = {
     lateAfter: '09:15',
     clockInCloses: '09:30',
     absentJobAt: '10:00',
+    endsAt: '17:00',
+    week: DEFAULT_WEEK,
+    overtimeMinMinutes: 30,
+    correctionWindowDays: 30,
     penalties: { late: 500, absent: 500 },
   },
   offices: [{ name: 'Head office', lat: 9.0567, lng: 7.4969, radiusMeters: 1000 }],
@@ -27,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
     maxBackdateDays: 14,
     maxRequestDays: 120,
   },
+  clockIn: { method: 'location', networks: [] },
 };
 
 /** 'HH:MM' → { hours, minutes } */
@@ -45,7 +52,11 @@ export const resetSettingsCache = (): void => {
 
 /** Stored sections merged over defaults; an invalid stored section falls back. */
 const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
-  const pick = <T>(schema: z.ZodType<T>, value: unknown, fallback: T): T => {
+  const pick = <S extends z.ZodTypeAny>(
+    schema: S,
+    value: unknown,
+    fallback: z.output<S>,
+  ): z.output<S> => {
     const r = schema.safeParse(value);
     return r.success ? r.data : fallback;
   };
@@ -57,6 +68,7 @@ const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
     ),
     offices: pick(z.array(officeSchema).min(1), stored.offices, DEFAULT_SETTINGS.offices),
     leave: pick(leaveSettingsSchema, stored.leave, DEFAULT_SETTINGS.leave),
+    clockIn: pick(clockInSettingsSchema, stored.clockIn ?? {}, DEFAULT_SETTINGS.clockIn),
   };
 };
 
@@ -79,7 +91,7 @@ export const updateSettings = async (
 ): Promise<Settings> => {
   const current = await getSettings();
   const next = { ...current } as Record<string, unknown>;
-  for (const key of ['attendance', 'offices', 'leave'] as const) {
+  for (const key of ['attendance', 'offices', 'leave', 'clockIn'] as const) {
     if (patch[key] !== undefined) next[key] = patch[key];
   }
 

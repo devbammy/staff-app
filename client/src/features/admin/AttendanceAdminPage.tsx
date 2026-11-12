@@ -4,7 +4,8 @@ import { Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
+import { formatMinutes } from '@/features/time/hooks';
 import { Field, Input, Select } from '@/components/ui/field';
 import { EmptyState, ErrorNote, Skeleton, Surface } from '@/components/ui/misc';
 import {
@@ -184,7 +185,18 @@ export const AttendanceAdminPage = () => {
                 {
                   key: 'status',
                   header: 'Status',
-                  cell: (r) => <StatusBadge status={r.status} />,
+                  cell: (r) => (
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={r.status} />
+                      {r.mode === 'remote' ? <Badge>Remote</Badge> : null}
+                      {r.mode === 'kiosk' ? <Badge>Reception</Badge> : null}
+                      {r.autoClockedOut ? <Badge tone="late">No clock-out</Badge> : null}
+                      {r.overtimeMinutes ? (
+                        <Badge tone="adire">+{formatMinutes(r.overtimeMinutes)}</Badge>
+                      ) : null}
+                      {r.corrected ? <Badge>Corrected</Badge> : null}
+                    </span>
+                  ),
                 },
                 {
                   key: 'in',

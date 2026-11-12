@@ -13,6 +13,8 @@ export const PERMISSIONS = [
   'documents:manage',
   'departments:manage',
   'attendance:read',
+  // Schedules, holidays, kiosks, corrections, overtime and timesheets [3.2]
+  'attendance:manage',
   'leave:approve',
   'payroll:read',
   'payroll:manage',
@@ -37,6 +39,7 @@ const HR: Permission[] = [
   'documents:manage',
   'departments:manage',
   'attendance:read',
+  'attendance:manage',
   'leave:approve',
   'payroll:read',
   'reviews:manage',

@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { formatNaira, formatRange, formatTime, periodLabel, sentence } from '@/lib/format';
+import {
+  formatNaira,
+  formatRange,
+  formatTime,
+  periodLabel,
+  sentence,
+} from '@/lib/format';
 import { DayRibbon } from '@/features/attendance/DayRibbon';
 import { SignInPage } from '@/features/auth/pages';
 import { TodayPage } from '@/features/staff/TodayPage';
@@ -22,7 +28,12 @@ const policy = {
   isWeekend: false,
   now: '2030-01-07T07:50:00.000Z',
   window: WINDOW,
-  times: { clockInOpens: '08:30', lateAfter: '09:15', clockInCloses: '09:30', absentJobAt: '10:00' },
+  times: {
+    clockInOpens: '08:30',
+    lateAfter: '09:15',
+    clockInCloses: '09:30',
+    absentJobAt: '10:00',
+  },
   penalties: { late: 500, absent: 500 },
   offices: [{ name: 'Head office', radiusMeters: 1000 }],
   leave: { backdatableTypes: ['sick leave'], maxBackdateDays: 14, maxRequestDays: 120 },
@@ -43,7 +54,11 @@ describe('formatting (Lagos time, naira, sentence case)', () => {
 describe('DayRibbon', () => {
   it('describes the window, now and the clock-in for screen readers', () => {
     render(
-      <DayRibbon window={WINDOW} now={new Date('2030-01-07T07:50:00Z')} clockIn="2030-01-07T07:52:00Z" />,
+      <DayRibbon
+        window={WINDOW}
+        now={new Date('2030-01-07T07:50:00Z')}
+        clockIn="2030-01-07T07:52:00Z"
+      />,
     );
     const img = screen.getByRole('img');
     expect(img).toHaveAccessibleName(
@@ -66,11 +81,15 @@ describe('sign in', () => {
     await user.type(screen.getByLabelText('Work email'), 'chidi@startech.demo');
     await user.type(screen.getByLabelText('Password'), 'wrong-pass-1');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Invalid email or password',
+    );
   });
 
   it('validates before calling the server', async () => {
-    const calls = mockApi(({ path }) => (path === '/auth/me' ? { status: 401 } : undefined));
+    const calls = mockApi(({ path }) =>
+      path === '/auth/me' ? { status: 401 } : undefined,
+    );
     renderAt(<SignInPage />, { path: '/login' });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Enter your work email')).toBeInTheDocument();
@@ -100,18 +119,34 @@ describe('clock in (Today)', () => {
       ...navigator,
       geolocation: {
         getCurrentPosition: (ok: PositionCallback) =>
-          ok({ coords: { latitude: 9.0567, longitude: 7.4969, accuracy: 12 } } as GeolocationPosition),
+          ok({
+            coords: { latitude: 9.0567, longitude: 7.4969, accuracy: 12 },
+          } as GeolocationPosition),
       },
     });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2030-01-07T07:50:00Z'));
     const calls = mockApi(({ path, method }) => {
       if (path === '/auth/me') return { body: { success: true, ...session() } };
-      if (path === '/attendance/today') return { body: { status: 'none', canClockIn: true, canClockOut: false, window: WINDOW } };
+      if (path === '/attendance/today')
+        return {
+          body: { status: 'none', canClockIn: true, canClockOut: false, window: WINDOW },
+        };
       if (path === '/attendance/policy') return { body: policy };
       if (path === '/attendance/my-attendance') return { body: { attendances: [] } };
       if (path === '/attendance/clock-in' && method === 'POST')
-        return { status: 201, body: { message: 'ok', attendance: { _id: 'a', date: '2030-01-07', status: 'present', clockInTime: '2030-01-07T07:52:00Z' } } };
+        return {
+          status: 201,
+          body: {
+            message: 'ok',
+            attendance: {
+              _id: 'a',
+              date: '2030-01-07',
+              status: 'present',
+              clockInTime: '2030-01-07T07:52:00Z',
+            },
+          },
+        };
       if (path === '/tasks/my-tasks') return { body: { tasks: [] } };
       if (path === '/leave/my-leaves') return { body: { leaves: [] } };
       if (path === '/notifications/get-notification') return { body: { data: [] } };
@@ -119,10 +154,18 @@ describe('clock in (Today)', () => {
       return undefined;
     });
     renderAt(<TodayPage />, { path: '/staff' });
-    expect(await screen.findByText('Clock in by 09:15 to be on time')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Clock in by 09:15 to be on time'),
+    ).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Clock in' }));
-    await waitFor(() => expect(calls.find((c) => c.path === '/attendance/clock-in')).toBeTruthy());
-    expect(calls.find((c) => c.path === '/attendance/clock-in')!.body).toEqual({ lat: 9.0567, lng: 7.4969, accuracy: 12 });
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/attendance/clock-in')).toBeTruthy(),
+    );
+    expect(calls.find((c) => c.path === '/attendance/clock-in')!.body).toEqual({
+      lat: 9.0567,
+      lng: 7.4969,
+      accuracy: 12,
+    });
     vi.useRealTimers();
   });
 });
@@ -136,30 +179,60 @@ describe('leave request', () => {
     });
     renderAt(<LeavePage />, { path: '/staff/leave' });
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole('button', { name: 'Request leave' }))[0]);
+    await user.click(
+      (await screen.findAllByRole('button', { name: 'Request leave' }))[0],
+    );
     await user.selectOptions(screen.getByLabelText('Type of leave'), 'annual leave');
     await user.type(screen.getByLabelText('First day'), '2030-02-10');
     await user.type(screen.getByLabelText('Last day'), '2030-02-05');
     await user.type(screen.getByLabelText('Reason'), 'Family trip');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(await screen.findByText('End date must be on or after the start date')).toBeInTheDocument();
+    expect(
+      await screen.findByText('End date must be on or after the start date'),
+    ).toBeInTheDocument();
     expect(calls.some((c) => c.path === '/leave/apply')).toBe(false);
   });
 });
 
 describe('payroll (finance)', () => {
   it('generates payroll for a person who has none this month', async () => {
-    const finance = session({ permissions: ['payroll:read', 'payroll:manage', 'staff:read'], isAdmin: true });
+    const finance = session({
+      permissions: ['payroll:read', 'payroll:manage', 'staff:read'],
+      isAdmin: true,
+    });
     let generated = false;
     const calls = mockApi(({ path, method }) => {
       if (path === '/auth/me') return { body: { success: true, ...finance } };
       if (path === '/admin/get-all-staff')
-        return { body: { staff: [{ _id: 's1', name: 'Kemi Alabi', email: 'k@x', role: 'staff', salary: 290000, department: { _id: 'd', name: 'Design' } }] } };
+        return {
+          body: {
+            staff: [
+              {
+                _id: 's1',
+                name: 'Kemi Alabi',
+                email: 'k@x',
+                role: 'staff',
+                salary: 290000,
+                department: { _id: 'd', name: 'Design' },
+              },
+            ],
+          },
+        };
       if (path === '/payroll/all')
         return {
           body: {
             payrolls: generated
-              ? [{ _id: 'p1', staff: { _id: 's1', name: 'Kemi Alabi' }, month: '2030-01', baseSalary: 290000, totalDeductions: 1000, netSalary: 289000, status: 'pending' }]
+              ? [
+                  {
+                    _id: 'p1',
+                    staff: { _id: 's1', name: 'Kemi Alabi' },
+                    month: '2030-01',
+                    baseSalary: 290000,
+                    totalDeductions: 1000,
+                    netSalary: 289000,
+                    status: 'pending',
+                  },
+                ]
               : [],
           },
         };
@@ -170,8 +243,14 @@ describe('payroll (finance)', () => {
       return undefined;
     });
     renderAt(<PayrollPage />, { path: '/admin/payroll' });
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Generate' }));
-    await waitFor(() => expect(calls.find((c) => c.path === '/payroll/generate')?.body).toMatchObject({ staffId: 's1' }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Generate' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/payroll/generate')?.body).toMatchObject({
+        staffId: 's1',
+      }),
+    );
     expect(await screen.findByRole('button', { name: 'Mark paid' })).toBeInTheDocument();
   });
 });

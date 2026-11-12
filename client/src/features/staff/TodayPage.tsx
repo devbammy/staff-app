@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CalendarDays, ChevronRight, ListChecks, Megaphone } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CalendarDays, ChevronRight, ListChecks, Megaphone, QrCode } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
@@ -33,6 +33,7 @@ import {
   plural,
   sentence,
 } from '@/lib/format';
+import type { AttendancePolicy } from '@/lib/types';
 import { useMyDeductions, useMyLeaves, useMyNotifications, useMyTasks } from './hooks';
 
 /** Re-render every 30s so the needle and the clock-in state keep up. */
@@ -45,6 +46,24 @@ const useNow = () => {
   return now;
 };
 
+/** How clock-in proves you're at work today, in one sentence. */
+const clockInHint = (w: AttendancePolicy, remote: boolean) => {
+  if (remote)
+    return 'Today is a remote day in your schedule, so clock in from wherever you’re working.';
+  const near = `within ${w.offices[0]?.radiusMeters ?? 1000} m of ${w.offices.length > 1 ? 'any StarTech office' : 'the office'}`;
+  const kiosk = w.clockIn?.kiosk ? ' You can also scan the code at reception.' : '';
+  switch (w.clockIn?.method) {
+    case 'network':
+      return `Clock-in works on the office Wi-Fi.${kiosk}`;
+    case 'location_or_network':
+      return `Clock-in works on the office Wi-Fi, or using your location ${near}.${kiosk}`;
+    case 'location_and_network':
+      return `Clock-in needs the office Wi-Fi and your location ${near}.${kiosk}`;
+    default:
+      return `Clock-in uses your location. It works ${near}.${kiosk}`;
+  }
+};
+
 const ClockPanel = () => {
   const now = useNow();
   const today = useTodayAttendance();
@@ -53,6 +72,14 @@ const ClockPanel = () => {
   const clockIn = useClockIn();
   const clockOut = useClockOut();
   const [confirmOut, setConfirmOut] = useState(false);
+  // Arrived from scanning the reception kiosk QR code [3.2]
+  const [params, setParams] = useSearchParams();
+  const kiosk = params.get('kiosk');
+  const clearKiosk = () => {
+    const next = new URLSearchParams(params);
+    next.delete('kiosk');
+    setParams(next, { replace: true });
+  };
 
   const record = mine.data?.attendances.find(
     (a) => a.date.slice(0, 10) === policy.data?.workDate,
@@ -77,21 +104,30 @@ const ClockPanel = () => {
     );
   }
 
-  const onClockIn = () =>
-    clockIn.mutate(undefined, {
-      onSuccess: (r) =>
+  const onClockIn = (withKiosk?: string) =>
+    clockIn.mutate(withKiosk ? { kiosk: withKiosk } : { policy: w }, {
+      onSuccess: (r) => {
+        if (withKiosk) clearKiosk();
         toast.success(
           r.attendance.status === 'late'
             ? `Clocked in at ${formatTime(r.attendance.clockInTime)}. That's after ${w.times.lateAfter}, so it counts as late.`
             : `Clocked in at ${formatTime(r.attendance.clockInTime)}`,
-        ),
-      onError: (e) => toast.error(e.message),
+        );
+      },
+      onError: (e) => {
+        if (withKiosk) clearKiosk();
+        toast.error(e.message);
+      },
     });
   const onClockOut = () =>
     clockOut.mutate(undefined, {
       onSuccess: (r) => {
         setConfirmOut(false);
-        toast.success(`Clocked out at ${formatTime(r.attendance.clockOutTime)}`);
+        toast.success(
+          r.attendance.overtimeMinutes
+            ? `Clocked out at ${formatTime(r.attendance.clockOutTime)}. ${r.attendance.overtimeMinutes} minutes of overtime go to your team lead to approve.`
+            : `Clocked out at ${formatTime(r.attendance.clockOutTime)}`,
+        );
       },
       onError: (e) => toast.error(e.message),
     });
@@ -99,18 +135,24 @@ const ClockPanel = () => {
   // One sentence that says where the person stands right now
   let headline: string;
   let detail: string | null = null;
-  if (w.isWeekend || state.status === 'weekend') {
-    headline = "It's the weekend. No clock-in needed.";
+  const day = w.day ?? state.day;
+  const remote = day?.kind === 'work' && day.mode === 'remote';
+  if (day?.kind === 'holiday' || state.status === 'holiday') {
+    headline = `Today is ${day?.holiday?.name ?? 'a public holiday'}. No clock-in needed.`;
+  } else if (w.isWeekend || state.status === 'weekend') {
+    const weekend = [0, 6].includes(new Date(`${w.workDate}T00:00:00Z`).getUTCDay());
+    headline = weekend
+      ? "It's the weekend. No clock-in needed."
+      : "It's a rest day in your schedule. No clock-in needed.";
   } else if (state.status === 'leave') {
     headline = "You're on approved leave today.";
   } else if (state.status === 'absent') {
     headline = "You've been marked absent today.";
-    detail =
-      'If you were on leave or this is wrong, raise it with HR from the help desk.';
+    detail = 'If this is wrong, ask for a correction from your Attendance page.';
   } else if (record?.clockInTime) {
     headline = `Clocked in at ${formatTime(record.clockInTime)}`;
     detail = record.clockOutTime
-      ? `Clocked out at ${formatTime(record.clockOutTime)}. ${record.workedHours?.toFixed(1)} hours today.`
+      ? `Clocked out at ${formatTime(record.clockOutTime)}. ${record.workedHours?.toFixed(1)} hours today.${record.overtimeMinutes ? ` ${record.overtimeMinutes} minutes of overtime ${record.overtimeStatus === 'approved' ? 'approved' : 'waiting for approval'}.` : ''}`
       : record.status === 'late'
         ? `That was after ${w.times.lateAfter}, so it counts as late.`
         : 'On time.';
@@ -131,7 +173,31 @@ const ClockPanel = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      {!w.isWeekend ? (
+      {kiosk && state.canClockIn ? (
+        <div className="flex flex-col gap-3 rounded-surface border border-adire/30 bg-adire-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-center gap-2 font-[560]">
+            <QrCode className="size-5 text-adire" aria-hidden />
+            You scanned the reception code.
+          </p>
+          <Button
+            variant="primary"
+            loading={clockIn.isPending}
+            onClick={() => onClockIn(kiosk)}
+          >
+            Clock in at reception
+          </Button>
+        </div>
+      ) : kiosk ? (
+        <div className="flex items-center justify-between gap-3 rounded-surface border border-line p-4 text-sm">
+          <span>
+            You scanned the reception code, but there’s nothing to clock in for right now.
+          </span>
+          <Button size="sm" variant="ghost" onClick={clearKiosk}>
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+      {day?.kind !== 'holiday' && !w.isWeekend ? (
         <DayRibbon window={w.window} now={now} clockIn={record?.clockInTime} />
       ) : null}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -144,8 +210,8 @@ const ClockPanel = () => {
             variant="primary"
             size="lg"
             className="w-full sm:w-auto"
-            loading={clockIn.isPending}
-            onClick={onClockIn}
+            loading={clockIn.isPending && !kiosk}
+            onClick={() => onClockIn()}
           >
             Clock in
           </Button>
@@ -160,11 +226,7 @@ const ClockPanel = () => {
         ) : null}
       </div>
       {state.canClockIn ? (
-        <p className="text-sm text-muted">
-          Clock-in uses your location. It works within{' '}
-          {w.offices[0]?.radiusMeters ?? 1000} m of{' '}
-          {w.offices.length > 1 ? 'any StarTech office' : 'the office'}.
-        </p>
+        <p className="text-sm text-muted">{clockInHint(w, remote)}</p>
       ) : null}
 
       <ConfirmDialog

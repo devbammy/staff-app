@@ -2,13 +2,8 @@ import Staff from '../models/Staff.js';
 import SalaryHistory from '../models/SalaryHistory.js';
 import type { Id } from '../types/common.js';
 import { recordAuditSafe, SYSTEM_ACTOR } from '../services/auditService.js';
-import {
-  type DateInput,
-  isWeekendWorkDate,
-  monthStartOf,
-  workDateBounds,
-  workDateOf,
-} from '../lib/time.js';
+import { planFor } from '../services/scheduleService.js';
+import { type DateInput, monthStartOf, workDateBounds, workDateOf } from '../lib/time.js';
 
 /**
  * Record a penalty in SalaryHistory. Idempotent per staff + work date + reason.
@@ -32,8 +27,9 @@ export const handleSalaryDeduction = async (
   try {
     const day = workDateOf(date);
 
-    // 🚫 Skip weekends
-    if (isWeekendWorkDate(day)) return null;
+    // 🚫 Only on the person's working days: never on a rest day in their
+    // schedule or a public holiday [3.2]
+    if ((await planFor(staffId, day)).kind !== 'work') return null;
 
     // 🛑 Prevent duplicate deduction for same day + reason
     const { start, end } = workDateBounds(day);

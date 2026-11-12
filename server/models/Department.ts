@@ -11,6 +11,12 @@ const departmentSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Working pattern for members without their own [3.2]
+    schedule: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WorkSchedule',
+      default: null,
+    },
     members: [
       {
         type: mongoose.Schema.Types.ObjectId,

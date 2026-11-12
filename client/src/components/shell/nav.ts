@@ -4,6 +4,9 @@ import {
   Contact,
   CalendarCheck2,
   CalendarDays,
+  CalendarClock,
+  ClipboardCheck,
+  Timer,
   ClipboardList,
   FileText,
   History,
@@ -69,6 +72,16 @@ export const navFor = (session: Session): NavGroup[] => {
           icon: CalendarCheck2,
           keywords: ['history'],
         },
+        ...(['contract', 'part_time'].includes(session.user.employmentType ?? '')
+          ? [
+              {
+                to: '/staff/timesheets',
+                label: 'Timesheet',
+                icon: Timer,
+                keywords: ['hours', 'week'],
+              },
+            ]
+          : []),
         {
           to: '/staff/leave',
           label: 'Leave',
@@ -124,6 +137,12 @@ export const navFor = (session: Session): NavGroup[] => {
       items: [
         { to: '/staff/manager-dashboard', label: 'Team overview', icon: Users },
         { to: '/staff/team-tasks', label: 'Team tasks', icon: ClipboardList },
+        {
+          to: '/staff/team-approvals',
+          label: 'Approvals',
+          icon: ClipboardCheck,
+          keywords: ['overtime', 'timesheets', 'corrections', 'fixes'],
+        },
         { to: '/staff/team-notifications', label: 'Team notices', icon: Megaphone },
       ],
     });
@@ -152,6 +171,20 @@ export const navFor = (session: Session): NavGroup[] => {
         to: '/admin/manage-attendance',
         label: 'Attendance',
         icon: CalendarCheck2,
+      }),
+      ...admin(session, 'attendance:manage', {
+        to: '/admin/time',
+        label: 'Working time',
+        icon: CalendarClock,
+        keywords: [
+          'schedules',
+          'shifts',
+          'holidays',
+          'kiosk',
+          'overtime',
+          'timesheets',
+          'corrections',
+        ],
       }),
       ...admin(session, 'leave:approve', {
         to: '/admin/leaves',

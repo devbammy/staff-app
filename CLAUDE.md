@@ -74,6 +74,11 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Personal and statutory data lives in `EmployeeProfile`. Use `services/profileService.ts` (encryptInput, presentProfile, auditView) and never log or audit plain identifiers.
   - `FIELD_ENCRYPTION_KEY` must never change once data exists.
   - Document files go through `lib/storage.ts` (mocked in tests).
+- **Attendance and time (3.2):**
+  - Ask `services/scheduleService.planFor/plansFor` what a day is for someone: work (office or remote), rest or holiday, plus their window. Never check weekends by hand.
+  - Clock-in proof: location, office network (`lib/network.ts`) or a reception kiosk code (`services/kioskService.ts`, device header `X-Kiosk-Token`).
+  - Penalty changes outside the jobs (corrections, retroactive holidays) go through `services/attendanceService.ts`, in a transaction. Refuse when that month's payroll exists.
+  - Approvals (corrections, overtime, timesheets): HR (`attendance:manage`) for everyone, team leads for their reports (`canApproveFor`).
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.
@@ -103,6 +108,7 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
 - The legacy `role: 'admin'` row (seeded super admin) is excluded from attendance jobs.
 - In production, cookies use `sameSite: 'none'` and `secure: true`. Clear them with `getClearCookieOptions()`.
 - Deploy the server and client together. The client relies on session-only auth and the newer endpoints (for example `/attendance/policy` with leave rules, `/manager/team-attendance`).
+- `TaskStop` on a background `npm run demo` or `npx vite` can leave the child process listening. Before restarting, check the port and stop only processes whose command line is yours (`scripts/demo.ts`, `--port 5174`).
 - If the owner's demo is already on 5001/5173, run your own on another port: `DEMO_PORT=5002 CORS_ORIGINS=http://localhost:5174` for the server, and `VITE_BACKEND_URL=http://localhost:5002/api` with `--port 5174` for the client. Never kill the owner's processes.
 
 ## Definition of done

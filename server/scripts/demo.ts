@@ -273,6 +273,80 @@ const main = async () => {
     }
   }
 
+  // Working time [3.2]: a hybrid schedule for Design, this year's holidays,
+  // a fix waiting for Emeka, overtime waiting, and a contractor's timesheet
+  const { default: WorkSchedule } = await import('../models/WorkSchedule.js');
+  const { default: Holiday } = await import('../models/Holiday.js');
+  const { default: AttendanceCorrection } =
+    await import('../models/AttendanceCorrection.js');
+  const { default: Timesheet } = await import('../models/Timesheet.js');
+  const { nigerianHolidays } = await import('../services/holidayService.js');
+  const hybrid = await WorkSchedule.create({
+    name: 'Hybrid',
+    clockInOpens: '08:30',
+    lateAfter: '09:15',
+    clockInCloses: '09:30',
+    absentJobAt: '10:00',
+    endsAt: '17:00',
+    week: ['off', 'office', 'office', 'remote', 'office', 'remote', 'off'],
+  });
+  await Department.updateOne({ name: 'Design' }, { schedule: hybrid._id });
+  const year = today.getUTCFullYear();
+  await Holiday.insertMany(nigerianHolidays(year));
+
+  const recentWorkday = (back: number) => {
+    let d = time.addDays(today, -back);
+    while (time.isWeekendWorkDate(d)) d = time.addDays(d, -1);
+    return d;
+  };
+  const fixDay = recentWorkday(2);
+  await Attendance.updateOne(
+    { staff: staff.get('musa')!._id, date: fixDay },
+    {
+      $set: { status: 'absent', salaryDeducted: true },
+      $unset: { clockInTime: 1, clockOutTime: 1 },
+    },
+    { upsert: true },
+  );
+  await AttendanceCorrection.create({
+    staff: staff.get('musa')!._id,
+    date: fixDay,
+    clockIn: '08:52',
+    clockOut: '17:05',
+    reason: 'The location check failed at the gate, so I couldn’t clock in.',
+  });
+  const otDay = recentWorkday(1);
+  await Attendance.updateOne(
+    { staff: staff.get('chidi')!._id, date: otDay },
+    {
+      $set: {
+        status: 'present',
+        clockInTime: time.lagosTimeOn(otDay, 8, 48),
+        clockOutTime: time.lagosTimeOn(otDay, 18, 20),
+        workedHours: 9.53,
+        scheduledEnd: time.lagosTimeOn(otDay, 17, 0),
+        overtimeMinutes: 80,
+        overtimeStatus: 'pending',
+      },
+    },
+    { upsert: true },
+  );
+  const lastWeek = time.weekStartOf(time.addDays(today, -7));
+  await Timesheet.create({
+    staff: staff.get('segun')!._id,
+    weekStart: lastWeek,
+    entries: [0, 1, 2, 3].map((i) => ({
+      date: time.addDays(lastWeek, i),
+      hours: [8, 7.5, 8, 6][i],
+      note: ['Generator servicing', 'Air conditioning check', 'Office move', 'Inventory'][
+        i
+      ],
+    })),
+    totalHours: 29.5,
+    status: 'submitted',
+    submittedAt: time.addDays(lastWeek, 5),
+  });
+
   // Payroll for last month (paid) so pay screens have history
   const lastMonth = time.monthKeyOf(time.addDays(time.monthStartOf(today), -1));
   for (const person of everyone) {

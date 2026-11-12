@@ -4,7 +4,7 @@
 
 No code was changed during this audit. Each finding has an ID that `TASKS.md` refers to.
 
-> **Status (2026-11-12):** all §1–4 findings are fixed on branch `fix/phase-0-emergency`, including SEC-06 (real admin accounts), SEC-07 (session cookie only), UI-11 (landing page removed) and UI-12 (accessible primitives; full audit in Phase 4). SEC-12 and the holiday part of BUG-20 remain deferred with notes in `TASKS.md`. SEC-01 is closed: the owner confirmed Twilio was never used, so no regeneration or history purge is needed. The production data check (§ below) doesn't apply, because the current database is development only and production will start on a new one. This document is the original snapshot; `TASKS.md` tracks resolution.
+> **Status (2026-11-12):** all §1–4 findings are fixed on branch `fix/phase-0-emergency`, including SEC-06 (real admin accounts), SEC-07 (session cookie only), UI-11 (landing page removed) and UI-12 (accessible primitives; full audit in Phase 4). SEC-12 (office network and reception kiosk check-in) and the holiday part of BUG-20 were closed in Phase 3.2. SEC-01 is closed: the owner confirmed Twilio was never used, so no regeneration or history purge is needed. The production data check (§ below) doesn't apply, because the current database is development only and production will start on a new one. This document is the original snapshot; `TASKS.md` tracks resolution.
 
 **Severity**
 - **P0 (critical):** a security hole or a core feature that doesn't work in production. Fix it now.
@@ -100,6 +100,12 @@ No code was changed during this audit. Each finding has an ID that `TASKS.md` re
 - **Fake personal photos** sit in `src/assets`. Check that you have consent from the people shown before using real staff photos.
 - `Report.department` is free text rather than a department ref.
 - `PerformanceReview.reviewer` is a free-text string. Reviews are a single 1–5 number with no goals, competencies, or cycles.
+
+## 5b. Found during the upgrade
+
+| ID | Severity | Where | Problem | Fix |
+|---|---|---|---|---|
+| DEP-01 | P2 | `client/package.json` (dev and runtime dependencies) | `npm audit` reports 28 known vulnerabilities in existing dependencies (vitest/tinypool critical, react-router, zod, postcss, axios and others). None come from packages added during the upgrade. `axios` is still listed although the new client doesn't use it. | Phase 4 security pass: update to patched versions, remove unused packages (axios), and add `npm audit --audit-level=high` to CI for both apps. |
 
 ## 6. Top 10 to fix first
 

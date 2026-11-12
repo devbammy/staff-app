@@ -7,6 +7,7 @@ export interface Department {
   name: string;
   teamLead?: { _id: string; name: string; email?: string } | null;
   members: Array<{ _id: string; name: string; email?: string; role?: string }>;
+  schedule?: string | null;
 }
 
 export const useDepartments = (enabled = true) =>

@@ -42,7 +42,13 @@ const RequireSession = () => {
       </div>
     );
   if (!session)
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location.pathname + location.search }}
+      />
+    );
   if (session.mustChangePassword) return <Navigate to="/change-password" replace />;
   return <Outlet />;
 };
@@ -77,6 +83,11 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/change-password', element: <ChangePasswordPage /> },
+  // Reception tablet: no user session, authenticated by its kiosk token [3.2]
+  {
+    path: '/kiosk',
+    element: page(() => import('@/features/time/KioskPage'), 'KioskPage'),
+  },
   {
     element: <RequireSession />,
     children: [
@@ -163,6 +174,13 @@ export const router = createBrowserRouter([
                 ),
               },
               {
+                path: '/staff/timesheets',
+                element: page(
+                  () => import('@/features/time/TimesheetPage'),
+                  'TimesheetPage',
+                ),
+              },
+              {
                 path: '/staff/profile',
                 element: page(
                   () => import('@/features/people/MyProfilePage'),
@@ -184,6 +202,13 @@ export const router = createBrowserRouter([
               {
                 path: '/staff/team-tasks',
                 element: page(() => import('@/features/team/TeamPages'), 'TeamTasksPage'),
+              },
+              {
+                path: '/staff/team-approvals',
+                element: page(
+                  () => import('@/features/time/ApprovalsPage'),
+                  'TeamApprovalsPage',
+                ),
               },
               {
                 path: '/staff/team-notifications',
@@ -248,6 +273,18 @@ export const router = createBrowserRouter([
                     element: page(
                       () => import('@/features/admin/AttendanceAdminPage'),
                       'AttendanceAdminPage',
+                    ),
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('attendance:manage')} />,
+                children: [
+                  {
+                    path: '/admin/time',
+                    element: page(
+                      () => import('@/features/time/TimeAdminPage'),
+                      'TimeAdminPage',
                     ),
                   },
                 ],

@@ -39,7 +39,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 - [x] BUG-14, BUG-15, BUG-17: `services/departmentService.js`: one department per person, the team lead is always a member, a manager leads at most one department, and both sides stay in sync. (3080c5a)
 - [x] BUG-16: delete now deactivates (`status: 'terminated'`). Records are kept; login and sessions are blocked; the person is hidden from lists and jobs. `PATCH /admin/reactivate-staff/:id` added. (3080c5a)
 - [x] BUG-18, BUG-21, BUG-22, BUG-23. (00d3359, 8951b01)
-- [~] BUG-20: the auto-absent job skips admin rows, terminated staff and same-day late hires, and loads leaves in one query (8951b01). **Deferred:** the public holiday calendar moves to Phase 3.2.
+- [x] BUG-20: the auto-absent job skips admin rows, terminated staff and same-day late hires, and loads leaves in one query (8951b01). Holidays were added in Phase 3.2.
 - [x] SEC-08, SEC-09: `POST /admin/logout`; cookies are cleared with matching options; staff logout works without a valid session. (3153891)
 - [x] SEC-10, SEC-11: a zod `validate()` middleware on every write endpoint strips unknown fields. Staff can't set their own department, and a password change needs the current password. (00d3359, 3080c5a, e7b4459, 3153891)
 - [x] SEC-13, SEC-16: helmet, a login rate limit, a 100kb body limit, a JSON 404 and a central error handler; CORS origins come from env. (3153891)
@@ -113,13 +113,13 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Bulk import and export (CSV or XLSX). Import checks every row and is all-or-nothing (up to 500 rows). Export neutralises spreadsheet formulas.
 
 ### 3.2 Attendance and time
-- [ ] Shifts and work schedules (per department or per person), including remote and hybrid days.
-- [ ] Several office geofences, IP allow-listing, and an optional QR kiosk check-in.
-- [ ] Public holiday calendar (Nigeria, editable).
-- [ ] Missed clock-out handling with auto-close plus a flag.
-- [ ] Attendance correction requests: staff submit, the manager or HR approves, and every change is audited.
-- [ ] Overtime tracking.
-- [ ] Timesheets for contract or hourly staff.
+- [x] Shifts and work schedules (per department or per person), including remote and hybrid days. `WorkSchedule` with office, remote or off for each weekday; precedence is person, then department, then the standard week in Settings. Day shifts only. One day plan (`services/scheduleService.ts`) drives clock-in, absences, rest days and penalties.
+- [x] Several office geofences, IP allow-listing, and an optional QR kiosk check-in. Clock-in method in Settings: location, network, either, or both. A reception kiosk shows a 30-second HMAC QR code and works with any method (closes SEC-12).
+- [x] Public holiday calendar (Nigeria, editable). One click adds the fixed holidays plus Good Friday and Easter Monday. Eid and Mawlid are added by hand once announced. A holiday added after the day clears that day’s absences and reverses the penalties, except in months with payroll.
+- [x] Missed clock-out handling with auto-close plus a flag (closed at the scheduled end the next morning, flagged `autoClockedOut`).
+- [x] Attendance correction requests: staff submit, the manager or HR approves, and every change is audited. Approval rewrites the day and adds or reverses the late and absence penalties in one transaction. Days in months with payroll are refused.
+- [x] Overtime tracking: minutes past the scheduled end, above a threshold set in Settings, are approved by the team lead or HR. Paying overtime belongs to 3.4.
+- [x] Timesheets for contract or hourly staff (contract and part-time employment types), prefilled from clock-ins. Weekly drafts are submitted and then approved or sent back.
 
 ### 3.3 Leave management
 - [ ] Leave policies per type: entitlement, accrual (monthly or yearly), carry-over cap, eligibility after probation, gender-specific types (maternity and paternity, per Nigerian Labour Act guidance).
@@ -187,6 +187,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 3.2 Attendance and time complete: schedules (remote and hybrid), clock-in by location, office network or reception kiosk QR (SEC-12), Nigerian holidays, missed clock-out auto-close, correction requests with penalty adjustment, overtime approval, and timesheets. New permission `attendance:manage`. 167 server and 20 client tests pass.
 - 2026-11-12: Phase 3.1 Core HR complete: employee profiles with encrypted identifiers, employment details and dated lifecycle, change requests, directory and org chart, document vault, alerts, and CSV/XLSX import and export. New permissions `staff:sensitive` and `documents:manage`. 149 server and 12 client tests pass. Commits bf9741a and the next.
 - 2026-11-12: Phase 2B (UI overhaul) complete. Every screen rebuilt in the approved design, client tests in CI, old UI deleted, and legacy auth removed from the server (SEC-07). 130 server tests and 8 client tests pass. Phase 2 is done. Commits from the design sign-off to 7d27392.
 - 2026-11-11: Phase 2A (server foundation) complete except TOTP 2FA (moved to Phase 4). Strict TypeScript server, RBAC and session auth, audit log, tenant-ready data, transactions, settings, job catch-up, logging, CI. 122 tests. Commits 8791b2b to bd8cc26.
