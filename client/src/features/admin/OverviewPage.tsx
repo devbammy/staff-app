@@ -112,21 +112,21 @@ const TodayAtWork = () => {
           {/* Counts read as a sentence-like row above the ribbon */}
           <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <div className="flex items-baseline gap-2">
-              <dd className="text-3xl font-[500] tabular">
+              <dd className="text-3xl font-medium tabular">
                 {arrivals.length}
                 {total ? <span className="text-lg text-muted"> of {total}</span> : null}
               </dd>
               <dt className="text-muted">in</dt>
             </div>
             <div className="flex items-baseline gap-2">
-              <dd className="text-3xl font-[500] tabular">{late}</dd>
+              <dd className="text-3xl font-medium tabular">{late}</dd>
               <dt className="flex items-center gap-1.5 text-muted">
                 <span className="size-2 rounded-full bg-late" aria-hidden />
                 late
               </dt>
             </div>
             <div className="flex items-baseline gap-2">
-              <dd className="text-3xl font-[500] tabular">{onLeave}</dd>
+              <dd className="text-3xl font-medium tabular">{onLeave}</dd>
               <dt className="flex items-center gap-1.5 text-muted">
                 <span className="size-2 rounded-full bg-leave" aria-hidden />
                 on leave

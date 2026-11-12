@@ -134,7 +134,7 @@ export const DayRibbon = ({
             {stacks.map((s) => (
               <div
                 key={s.left}
-                className="absolute bottom-1.5 flex -translate-x-1/2 flex-col-reverse gap-[3px]"
+                className="absolute bottom-1.5 flex -translate-x-1/2 flex-col-reverse gap-0.75"
                 style={{ left: `${s.left}%` }}
               >
                 {s.list.slice(0, maxDots).map((a, i) => (
@@ -178,7 +178,7 @@ export const DayRibbon = ({
             {/* Elapsed part of the morning, drawn once on load */}
             {nowMs > start ? (
               <div
-                className="absolute bottom-0 left-0 h-[3px] bg-ink/70 motion-safe:animate-[needle-draw_900ms_cubic-bezier(.2,.7,.2,1)_both]"
+                className="absolute bottom-0 left-0 h-0.75 bg-ink/70 motion-safe:animate-[needle-draw_900ms_cubic-bezier(.2,.7,.2,1)_both]"
                 style={{ width: `${pct(nowMs)}%` }}
                 aria-hidden
               />
@@ -203,7 +203,7 @@ export const DayRibbon = ({
           {/* Your clock-in tick */}
           {clockInMs ? (
             <div
-              className="absolute -inset-y-1 w-[3px] -translate-x-1/2 origin-bottom rounded-full bg-adire motion-safe:animate-[tick-in_300ms_ease-out_both]"
+              className="absolute -inset-y-1 w-0.75 -translate-x-1/2 origin-bottom rounded-full bg-adire motion-safe:animate-[tick-in_300ms_ease-out_both]"
               style={{ left: `${pct(clockInMs)}%` }}
               aria-hidden
             />
