@@ -9,14 +9,14 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 
 ## Phase 0: Emergency (security and money). Do this before anything else.
 
-- [~] **SEC-01** Deleted `client/src/assets/twilio_2FA_recovery_code.txt` from the tree (21a3859). **Still open (owner):** regenerate the Twilio recovery codes, then purge the file from history with `git filter-repo` and force-push. That step is destructive, so confirm first.
+- [x] **SEC-01** Deleted `client/src/assets/twilio_2FA_recovery_code.txt` from the tree (21a3859). **Closed by the owner (2026-11-12):** Twilio was never used in this project, so no codes need regenerating and the history purge isn't needed.
 - [x] **SEC-02** Untrack `client/.env`, harden both `.gitignore` files, and commit the `.env.example` files. (21a3859)
 - [ ] Rotate `JWT_SECRET`, `ADMIN_PASSWORD`, and the Cloudinary keys if anyone outside the core team ever had repo access.
 - [x] **BUG-01** Send geolocation on clock-in (`StaffHeader.jsx` → `api/staff.js`). (b1c7a29)
 - [x] **BUG-02** Fix `lateStart` (`20:15` → `08:15` UTC) and set `present` for on-time arrivals. (d552d6d)
 - [x] **BUG-03** Add `leave` to the Attendance enum. Isolate errors for each staff member in `autoAbsentJob`. (ca01331)
 - [x] **BUG-11** Add `location`, `isLocationValid`, and `salaryDeducted` to the Attendance schema. (ca01331)
-- [ ] Query production for wrongful `absent` records and ₦500 deductions since the geofence release. Agree a backfill plan with HR or Finance. **Don't change money data without sign-off.**
+- [x] ~~Query production for wrongful `absent` records and ₦500 deductions.~~ **Not needed (owner, 2026-11-12):** the current database is a development database, and the owner will point production at a new database before deploying.
 - [x] **SEC-03** Leave apply uses `req.staff.id`. New route `POST /leave/apply`; the old `/:id/apply` path stays as an alias that ignores the param. (493a72a)
 - [x] **SEC-04** Payroll read is scoped to the current user (`/payroll/me`). The legacy `/:staffId` route returns 403 unless the ID is the caller's. (1a027b6)
 - [x] **SEC-05** Tickets get ownership checks, and the server sets `senderRole`. (f5646c5)
@@ -58,7 +58,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 - SEC-12 (spoofable geofence) → Phase 3.2 (IP allow-list or QR kiosk).
 - UI-11 (landing page marketing claims): **owner's call** on the copy, so it was left as is. UI-12 (accessibility of clickable `div`s, `window.confirm`) → Phase 2 design system.
 
-**Exit criteria:** every finding in AUDIT §1–4 is closed or deliberately deferred, with a note. ✅ Met, except the two owner-only Phase 0 items (SEC-01 history purge and the production data check).
+**Exit criteria:** every finding in AUDIT §1–4 is closed or deliberately deferred, with a note. ✅ Met. The two owner-only Phase 0 items were closed by the owner on 2026-11-12: Twilio was unused, and the database is development only.
 
 ## Phase 2: Foundation (make it safe to grow)
 
@@ -69,7 +69,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 ### 2A: Server foundation
 - [x] **TypeScript server** (D1): done (4577c27). Lint and Prettier added (7bb1592, ace242e). every file converted, `strict` on, run with `tsx` (no build step, so no Render change), `npm run typecheck`. Typed models, typed `req.staff`/`req.admin`, typed services.
 - [x] Shared `AppError` + `respondWithError` (`lib/errors.ts`). Services throw `AppError`. (4577c27, 7bb1592)
-- [x] **Tenant-ready data** (D5): done (8f56a8a). **Owner:** run `scripts/backfill-organization.ts` on production (dry run first). Optional, since new rows already get the field and old rows only matter once multi-company lands. `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
+- [x] **Tenant-ready data** (D5): done (8f56a8a). Production will start on a new database, so every row gets the field at creation and no backfill is needed. The script stays for any old database. `Organization` model, an `organization` field on every top-level collection through one plugin, a default org, and a backfill migration script (dry-run first; **run on production only with owner sign-off**).
 - [x] **Transactions where money moves** (D2): done (31b25d7). payroll generation and leave reconciliation run in a session when the DB supports it; tests use an in-memory replica set.
 - [x] **Auth rebuild:** (9545431), except the two items noted below
   - [x] One `User`-style identity for admins and staff, with an RBAC permissions matrix (super_admin, hr_admin, finance, manager, employee, intern). The env-based admin becomes a seeded super_admin account.

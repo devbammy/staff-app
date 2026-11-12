@@ -4,7 +4,7 @@
 
 No code was changed during this audit. Each finding has an ID that `TASKS.md` refers to.
 
-> **Status (2026-11-12):** all §1–4 findings are fixed on branch `fix/phase-0-emergency`, including SEC-06 (real admin accounts), SEC-07 (session cookie only), UI-11 (landing page removed) and UI-12 (accessible primitives; full audit in Phase 4). SEC-12 and the holiday part of BUG-20 remain deferred with notes in `TASKS.md`. SEC-01 still needs the owner to regenerate the codes and purge git history. This document is the original snapshot; `TASKS.md` tracks resolution.
+> **Status (2026-11-12):** all §1–4 findings are fixed on branch `fix/phase-0-emergency`, including SEC-06 (real admin accounts), SEC-07 (session cookie only), UI-11 (landing page removed) and UI-12 (accessible primitives; full audit in Phase 4). SEC-12 and the holiday part of BUG-20 remain deferred with notes in `TASKS.md`. SEC-01 is closed: the owner confirmed Twilio was never used, so no regeneration or history purge is needed. The production data check (§ below) doesn't apply, because the current database is development only and production will start on a new one. This document is the original snapshot; `TASKS.md` tracks resolution.
 
 **Severity**
 - **P0 (critical):** a security hole or a core feature that doesn't work in production. Fix it now.
