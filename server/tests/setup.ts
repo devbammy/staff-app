@@ -13,6 +13,11 @@ let adminHash: string;
 
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  // Many tests fake Date and jump it ahead. Mongoose then thinks the last
+  // heartbeat is stale, reports "disconnected" and buffers startSession()
+  // until the next real heartbeat, which can exceed the 10s buffer timeout
+  // under load. We always connect before any test, so buffering isn't needed.
+  mongoose.set('bufferCommands', false);
   await mongoose.connect(replSet.getUri());
   // Build unique indexes (e.g. one attendance per staff per day) before tests run
   await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
