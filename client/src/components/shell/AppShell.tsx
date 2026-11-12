@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Command } from 'cmdk';
 import {
+  KeyRound,
   LogOut,
   Menu as MenuIcon,
   Monitor,
@@ -10,13 +11,14 @@ import {
   MoreHorizontal,
   Search,
   SunMedium,
+  UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { useSession, useSignOut } from '@/features/auth/session';
+import { isEmployee, useSession, useSignOut } from '@/features/auth/session';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '@/lib/theme';
 import type { Session } from '@/lib/types';
 import { allItems, navFor, type NavItem } from './nav';
@@ -108,6 +110,23 @@ const UserMenu = ({ session }: { session: Session }) => {
             <p className="text-sm font-[560]">{session.user.name}</p>
             <p className="text-xs text-muted">{session.user.email}</p>
           </div>
+          <Menu.Separator className="my-1 h-px bg-line" />
+          {isEmployee(session) ? (
+            <Menu.Item
+              onSelect={() => navigate('/staff/profile')}
+              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-ink/5"
+            >
+              <UserRound className="size-4" aria-hidden />
+              Your profile
+            </Menu.Item>
+          ) : null}
+          <Menu.Item
+            onSelect={() => navigate('/change-password')}
+            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-ink/5"
+          >
+            <KeyRound className="size-4" aria-hidden />
+            Change password
+          </Menu.Item>
           <Menu.Separator className="my-1 h-px bg-line" />
           <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">Appearance</p>
           {(['system', 'light', 'dark'] as const).map((t) => {

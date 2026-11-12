@@ -5,6 +5,7 @@ import { MyProfilePage } from '@/features/people/MyProfilePage';
 import { PersonPage } from '@/features/people/PersonPage';
 import { PeoplePage } from '@/features/admin/PeoplePage';
 import type { EmployeeProfile } from '@/lib/types';
+import { allItems } from '@/components/shell/nav';
 import { mockApi, renderAt, session } from './utils';
 
 const profile = (over: Partial<EmployeeProfile> = {}): EmployeeProfile => ({
@@ -38,6 +39,14 @@ const employment = {
   employmentStage: 'probation',
   probationEndDate: '2025-07-06T00:00:00.000Z',
 };
+
+describe('navigation', () => {
+  it('gives staff a way to their profile and the directory', () => {
+    const items = allItems(session()).map((i) => i.to);
+    expect(items).toContain('/staff/profile');
+    expect(items).toContain('/directory');
+  });
+});
 
 describe('my profile (staff)', () => {
   it('masks own numbers on screen and sends only what changed to HR', async () => {

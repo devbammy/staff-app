@@ -16,6 +16,7 @@ import {
   ScrollText,
   Settings,
   Sun,
+  UserRound,
   Users,
   Wallet,
   type LucideIcon,
@@ -100,6 +101,12 @@ export const navFor = (session: Session): NavGroup[] => {
           label: 'Directory',
           icon: Contact,
           keywords: ['org chart', 'colleagues', 'people', 'who'],
+        },
+        {
+          to: '/staff/profile',
+          label: 'Profile',
+          icon: UserRound,
+          keywords: ['me', 'account', 'bank', 'details', 'documents', 'password'],
         },
         {
           to: '/staff/rules',
