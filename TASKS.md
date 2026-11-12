@@ -140,12 +140,13 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Payroll reports: by department, statutory remittance summaries (PAYE with TIN and state, pension by PFA with RSA PIN, NHF, NSITF; XLSX download).
 
 ### 3.5 Performance
-- [ ] Review cycles (quarterly or annual) with templates.
-- [ ] Goals and OKRs per employee, linked to the review.
-- [ ] Competency ratings plus self-review, manager review, and optional 360 peer feedback.
-- [ ] Calibration view for HR.
-- [ ] Performance improvement plans (PIPs).
-- [ ] Connect the existing task and recommendation data as inputs.
+- [x] Review cycles (quarterly, annual or custom) with templates. A cycle goes draft → open → calibration → closed, can be limited to departments, and keeps a copy of its template at launch.
+- [x] Goals and OKRs per employee (key results compute progress), managed by the person, their line manager or HR. Goals are shown in the review and snapshotted when the manager sends it.
+- [x] Competency ratings (1–5) with self-review, manager review and an overall rating; optional 360 colleague feedback, shown to the person without names.
+- [x] Calibration view for HR: stage counts, proposed vs final rating spread, and a final rating per person. Closing a cycle accepts the manager's rating where HR didn't change it.
+- [x] Performance improvement plans: objectives, check-ins, extend, and outcome (passed, not passed, cancelled), run by the line manager or HR.
+- [x] Task and attendance figures for the review period (tasks done, on time, overdue; days worked, punctuality) are shown to the reviewer and saved with the review. "On time" uses a task's last update, since tasks have no completion date. The Insights recommendations aren't shown in the review.
+- [x] The old monthly reviews are kept as "Monthly check-ins" (an HR tab, and in the person's past reviews).
 
 ### 3.6 Recruitment and onboarding
 - [ ] Job requisitions → approval → posting.
@@ -187,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 3.5 Performance complete: review templates and cycles, self, manager and 360 reviews, HR calibration, goals and OKRs, improvement plans, and task and attendance evidence. API at `/api/performance/*`; screens at Performance (staff), Team performance (team leads), Performance (HR), `/reviews/:id` and `/plans/:id`. 202 server and 29 client tests pass.
 - 2026-11-12: Phase 3.4 Payroll complete: salary structures, versioned statutory rules (approval blocked until confirmed), payroll runs with four-eyes approval, penalties, unpaid leave, overtime, loans and one-off items, PDF payslips by email, bank schedule and statutory reports. The old per-person generate and mark-paid endpoints were removed. 193 server and 25 client tests pass.
 - 2026-11-12: Phase 3.3 Leave management complete: leave types and policies, balance ledger with accrual, carry-over and expiry, two-step approval, working-day counting, team calendar with clash warnings, cancel and recall, and sick notes. New permission `leave:manage`. 182 server and 22 client tests pass.
 - 2026-11-12: Phase 3.2 Attendance and time complete: schedules (remote and hybrid), clock-in by location, office network or reception kiosk QR (SEC-12), Nigerian holidays, missed clock-out auto-close, correction requests with penalty adjustment, overtime approval, and timesheets. New permission `attendance:manage`. 167 server and 20 client tests pass.

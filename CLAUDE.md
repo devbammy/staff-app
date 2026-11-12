@@ -85,6 +85,11 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Types and rules live in `LeavePolicy` (`services/leavePolicyService.ts`, defaults seeded on first use). `Leave.leaveType` stores the policy `code`.
   - Balances are the append-only `LeaveLedger`; `services/leaveBalanceService.ts` writes accruals, carry-over and expiry with idempotent keys. Never edit ledger rows; add an adjustment.
   - Requests go through `services/leaveRequestService.ts`: `checkRequest` (eligibility, working days via `planRange`, balance, document), `decideLeave` (line manager, then HR), `cancelLeave` and `recallLeave`.
+- **Performance (3.5):** `/api/performance/*`, `services/performanceService.ts`, `controllers/appraisalController.ts`.
+  - Templates (`ReviewTemplate`) are copied into a `ReviewCycle` at launch (`templateSnapshot`). Launch creates one `Appraisal` per active person, and the manager is fixed then (`lineManagerOf`).
+  - An appraisal goes self → manager → calibration → done. `roleIn(req, appraisal)` decides what each viewer gets (self, manager, hr, peer), and `presentAppraisal` hides the manager review, final rating and peer names from the person until it's done.
+  - HR is `reviews:manage`. Goals belong to the person, their line manager or HR (`canManageGoalsOf`). PIPs are run by the line manager or HR (`canRunPip`).
+  - The legacy `PerformanceReview` (`/api/review/*`) remains as "monthly check-ins".
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

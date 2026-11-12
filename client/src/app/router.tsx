@@ -96,6 +96,19 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <HomeRedirect /> },
           // Everyone signed in
+          // One review or plan: the person, their manager, colleagues asked
+          // for feedback and HR all land here; the server shapes the view [3.5]
+          {
+            path: '/reviews/:id',
+            element: page(
+              () => import('@/features/performance/AppraisalPage'),
+              'AppraisalPage',
+            ),
+          },
+          {
+            path: '/plans/:id',
+            element: page(() => import('@/features/performance/StaffPages'), 'PipPage'),
+          },
           {
             path: '/directory',
             element: page(
@@ -140,8 +153,8 @@ export const router = createBrowserRouter([
               {
                 path: '/staff/reviews',
                 element: page(
-                  () => import('@/features/staff/ReviewsPage'),
-                  'ReviewsPage',
+                  () => import('@/features/performance/StaffPages'),
+                  'MyPerformancePage',
                 ),
               },
               {
@@ -192,6 +205,13 @@ export const router = createBrowserRouter([
           {
             element: <Gate allow={(s) => s.isTeamLead} />,
             children: [
+              {
+                path: '/staff/team-performance',
+                element: page(
+                  () => import('@/features/performance/StaffPages'),
+                  'TeamPerformancePage',
+                ),
+              },
               {
                 path: '/staff/manager-dashboard',
                 element: page(
@@ -327,8 +347,15 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/reviews',
                     element: page(
-                      () => import('@/features/admin/WorkPages'),
-                      'ReviewsAdminPage',
+                      () => import('@/features/performance/AdminPages'),
+                      'PerformanceAdminPage',
+                    ),
+                  },
+                  {
+                    path: '/admin/reviews/cycles/:id',
+                    element: page(
+                      () => import('@/features/performance/AdminPages'),
+                      'CyclePage',
                     ),
                   },
                 ],

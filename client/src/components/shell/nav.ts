@@ -19,6 +19,7 @@ import {
   ScrollText,
   Settings,
   Sun,
+  Target,
   UserRound,
   Users,
   Wallet,
@@ -98,9 +99,9 @@ export const navFor = (session: Session): NavGroup[] => {
         },
         {
           to: '/staff/reviews',
-          label: 'Reviews',
+          label: 'Performance',
           icon: BadgeCheck,
-          keywords: ['performance'],
+          keywords: ['reviews', 'appraisal', 'goals', 'okr', 'feedback'],
         },
         {
           to: '/staff/tickets',
@@ -137,6 +138,12 @@ export const navFor = (session: Session): NavGroup[] => {
       items: [
         { to: '/staff/manager-dashboard', label: 'Team overview', icon: Users },
         { to: '/staff/team-tasks', label: 'Team tasks', icon: ClipboardList },
+        {
+          to: '/staff/team-performance',
+          label: 'Team performance',
+          icon: Target,
+          keywords: ['reviews', 'appraisal', 'goals', 'improvement plan', 'pip'],
+        },
         {
           to: '/staff/team-approvals',
           label: 'Approvals',
@@ -200,8 +207,16 @@ export const navFor = (session: Session): NavGroup[] => {
       }),
       ...admin(session, 'reviews:manage', {
         to: '/admin/reviews',
-        label: 'Reviews',
+        label: 'Performance',
         icon: BadgeCheck,
+        keywords: [
+          'reviews',
+          'appraisal',
+          'cycles',
+          'calibration',
+          'improvement plan',
+          'pip',
+        ],
       }),
       ...admin(session, 'tasks:manage', {
         to: '/admin/tasks',

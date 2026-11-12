@@ -175,7 +175,8 @@ const AddReview = ({
   );
 };
 
-export const ReviewsAdminPage = () => {
+/** Monthly check-ins (quick 1–5 ratings). Embedded as a tab of Performance [3.5]. */
+export const ReviewsAdminPage = ({ embedded = false }: { embedded?: boolean }) => {
   const people = useStaffOptions();
   const [staffId, setStaffId] = useState('');
   const [period, setPeriod] = useState('');
@@ -192,16 +193,18 @@ export const ReviewsAdminPage = () => {
   });
   return (
     <>
-      <PageHeader
-        title="Performance reviews"
-        description="Monthly ratings and feedback for each person."
-        actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            <Plus />
-            Write a review
-          </Button>
-        }
-      />
+      {embedded ? null : (
+        <PageHeader
+          title="Performance reviews"
+          description="Monthly ratings and feedback for each person."
+          actions={
+            <Button variant="primary" onClick={() => setOpen(true)}>
+              <Plus />
+              Write a review
+            </Button>
+          }
+        />
+      )}
       <FilterBar>
         <Field label="Person">
           {(p) => (
@@ -234,6 +237,12 @@ export const ReviewsAdminPage = () => {
         {period || staffId ? (
           <Button variant="ghost" onClick={() => (setPeriod(''), setStaffId(''))}>
             Clear filters
+          </Button>
+        ) : null}
+        {embedded ? (
+          <Button className="ml-auto" onClick={() => setOpen(true)}>
+            <Plus />
+            Write a check-in
           </Button>
         ) : null}
       </FilterBar>

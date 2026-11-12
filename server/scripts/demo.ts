@@ -508,6 +508,186 @@ const main = async () => {
     });
   }
 
+  // Performance [3.5]: last quarter's cycle is open with people at each
+  // stage; the quarter before is closed. Goals and one improvement plan.
+  {
+    const perf = await import('../services/performanceService.js');
+    const { default: ReviewCycle } = await import('../models/ReviewCycle.js');
+    const { default: ReviewTemplate } = await import('../models/ReviewTemplate.js');
+    const { default: Appraisal } = await import('../models/Appraisal.js');
+    const { default: Goal } = await import('../models/Goal.js');
+    const { default: Pip } = await import('../models/Pip.js');
+    const [standard] = await perf.listTemplates();
+    const with360 = await ReviewTemplate.create({
+      ...perf.DEFAULT_TEMPLATE,
+      name: 'Quarterly with colleague feedback',
+      peerFeedback: true,
+    });
+    const quarter = (back: number) => {
+      const q = Math.floor(today.getUTCMonth() / 3) - back;
+      const y = today.getUTCFullYear() + Math.floor(q / 4);
+      const qi = ((q % 4) + 4) % 4;
+      return {
+        name: `Q${qi + 1} ${y} review`,
+        start: new Date(Date.UTC(y, qi * 3, 1)),
+        end: new Date(Date.UTC(y, qi * 3 + 3, 0)),
+      };
+    };
+    const by = (h: string) => ({ id: staff.get(h)!._id, name: staff.get(h)!.name });
+    const ratings = (n: number[]) =>
+      perf.DEFAULT_TEMPLATE.competencies.map((c, i) => ({
+        key: c.key,
+        rating: n[i % n.length],
+      }));
+
+    // Open cycle, launched through the service
+    const q = quarter(1);
+    const open = await ReviewCycle.create({
+      name: q.name,
+      kind: 'quarterly',
+      periodStart: q.start,
+      periodEnd: q.end,
+      selfDue: time.addDays(today, 5),
+      managerDue: time.addDays(today, 14),
+      template: with360._id,
+      createdBy: by('tunde'),
+    });
+    await perf.launchCycle(null as never, open._id);
+    const appraisal = async (h: string) =>
+      (await Appraisal.findOne({ cycle: open._id, staff: staff.get(h)!._id }))!;
+    // Funke sent her self-review: with Emeka now; Chidi is asked for feedback
+    const funke = await appraisal('funke');
+    funke.set({
+      stage: 'manager',
+      self: {
+        ratings: ratings([4, 4, 5]),
+        summary: 'Shipped the attendance export and paired with Amaka most weeks.',
+        submittedAt: time.addDays(today, -2),
+      },
+      peers: [{ reviewer: staff.get('chidi')!._id, requestedBy: by('emeka') }],
+    });
+    await funke.save();
+    // Musa and Kemi are in calibration
+    for (const [h, lead, overall, r] of [
+      ['musa', 'emeka', 4, [4, 3, 4]],
+      ['kemi', 'halima', 5, [5, 5, 4]],
+      ['ifeanyi', 'halima', 3, [3, 3, 4]],
+    ] as const) {
+      const a = await appraisal(h);
+      a.set({
+        stage: 'calibration',
+        self: { ratings: ratings([...r]), submittedAt: time.addDays(today, -6) },
+        managerReview: {
+          ratings: ratings([...r]),
+          summary: 'Consistent delivery this quarter.',
+          overall,
+          by: by(lead),
+          submittedAt: time.addDays(today, -3),
+        },
+        inputs: await perf.inputsFor(staff.get(h)!._id, q.start, q.end),
+      });
+      await a.save();
+    }
+
+    // Closed cycle: Chidi's result waits for him to read it
+    const p = quarter(2);
+    const closed = await ReviewCycle.create({
+      name: p.name,
+      kind: 'quarterly',
+      periodStart: p.start,
+      periodEnd: p.end,
+      template: standard._id,
+      templateSnapshot: { ...perf.DEFAULT_TEMPLATE },
+      status: 'closed',
+      launchedAt: p.end,
+      closedAt: time.addDays(p.end, 30),
+      createdBy: by('tunde'),
+    });
+    await Appraisal.create({
+      cycle: closed._id,
+      staff: staff.get('chidi')!._id,
+      manager: staff.get('emeka')!._id,
+      stage: 'done',
+      self: {
+        ratings: ratings([4, 4, 3]),
+        summary: 'Took on the payroll screens.',
+        submittedAt: p.end,
+      },
+      managerReview: {
+        ratings: ratings([4, 3, 4]),
+        summary:
+          'Strong quarter. Next: own a feature end to end and write the tests first.',
+        overall: 4,
+        by: by('emeka'),
+        submittedAt: p.end,
+      },
+      inputs: {
+        tasks: { total: 9, completed: 8, onTimeRate: 88, overdue: 0 },
+        attendance: { present: 55, late: 4, absent: 1, leave: 2, punctualityRate: 93 },
+      },
+      calibration: { finalRating: 4, by: by('tunde'), at: p.end },
+    });
+
+    // Goals
+    await Goal.create([
+      {
+        staff: staff.get('chidi')!._id,
+        title: 'Make payslips self-serve',
+        keyResults: [
+          { title: 'Payslip PDF download', target: 1, current: 1 },
+          { title: 'Fewer payslip tickets a month', target: 10, current: 6 },
+        ],
+        progress: 80,
+        dueDate: time.addDays(today, 40),
+        createdBy: by('chidi'),
+      },
+      {
+        staff: staff.get('chidi')!._id,
+        title: 'Mentor a SIWES student',
+        progress: 50,
+        dueDate: time.addDays(today, 60),
+        createdBy: by('emeka'),
+      },
+      {
+        staff: staff.get('funke')!._id,
+        title: 'Move every export to the new API',
+        keyResults: [{ title: 'Exports moved', target: 6, current: 4, unit: 'exports' }],
+        progress: 67,
+        dueDate: time.addDays(today, 20),
+        createdBy: by('emeka'),
+      },
+    ]);
+
+    // An improvement plan Ada runs for Segun
+    await Pip.create({
+      staff: staff.get('segun')!._id,
+      manager: staff.get('ada')!._id,
+      reason:
+        'Several missed hand-offs to the front desk and late arrivals this quarter.',
+      startDate: time.addDays(today, -21),
+      endDate: time.addDays(today, 39),
+      objectives: [
+        {
+          title: 'Arrive by 9:00 every working day',
+          measure: 'No late marks for 4 weeks',
+        },
+        {
+          title: 'Daily hand-off note to reception',
+          measure: 'Sent before 17:00',
+          status: 'met',
+        },
+      ],
+      checkIns: [
+        {
+          date: time.addDays(today, -7),
+          note: 'Hand-off notes are going out daily. Two late arrivals last week.',
+          by: by('ada'),
+        },
+      ],
+      createdBy: by('ada'),
+    });
+  }
+
   // Tickets and an announcement
   await Ticket.create({
     title: 'Clock-in says I am outside the office',

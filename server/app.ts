@@ -27,6 +27,7 @@ import authRoutes from './routes/authRoutes.js';
 import peopleRoutes from './routes/peopleRoutes.js';
 import timesheetRoutes from './routes/timesheetRoutes.js';
 import kioskRoutes from './routes/kioskRoutes.js';
+import performanceRoutes from './routes/performanceRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -114,6 +115,7 @@ app.use('/api/manager', managerRoutes);
 app.use('/api/people', peopleRoutes);
 app.use('/api/timesheets', timesheetRoutes);
 app.use('/api/kiosk', kioskRoutes);
+app.use('/api/performance', performanceRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's
