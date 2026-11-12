@@ -24,10 +24,11 @@ export const Conversation = ({
 }) => {
   const [message, setMessage] = useState('');
   const end = useRef<HTMLDivElement>(null);
-  useEffect(
-    () => end.current?.scrollIntoView({ block: 'end' }),
-    [ticket.messages.length],
-  );
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and
+  // React would call a returned value as the cleanup ("destroy is not a function")
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [ticket.messages.length]);
 
   return (
     <div className="flex flex-col gap-4">
