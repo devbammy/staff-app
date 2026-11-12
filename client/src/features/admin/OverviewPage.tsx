@@ -150,7 +150,7 @@ const TodayAtWork = () => {
             {notIn.slice(0, 12).map((s) => (
               <li key={s._id}>
                 <Link
-                  to={`/admin/staff?focus=${s._id}`}
+                  to={`/admin/staff/${s._id}`}
                   className="flex h-8 items-center gap-2 rounded-full border border-line bg-surface pl-1 pr-3 text-sm hover:border-muted/50"
                 >
                   <Avatar name={s.name} size={24} />

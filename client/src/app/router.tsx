@@ -84,6 +84,14 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <HomeRedirect /> },
+          // Everyone signed in
+          {
+            path: '/directory',
+            element: page(
+              () => import('@/features/people/DirectoryPage'),
+              'DirectoryPage',
+            ),
+          },
           {
             element: <Gate allow={isEmployee} />,
             children: [
@@ -156,7 +164,10 @@ export const router = createBrowserRouter([
               },
               {
                 path: '/staff/profile',
-                element: page(() => import('@/features/staff/MorePages'), 'ProfilePage'),
+                element: page(
+                  () => import('@/features/people/MyProfilePage'),
+                  'MyProfilePage',
+                ),
               },
             ],
           },
@@ -202,6 +213,13 @@ export const router = createBrowserRouter([
                     element: page(
                       () => import('@/features/admin/PeoplePage'),
                       'PeoplePage',
+                    ),
+                  },
+                  {
+                    path: '/admin/staff/:id',
+                    element: page(
+                      () => import('@/features/people/PersonPage'),
+                      'PersonPage',
                     ),
                   },
                   {

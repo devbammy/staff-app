@@ -114,6 +114,102 @@ const main = async () => {
       { department: dept._id },
     );
   }
+
+  // Core HR [3.1]: job titles, start dates, probation, a reporting line,
+  // one filled-in profile and one change request waiting for HR
+  const { default: EmploymentEvent } = await import('../models/EmploymentEvent.js');
+  const { default: EmployeeProfile } = await import('../models/EmployeeProfile.js');
+  const { default: ProfileChangeRequest } =
+    await import('../models/ProfileChangeRequest.js');
+  const { encryptInput } = await import('../services/profileService.js');
+  const titles: Record<string, [string, string]> = {
+    ada: ['Head of operations', 'L5'],
+    tunde: ['People partner', 'L4'],
+    ngozi: ['Finance lead', 'L4'],
+    emeka: ['Engineering lead', 'L5'],
+    halima: ['Design lead', 'L4'],
+    chidi: ['Backend developer', 'L2'],
+    funke: ['Frontend developer', 'L3'],
+    musa: ['QA engineer', 'L2'],
+    kemi: ['Product designer', 'L3'],
+    ifeanyi: ['Brand designer', 'L2'],
+    zainab: ['Office manager', 'L3'],
+    segun: ['Facilities officer', 'L1'],
+    amaka: ['Engineering intern', 'Intern'],
+    bola: ['Design intern', 'Intern'],
+    yemi: ['Accountant', 'L2'],
+    grace: ['HR officer', 'L2'],
+  };
+  const startOf = (handle: string, i: number) =>
+    ['amaka', 'bola'].includes(handle)
+      ? time.addDays(time.workDateOf(new Date()), -45)
+      : new Date(Date.UTC(2021 + (i % 4), (i * 3) % 12, 6));
+  let i = 0;
+  for (const [handle, person] of staff) {
+    const [jobTitle, grade] = titles[handle];
+    const intern = ['amaka', 'bola'].includes(handle);
+    const startDate = startOf(handle, i++);
+    person.set({
+      jobTitle,
+      grade,
+      startDate,
+      employmentType: intern ? 'intern' : handle === 'segun' ? 'contract' : 'full_time',
+      employmentStage: intern ? 'probation' : 'confirmed',
+      probationEndDate: intern ? time.addDays(startDate, 60) : undefined,
+      workLocation: 'Abuja office',
+    });
+    await person.save();
+    await EmploymentEvent.create({
+      staff: person._id,
+      type: 'hired',
+      effectiveDate: startDate,
+      changes: [
+        { field: 'jobTitle', from: null, to: jobTitle },
+        { field: 'salary', from: null, to: person.salary },
+      ],
+      recordedBy: { name: 'Demo seed' },
+    });
+  }
+  // Ada reports to nobody; the team leads report to her
+  for (const lead of ['tunde', 'ngozi', 'emeka', 'halima']) {
+    await Staff.updateOne(
+      { _id: staff.get(lead)!._id },
+      { manager: staff.get('ada')!._id },
+    );
+  }
+  await EmploymentEvent.create({
+    staff: staff.get('funke')!._id,
+    type: 'promoted',
+    effectiveDate: new Date(Date.UTC(2025, 3, 1)),
+    changes: [{ field: 'jobTitle', from: 'Junior developer', to: 'Frontend developer' }],
+    note: 'Led the dashboard rebuild',
+    recordedBy: { name: 'Tunde Bakare' },
+  });
+  await EmployeeProfile.create({
+    staff: staff.get('chidi')!._id,
+    ...encryptInput({
+      dateOfBirth: new Date('1996-05-14'),
+      maritalStatus: 'single',
+      nationality: 'Nigerian',
+      stateOfOrigin: 'Anambra',
+      address: { line: '14 Aminu Kano Crescent', city: 'Abuja', state: 'FCT' },
+      emergencyContacts: [
+        { name: 'Ngozi Obi', relationship: 'Mother', phone: '08031112222' },
+      ],
+      bank: { bankName: 'GTBank', accountName: 'Chidi Obi', accountNumber: '0123456789' },
+      pension: { pfa: 'Stanbic IBTC Pension', rsaPin: 'PEN100200300400' },
+      taxId: '23456789-0001',
+    }),
+  });
+  await ProfileChangeRequest.create({
+    staff: staff.get('funke')!._id,
+    changes: encryptInput({
+      bank: { bankName: 'Kuda', accountNumber: '2034567890' },
+    }),
+    fields: ['bank'],
+    note: 'I moved my salary account',
+  });
+
   // Attendance: last 22 working days + today
   const today = time.workDateOf(new Date());
   const everyone = [...staff.values()];

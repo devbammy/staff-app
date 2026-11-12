@@ -5,14 +5,17 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { Session } from '@/lib/types';
 
-type Handler = (req: { method: string; path: string; body: unknown }) => {
-  status?: number;
-  body?: unknown;
-} | undefined;
+type Handler = (req: { method: string; path: string; body: unknown; url: string }) =>
+  | {
+      status?: number;
+      body?: unknown;
+    }
+  | undefined;
 
 /**
  * Fake the API at the fetch level. Handlers get method + path (without the
- * base URL and query) and return { status, body }; unmatched calls → 404.
+ * base URL and query) plus the full url, and return { status, body };
+ * unmatched calls → 404.
  * Returns the list of calls for assertions.
  */
 export const mockApi = (handler: Handler) => {
@@ -25,7 +28,10 @@ export const mockApi = (handler: Handler) => {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body;
       calls.push({ method, path, body, url });
-      const res = handler({ method, path, body }) ?? { status: 404, body: { message: 'Not found' } };
+      const res = handler({ method, path, body, url }) ?? {
+        status: 404,
+        body: { message: 'Not found' },
+      };
       return new Response(JSON.stringify(res.body ?? {}), {
         status: res.status ?? 200,
         headers: { 'Content-Type': 'application/json' },
@@ -36,7 +42,13 @@ export const mockApi = (handler: Handler) => {
 };
 
 export const session = (overrides: Partial<Session> = {}): Session => ({
-  user: { _id: 'u1', name: 'Chidi Obi', email: 'chidi@startech.demo', role: 'staff', salary: 280000 },
+  user: {
+    _id: 'u1',
+    name: 'Chidi Obi',
+    email: 'chidi@startech.demo',
+    role: 'staff',
+    salary: 280000,
+  },
   permissions: [],
   isAdmin: false,
   isTeamLead: false,
@@ -50,7 +62,9 @@ export const renderAt = (
   { path = '/', route }: { path?: string; route?: string } = {},
 ) => {
   route ??= path;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>

@@ -104,13 +104,13 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
 Each module ships with: model, migrations, API, validation, tests, UI, permissions, and audit logging.
 
 ### 3.1 Core HR / Employee records
-- [ ] Full employee profile: personal details, emergency contacts, next of kin, bank details (encrypted at rest), pension PFA and RSA PIN, tax ID, NHF.
-- [ ] Employment details: job title, grade or level, employment type (full-time, contract, SIWES/intern, part-time), start date, probation end, reporting line (`managerId`), work location.
-- [ ] Employment lifecycle: probation → confirmed → promoted, transferred, suspended → exit. Keep a dated history.
-- [ ] Org chart, generated from reporting lines.
-- [ ] Document vault on Cloudinary or S3: offer letter, ID, certificates, signed policies. Include expiry tracking and per-role visibility.
-- [ ] Employee self-service: update personal fields through an approval request handled by HR.
-- [ ] Bulk import and export (CSV or XLSX).
+- [x] Full employee profile: personal details, emergency contacts, next of kin, bank details (encrypted at rest), pension PFA and RSA PIN, tax ID, NHF. `EmployeeProfile`; identifiers use AES-256-GCM (`FIELD_ENCRYPTION_KEY`), are masked by default, and are revealed only with `staff:sensitive` (HR, finance). Every reveal is audited. **Owner:** set `FIELD_ENCRYPTION_KEY` on Render before deploying.
+- [x] Employment details: job title, grade or level, employment type (full-time, contract, SIWES/intern, part-time), start date, probation end, reporting line (`managerId`), work location.
+- [x] Employment lifecycle: probation → confirmed → promoted, transferred, suspended → exit. Keep a dated history. `EmploymentEvent`, one transaction per change. Suspended staff can’t clock in and get no automatic absences. *Not yet:* future-dated changes (record them on the day).
+- [x] Org chart, generated from reporting lines (`/directory` for everyone; falls back to the department team lead).
+- [x] Document vault on Cloudinary or S3 (private `authenticated` uploads with 5-minute signed links; `documents:manage`): offer letter, ID, certificates, signed policies. Include expiry tracking and per-role visibility.
+- [x] Employee self-service: update personal fields through an approval request handled by HR.
+- [x] Bulk import and export (CSV or XLSX). Import checks every row and is all-or-nothing (up to 500 rows). Export neutralises spreadsheet formulas.
 
 ### 3.2 Attendance and time
 - [ ] Shifts and work schedules (per department or per person), including remote and hybrid days.
@@ -187,6 +187,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 3.1 Core HR complete: employee profiles with encrypted identifiers, employment details and dated lifecycle, change requests, directory and org chart, document vault, alerts, and CSV/XLSX import and export. New permissions `staff:sensitive` and `documents:manage`. 149 server and 12 client tests pass. Commits bf9741a and the next.
 - 2026-11-12: Phase 2B (UI overhaul) complete. Every screen rebuilt in the approved design, client tests in CI, old UI deleted, and legacy auth removed from the server (SEC-07). 130 server tests and 8 client tests pass. Phase 2 is done. Commits from the design sign-off to 7d27392.
 - 2026-11-11: Phase 2A (server foundation) complete except TOTP 2FA (moved to Phase 4). Strict TypeScript server, RBAC and session auth, audit log, tenant-ready data, transactions, settings, job catch-up, logging, CI. 122 tests. Commits 8791b2b to bd8cc26.
 - 2026-11-11: Phase 1 complete on `fix/phase-0-emergency` (local only; push and merge wait until all tasks are done). 70 server tests pass, client lint has 0 errors, and the client build passes. New server modules: `lib/time.js`, `config/attendancePolicy.js`, `config/leavePolicy.js`, `services/{payroll,department,leave}Service.js`, `middleware/{validate,errorHandler}.js`, `validation/*`. New dependencies: zod, helmet, express-rate-limit (runtime); vitest, supertest, mongodb-memory-server (dev). Commits 9ae0aa6 to 5a79b84.

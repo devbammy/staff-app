@@ -325,6 +325,16 @@ describe('employment lifecycle [3.1]', () => {
     );
     await event(person._id, { type: 'reinstated' }).expect(201);
     expect((await Staff.findById(person._id))!.employmentStage).toBe('confirmed');
+
+    // Their own history leaves out HR's notes
+    const mine = await request(app)
+      .get('/api/people/me/events')
+      .set('Cookie', asCookie(person));
+    expect(mine.body.events.map((e: { type: string }) => e.type)).toEqual([
+      'reinstated',
+      'suspended',
+    ]);
+    expect(JSON.stringify(mine.body)).not.toContain('Investigation');
   });
 
   it('transfers move department membership and reject reporting loops', async () => {

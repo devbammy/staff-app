@@ -130,7 +130,11 @@ export const getEvents: RequestHandler = async (req, res) => {
 
 export const getMyEvents: RequestHandler = async (req, res) => {
   try {
-    res.json({ success: true, events: await listEmploymentEvents(req.staff!.id) });
+    // HR notes (e.g. a suspension reason) and who recorded it stay with HR
+    const events = (await listEmploymentEvents(req.staff!.id)).map(
+      ({ note: _note, recordedBy: _by, ...rest }) => rest,
+    );
+    res.json({ success: true, events });
   } catch (error) {
     respondWithError(res, error, 'List my employment events');
   }

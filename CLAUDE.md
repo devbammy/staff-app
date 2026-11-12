@@ -68,9 +68,16 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
 - **Audit:** `services/auditService.ts` `recordAudit(req, { action, entity, before, after })` stores changed fields only, with secrets redacted. **Every HR, money or security write must be audited**, inside the same transaction when there is one. The log is append-only, and `GET /api/admin/audit-logs` reads it.
 - **Jobs (free tier):** `utils/autoAbsentJob.ts` ticks every 10 minutes on weekdays and on boot. `cronJobs/autoWeekendMark.ts` runs hourly on weekends and on boot. `lib/jobs.ts` `runOnce(job, day)` makes each day run once, so missed runs are caught up when the instance wakes.
 - **Tenancy (D5):** every top-level model has `organization` (via `models/plugins/tenant.ts`, defaulting to `DEFAULT_ORGANIZATION_ID`). Queries aren't scoped yet. Apply `tenantPlugin` to every new top-level model.
+- **Core HR (3.1):** `/api/people/*` (`routes/peopleRoutes.ts`).
+  - Current employment values live on `Staff` (jobTitle, grade, employmentType, startDate, probationEndDate, employmentStage, manager, workLocation).
+  - Dated changes go only through `services/employmentService.applyEmploymentEvent`, which also handles deactivate (exited) and reactivate (rejoined).
+  - Personal and statutory data lives in `EmployeeProfile`. Use `services/profileService.ts` (encryptInput, presentProfile, auditView) and never log or audit plain identifiers.
+  - `FIELD_ENCRYPTION_KEY` must never change once data exists.
+  - Document files go through `lib/storage.ts` (mocked in tests).
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.
+  - People screens live in `features/people/` (person page, profile dialog, record-a-change, directory, my profile).
   - `src/lib/api.ts` is a fetch client with `credentials: 'include'` that throws on non-2xx responses. Use it through TanStack Query hooks in each `features/*/hooks.ts`.
   - Shared primitives are in `src/components/ui` (`page.tsx` has PageHeader, DataTable, Tabs, FilterBar, MonthPicker). Routes in `app/router.tsx` load lazily through `page(() => import(...), 'Name')`, behind `RequireSession` and `Gate`.
   - Use the formatters in `lib/format.ts` (Lagos time, ₦). Write UI copy in sentence case.

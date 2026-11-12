@@ -1,378 +1,437 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { Plus, Search, Shuffle } from 'lucide-react';
+import { Download, Plus, Search, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Avatar, EmptyState, ErrorNote, Skeleton, Surface } from '@/components/ui/misc';
 import {
   DataTable,
-  DetailList,
   FilterBar,
   PageHeader,
   Pagination,
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
 } from '@/components/ui/page';
 import { can, useSession } from '@/features/auth/session';
-import { formatDate, formatNaira, sentence } from '@/lib/format';
-import type { AdminRole, PageMeta, Staff } from '@/lib/types';
-import { ADMIN_ROLE_LABEL, deptName, ROLE_LABEL, useDepartments } from './hooks';
+import { formatDate, formatNaira, formatWorkDate, lagosNow, plural } from '@/lib/format';
+import type { ChangeRequest, ImportResult, PageMeta, Staff } from '@/lib/types';
+import { PersonForm } from '@/features/people/PersonForm';
+import { StageBadge } from '@/features/people/PersonPage';
+import {
+  FIELD_LABEL,
+  newPassword,
+  useChangeRequests,
+  usePeopleAlerts,
+} from '@/features/people/hooks';
+import {
+  ADMIN_ROLE_LABEL,
+  deptName,
+  downloadBlob,
+  ROLE_LABEL,
+  useDepartments,
+} from './hooks';
 
-const newPassword = () => {
-  // Readable temporary password: two words + digits (person changes it at first sign-in)
-  const words = [
-    'river',
-    'kola',
-    'harmattan',
-    'zuma',
-    'niger',
-    'adire',
-    'baobab',
-    'jollof',
-    'savanna',
-    'eko',
-  ];
-  const pick = () => words[crypto.getRandomValues(new Uint32Array(1))[0] % words.length];
-  const n = 100 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900);
-  return `${sentence(pick())}-${pick()}-${n}`;
-};
+// ---------- import ----------
 
-const personSchema = z.object({
-  name: z.string().trim().min(2, 'Enter their full name').max(120),
-  email: z.string().trim().email('Enter a valid email'),
-  role: z.enum(['staff', 'manager', 'siwes']),
-  department: z.string().optional(),
-  salary: z.coerce.number().min(0, 'Salary can’t be negative'),
-  phone: z.string().trim().max(30).optional(),
-  gender: z.string().optional(),
-  password: z.string().optional(),
-});
-type PersonValues = z.infer<typeof personSchema>;
+const TEMPLATE =
+  'Name,Email,Role,Department,Job title,Grade,Employment type,Start date,Probation end date,Manager email,Work location,Phone,Gender,Salary\r\n' +
+  'Ada Okafor,ada@example.com,Staff,Engineering,Developer,L2,Full time,2026-01-05,2026-07-05,lead@example.com,Abuja office,08030000000,female,250000\r\n';
 
-const PersonForm = ({
-  person,
+const ImportDialog = ({
   open,
   onOpenChange,
 }: {
-  person: Staff | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) => {
   const qc = useQueryClient();
-  const depts = useDepartments(open);
-  const form = useForm<PersonValues>({ resolver: zodResolver(personSchema) });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState('');
+  const [result, setResult] = useState<ImportResult | null>(null);
   useEffect(() => {
-    if (!open) return;
-    form.reset({
-      name: person?.name ?? '',
-      email: person?.email ?? '',
-      role: (person?.role === 'admin' ? 'staff' : person?.role) ?? 'staff',
-      department:
-        (typeof person?.department === 'object'
-          ? person?.department?._id
-          : person?.department) ?? '',
-      salary: person?.salary ?? 0,
-      phone: person?.phone ?? '',
-      gender: person?.gender ?? '',
-      password: person ? '' : newPassword(),
-    });
-  }, [open, person, form]);
+    if (open) {
+      setFile(null);
+      setResult(null);
+      setPassword(newPassword());
+    }
+  }, [open]);
 
-  const save = useMutation({
-    mutationFn: (v: PersonValues) => {
-      const body: Record<string, unknown> = { ...v, department: v.department || null };
-      if (!v.gender) delete body.gender;
-      if (person) {
-        if (!v.password) delete body.password;
-        return api.put(`/admin/update-staff/${person._id}`, body);
-      }
-      return api.post('/admin/create-staff', body);
+  const run = useMutation({
+    mutationFn: (dryRun: boolean) => {
+      const body = new FormData();
+      body.append('file', file!);
+      body.append('dryRun', String(dryRun));
+      body.append('temporaryPassword', password);
+      return api.post<ImportResult>('/people/import', body);
     },
-    onSuccess: (_d, v) => {
-      qc.invalidateQueries({ queryKey: ['admin'] });
-      toast.success(
-        person
-          ? v.password
-            ? 'Details saved. They must change the new password at next sign-in.'
-            : 'Details saved'
-          : `${v.name} added. Share the temporary password with them privately.`,
-        { duration: 8000 },
-      );
-      onOpenChange(false);
+    onSuccess: (r) => {
+      setResult(r);
+      if (r.applied) {
+        qc.invalidateQueries({ queryKey: ['admin'] });
+        qc.invalidateQueries({ queryKey: ['directory'] });
+        toast.success(
+          `${plural(r.created, 'person', 'people')} added. Share the temporary password privately.`,
+          {
+            duration: 8000,
+          },
+        );
+        onOpenChange(false);
+      }
     },
     onError: (e) => toast.error(e.message),
   });
-  const { errors } = form.formState;
+
+  const problems = result?.rows.filter((r) => r.errors.length) ?? [];
+  const checked = result && !result.applied;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title={person ? `Edit ${person.name}` : 'Add a person'}
-        description={
-          person
-            ? undefined
-            : 'They sign in with this email and must change the temporary password first.'
-        }
+        className="sm:w-[min(40rem,calc(100vw-2rem))]"
+        title="Import people"
+        description="Upload a CSV or Excel file with one person per row. We check every row first, and nothing is added unless every row is right."
         footer={
-          <Button
-            variant="primary"
-            type="submit"
-            form="person-form"
-            loading={save.isPending}
-          >
-            {person ? 'Save details' : 'Add person'}
-          </Button>
+          <>
+            <Button
+              disabled={!file}
+              loading={run.isPending && run.variables === true}
+              onClick={() => run.mutate(true)}
+            >
+              Check file
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!file || !checked || problems.length > 0 || password.length < 8}
+              loading={run.isPending && run.variables === false}
+              onClick={() => run.mutate(false)}
+            >
+              {checked && !problems.length
+                ? `Add ${plural(result.valid, 'person', 'people')}`
+                : 'Add people'}
+            </Button>
+          </>
         }
       >
-        <form
-          id="person-form"
-          className="flex flex-col gap-4"
-          noValidate
-          onSubmit={form.handleSubmit((v) => save.mutate(v))}
-        >
-          <Field label="Full name" error={errors.name?.message}>
-            {(p) => <Input {...p} {...form.register('name')} />}
-          </Field>
-          <Field label="Work email" error={errors.email?.message}>
-            {(p) => <Input {...p} type="email" {...form.register('email')} />}
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Role" error={errors.role?.message}>
-              {(p) => (
-                <Select {...p} {...form.register('role')}>
-                  <option value="staff">Staff</option>
-                  <option value="manager">Team lead</option>
-                  <option value="siwes">SIWES / intern</option>
-                </Select>
-              )}
-            </Field>
-            <Field label="Department">
-              {(p) => (
-                <Select {...p} {...form.register('department')}>
-                  <option value="">Not assigned</option>
-                  {depts.data?.map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Field label="Monthly salary (₦)" error={errors.salary?.message}>
-              {(p) => (
-                <Input
-                  {...p}
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1000}
-                  {...form.register('salary')}
-                />
-              )}
-            </Field>
-            <Field label="Phone">
-              {(p) => <Input {...p} type="tel" {...form.register('phone')} />}
-            </Field>
-            <Field label="Gender">
-              {(p) => (
-                <Select {...p} {...form.register('gender')}>
-                  <option value="">Not recorded</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                </Select>
-              )}
-            </Field>
-          </div>
-          <Field
-            label={person ? 'Reset password' : 'Temporary password'}
-            hint={
-              person
-                ? 'Leave empty to keep their current password.'
-                : 'At least 8 characters, with a letter and a number.'
-            }
-          >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted">
+            Columns: Name and Email are required. Role, Department, Job title, Grade,
+            Employment type, Start date, Probation end date, Manager email, Work location,
+            Phone, Gender and Salary are optional. Dates can be YYYY-MM-DD or DD/MM/YYYY.{' '}
+            <button
+              type="button"
+              className="font-[560] text-adire hover:underline"
+              onClick={() =>
+                downloadBlob(
+                  new Blob([TEMPLATE], { type: 'text/csv' }),
+                  'people-template.csv',
+                )
+              }
+            >
+              Download a template
+            </button>
+          </p>
+          <Field label="File" hint="Up to 500 people and 1 MB.">
             {(p) => (
-              <div className="flex gap-2">
-                <Input
-                  {...p}
-                  {...form.register('password')}
-                  autoComplete="off"
-                  className="font-[560]"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Generate a password"
-                  onClick={() => form.setValue('password', newPassword())}
-                >
-                  <Shuffle />
-                </Button>
-              </div>
+              <Input
+                {...p}
+                ref={fileRef}
+                type="file"
+                accept=".csv,.xlsx"
+                onChange={(e) => {
+                  setFile(e.target.files?.[0] ?? null);
+                  setResult(null);
+                }}
+              />
             )}
           </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-const PersonSheet = ({
-  id,
-  onClose,
-  onEdit,
-}: {
-  id: string;
-  onClose: () => void;
-  onEdit: (s: Staff) => void;
-}) => {
-  const qc = useQueryClient();
-  const { data: session } = useSession();
-  const depts = useDepartments();
-  const person = useQuery({
-    queryKey: ['admin', 'staff', id],
-    queryFn: () => api.get<Staff>(`/admin/get-staff/${id}`),
-  });
-  const [confirm, setConfirm] = useState(false);
-  const [role, setRole] = useState<AdminRole | ''>('');
-  useEffect(() => setRole(person.data?.adminRole ?? ''), [person.data]);
-
-  const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] });
-  const status = useMutation({
-    mutationFn: (s: Staff) =>
-      s.status === 'terminated'
-        ? api.patch(`/admin/reactivate-staff/${s._id}`)
-        : api.delete(`/admin/delete-staff/${s._id}`),
-    onSuccess: (_d, s) => {
-      refresh();
-      setConfirm(false);
-      toast.success(
-        s.status === 'terminated'
-          ? `${s.name} reactivated`
-          : `${s.name} deactivated. Their records are kept.`,
-      );
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const access = useMutation({
-    mutationFn: () =>
-      api.patch(`/admin/staff/${id}/admin-role`, { adminRole: role || null }),
-    onSuccess: () => {
-      refresh();
-      toast.success(
-        role ? `Admin access set to ${ADMIN_ROLE_LABEL[role]}` : 'Admin access removed',
-      );
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  const s = person.data;
-  const dept =
-    s &&
-    (deptName(s.department) ?? depts.data?.find((d) => d._id === s.department)?.name);
-  const manage = can(session, 'staff:manage');
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={s?.name ?? 'Person'} description={s?.email}>
-        {person.isPending ? (
-          <Skeleton className="h-40 w-full" />
-        ) : person.isError ? (
-          <ErrorNote error={person.error} />
-        ) : (
-          <div className="flex flex-col gap-6">
-            <DetailList
-              items={[
-                ['Status', <StatusBadge key="s" status={s!.status ?? 'active'} />],
-                ['Role', ROLE_LABEL[s!.role] ?? s!.role],
-                ['Department', dept ?? 'Not assigned'],
-                ['Monthly salary', formatNaira(s!.salary)],
-                ['Phone', s!.phone || 'Not added'],
-                ['Gender', s!.gender ? sentence(s!.gender) : 'Not recorded'],
-                ['Joined', formatDate(s!.createdAt)],
-              ]}
-            />
-            {manage ? (
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => onEdit(s!)}>Edit details</Button>
-                <Button
-                  variant={s!.status === 'terminated' ? 'secondary' : 'danger'}
-                  onClick={() => setConfirm(true)}
-                >
-                  {s!.status === 'terminated' ? 'Reactivate' : 'Deactivate'}
-                </Button>
-              </div>
-            ) : null}
-            {can(session, 'roles:manage') && s!.status !== 'terminated' ? (
-              <div className="flex flex-col gap-3 border-t border-line pt-5">
-                <h3 className="font-[560]">Admin access</h3>
-                <p className="text-sm text-muted">
-                  HR manages people, leave and settings. Finance runs payroll. Super
-                  admins can do everything, including granting access.
+          <Field
+            label="Temporary password for everyone"
+            hint="Each person must change it at first sign-in."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="off"
+                className="font-[560]"
+              />
+            )}
+          </Field>
+          {checked ? (
+            problems.length ? (
+              <div role="alert" className="flex flex-col gap-2">
+                <p className="font-[560] text-absent">
+                  {plural(problems.length, 'row needs', 'rows need')} fixing. Nothing was
+                  added.
                 </p>
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Access level" className="min-w-52 flex-1">
-                    {(p) => (
-                      <Select
-                        {...p}
-                        value={role}
-                        onChange={(e) => setRole(e.target.value as AdminRole | '')}
-                      >
-                        <option value="">None (staff only)</option>
-                        <option value="hr_admin">HR</option>
-                        <option value="finance">Finance</option>
-                        <option value="super_admin">Super admin</option>
-                      </Select>
-                    )}
-                  </Field>
-                  <Button
-                    disabled={role === (s!.adminRole ?? '')}
-                    loading={access.isPending}
-                    onClick={() => access.mutate()}
-                  >
-                    Save access
-                  </Button>
-                </div>
+                <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-control border border-line text-sm">
+                  {problems.map((r) => (
+                    <li key={r.row} className="px-3 py-2">
+                      <span className="font-[560]">Row {r.row}</span>
+                      {r.email ? (
+                        <span className="text-muted"> ({r.email})</span>
+                      ) : null}: {r.errors.join('; ')}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            ) : null}
-            <ConfirmDialog
-              open={confirm}
-              onOpenChange={setConfirm}
-              title={
-                s!.status === 'terminated'
-                  ? `Reactivate ${s!.name}?`
-                  : `Deactivate ${s!.name}?`
-              }
-              description={
-                s!.status === 'terminated'
-                  ? 'They can sign in again. Add them back to a department afterwards.'
-                  : 'They lose access immediately and are removed from their department. Attendance, pay and other records are kept.'
-              }
-              confirmLabel={s!.status === 'terminated' ? 'Reactivate' : 'Deactivate'}
-              danger={s!.status !== 'terminated'}
-              loading={status.isPending}
-              onConfirm={() => status.mutate(s!)}
-            />
-          </div>
-        )}
+            ) : (
+              <p className="text-sm text-ontime" role="status">
+                All {plural(result.valid, 'row')} look right.
+              </p>
+            )
+          ) : null}
+        </div>
       </DialogContent>
     </Dialog>
   );
 };
+
+// ---------- change requests ----------
+
+const describeChange = (key: string, value: unknown): string => {
+  if (value == null) return 'remove';
+  if (typeof value !== 'object')
+    return key === 'dateOfBirth' ? formatWorkDate(String(value)) : String(value);
+  if (Array.isArray(value))
+    return (
+      value
+        .map((c: { name?: string; phone?: string }) =>
+          [c.name, c.phone].filter(Boolean).join(', '),
+        )
+        .join('; ') || 'none'
+    );
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${SUB_LABEL[k] ?? k} ${v ?? '(remove)'}`)
+    .join('; ');
+};
+
+const SUB_LABEL: Record<string, string> = {
+  bankName: 'Bank',
+  accountName: 'Account name',
+  accountNumber: 'Account number',
+  pfa: 'PFA',
+  rsaPin: 'RSA PIN',
+  line: 'Street',
+  city: 'City',
+  state: 'State',
+  name: 'Name',
+  relationship: 'Relationship',
+  phone: 'Phone',
+  address: 'Address',
+};
+
+const ChangeRequestRow = ({ request }: { request: ChangeRequest }) => {
+  const qc = useQueryClient();
+  const [note, setNote] = useState('');
+  const decide = useMutation({
+    mutationFn: (decision: 'approve' | 'reject') =>
+      api.post(`/people/change-requests/${request._id}/${decision}`, {
+        note: note || undefined,
+      }),
+    onSuccess: (_d, decision) => {
+      qc.invalidateQueries({ queryKey: ['admin', 'people'] });
+      toast.success(
+        decision === 'approve' ? 'Change approved and saved' : 'Change rejected',
+      );
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const staff = typeof request.staff === 'object' ? request.staff : null;
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p>
+          {staff ? (
+            <Link
+              to={`/admin/staff/${staff._id}?tab=personal`}
+              className="font-[560] hover:underline"
+            >
+              {staff.name}
+            </Link>
+          ) : (
+            'Someone'
+          )}{' '}
+          <span className="text-muted">asked {formatDate(request.createdAt)}</span>
+        </p>
+        {request.status !== 'pending' ? <StatusBadge status={request.status} /> : null}
+      </div>
+      <dl className="grid grid-cols-[minmax(0,10rem)_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {Object.entries(request.changes)
+          .filter(([k]) => k !== 'note')
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted">{FIELD_LABEL[k] ?? k}</dt>
+              <dd className="min-w-0 wrap-break-word">{describeChange(k, v)}</dd>
+            </div>
+          ))}
+      </dl>
+      {request.note ? <p className="text-sm">“{request.note}”</p> : null}
+      {request.status === 'pending' ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <Field label="Reply (optional)" className="flex-1">
+            {(p) => (
+              <Input
+                {...p}
+                placeholder="Shown to them with your decision"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            )}
+          </Field>
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              loading={decide.isPending && decide.variables === 'reject'}
+              onClick={() => decide.mutate('reject')}
+            >
+              Reject
+            </Button>
+            <Button
+              variant="primary"
+              loading={decide.isPending && decide.variables === 'approve'}
+              onClick={() => decide.mutate('approve')}
+            >
+              Approve change
+            </Button>
+          </div>
+        </div>
+      ) : request.reviewNote ? (
+        <p className="text-sm text-muted">
+          {request.reviewedBy?.name ?? 'HR'}: “{request.reviewNote}”
+        </p>
+      ) : null}
+    </li>
+  );
+};
+
+const ChangeRequests = () => {
+  const [status, setStatus] = useState('pending');
+  const list = useChangeRequests(status);
+  return (
+    <>
+      <FilterBar>
+        <Field label="Show">
+          {(p) => (
+            <Select
+              {...p}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="w-44"
+            >
+              <option value="pending">Waiting for HR</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="all">All</option>
+            </Select>
+          )}
+        </Field>
+      </FilterBar>
+      <Surface>
+        {list.isPending ? (
+          <Skeleton className="m-5 h-24" />
+        ) : list.isError ? (
+          <ErrorNote error={list.error} onRetry={() => list.refetch()} />
+        ) : list.data.length === 0 ? (
+          <EmptyState
+            title={status === 'pending' ? 'No changes waiting' : 'Nothing here'}
+          >
+            When someone updates their personal or bank details from their profile, it
+            appears here for approval.
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-line">
+            {list.data.map((r) => (
+              <ChangeRequestRow key={r._id} request={r} />
+            ))}
+          </ul>
+        )}
+      </Surface>
+    </>
+  );
+};
+
+// ---------- alerts ----------
+
+const Alerts = () => {
+  const alerts = usePeopleAlerts();
+  const a = alerts.data;
+  if (!a) return null;
+  const items: Array<{ key: string; text: ReactNode }> = [];
+  const today = lagosNow().dateKey;
+  for (const p of a.probation) {
+    const overdue = p.probationEndDate.slice(0, 10) < today;
+    items.push({
+      key: `p-${p._id}`,
+      text: (
+        <>
+          <Link to={`/admin/staff/${p._id}`} className="font-[560] hover:underline">
+            {p.name}
+          </Link>
+          ’s probation {overdue ? 'ended' : 'ends'} {formatWorkDate(p.probationEndDate)}.
+          Confirm or extend it.
+        </>
+      ),
+    });
+  }
+  for (const d of a.documents ?? []) {
+    items.push({
+      key: `d-${d._id}`,
+      text: (
+        <>
+          {d.staff ? (
+            <Link
+              to={`/admin/staff/${d.staff._id}?tab=documents`}
+              className="font-[560] hover:underline"
+            >
+              {d.staff.name}
+            </Link>
+          ) : null}
+          ’s {d.title} expires {formatWorkDate(d.expiresAt)}.
+        </>
+      ),
+    });
+  }
+  if (!items.length) return null;
+  return (
+    <Surface className="mb-6" aria-labelledby="coming-up">
+      <h2 id="coming-up" className="border-b border-line px-5 py-3 font-bold">
+        Coming up in the next {a.days} days
+      </h2>
+      <ul className="divide-y divide-line text-sm">
+        {items.slice(0, 6).map((i) => (
+          <li key={i.key} className="px-5 py-2.5">
+            {i.text}
+          </li>
+        ))}
+      </ul>
+      {items.length > 6 ? (
+        <p className="px-5 pb-3 text-sm text-muted">And {items.length - 6} more.</p>
+      ) : null}
+    </Surface>
+  );
+};
+
+// ---------- page ----------
 
 export const PeoplePage = () => {
   const { data: session } = useSession();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
@@ -380,10 +439,14 @@ export const PeoplePage = () => {
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Staff | null>(null);
   const [adding, setAdding] = useState(params.get('new') === '1');
-  const focus = params.get('focus');
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const depts = useDepartments();
+  const manage = can(session, 'staff:manage');
+  const tab = params.get('tab') === 'requests' && manage ? 'requests' : 'people';
+  const alerts = usePeopleAlerts();
+  const pending = alerts.data?.changeRequests ?? 0;
 
   // Debounce the search box
   useEffect(() => {
@@ -409,12 +472,20 @@ export const PeoplePage = () => {
     placeholderData: keepPreviousData,
   });
 
-  const setFocus = (id: string | null) => {
-    const next = new URLSearchParams(params);
-    if (id) next.set('focus', id);
-    else next.delete('focus');
-    next.delete('new');
-    setParams(next, { replace: true });
+  // Old links: /admin/staff?focus=<id>
+  const focus = params.get('focus');
+  if (focus) return <Navigate to={`/admin/staff/${focus}`} replace />;
+
+  const exportFile = async (format: 'csv' | 'xlsx') => {
+    setExporting(true);
+    try {
+      const blob = await api.blob('/people/export', { format });
+      downloadBlob(blob, `people-${lagosNow().dateKey}.${format}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -423,181 +494,218 @@ export const PeoplePage = () => {
         title="People"
         description={
           list.data
-            ? `${list.data.meta.total} ${status === 'terminated' ? 'deactivated' : 'active'} people.`
+            ? status === 'terminated'
+              ? `${plural(list.data.meta.total, 'person has', 'people have')} left.`
+              : status === 'all'
+                ? `${plural(list.data.meta.total, 'person', 'people')}, including those who left.`
+                : `${plural(list.data.meta.total, 'active person', 'active people')}.`
             : undefined
         }
         actions={
-          can(session, 'staff:manage') ? (
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              <Plus />
-              Add person
+          <>
+            <Button loading={exporting} onClick={() => exportFile('xlsx')}>
+              <Download />
+              Export
             </Button>
-          ) : null
+            {manage ? (
+              <>
+                <Button onClick={() => setImporting(true)}>
+                  <Upload />
+                  Import
+                </Button>
+                <Button variant="primary" onClick={() => setAdding(true)}>
+                  <Plus />
+                  Add person
+                </Button>
+              </>
+            ) : null}
+          </>
         }
       />
-      <FilterBar>
-        <Field label="Search" className="min-w-64 flex-1">
-          {(p) => (
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-                aria-hidden
-              />
-              <Input
-                {...p}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Name or email"
-                className="pl-9"
-              />
-            </div>
-          )}
-        </Field>
-        <Field label="Department">
-          {(p) => (
-            <Select
-              {...p}
-              value={department}
-              onChange={(e) => (setDepartment(e.target.value), setPage(1))}
-              className="w-48"
-            >
-              <option value="">All</option>
-              {depts.data?.map((d) => (
-                <option key={d._id} value={d._id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Role">
-          {(p) => (
-            <Select
-              {...p}
-              value={role}
-              onChange={(e) => (setRole(e.target.value), setPage(1))}
-              className="w-40"
-            >
-              <option value="">All</option>
-              <option value="staff">Staff</option>
-              <option value="manager">Team lead</option>
-              <option value="siwes">SIWES</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Status">
-          {(p) => (
-            <Select
-              {...p}
-              value={status}
-              onChange={(e) => (setStatus(e.target.value), setPage(1))}
-              className="w-40"
-            >
-              <option value="">Active</option>
-              <option value="terminated">Deactivated</option>
-              <option value="all">Everyone</option>
-            </Select>
-          )}
-        </Field>
-      </FilterBar>
 
-      <Surface>
-        {list.isPending ? (
-          <div className="flex flex-col gap-3 p-5">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-8 w-full" />
-            ))}
-          </div>
-        ) : list.isError ? (
-          <ErrorNote error={list.error} onRetry={() => list.refetch()} />
-        ) : (
-          <>
-            <DataTable
-              caption="People"
-              rows={list.data.staff}
-              rowKey={(s) => s._id}
-              onRowClick={(s) => setFocus(s._id)}
-              empty={
-                <EmptyState
-                  title={search ? `No one matches “${search}”` : 'No people here yet'}
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          const next = new URLSearchParams(params);
+          if (v === 'requests') next.set('tab', 'requests');
+          else next.delete('tab');
+          setParams(next, { replace: true });
+        }}
+      >
+        {manage ? (
+          <TabsList>
+            <Tab value="people">Everyone</Tab>
+            <Tab value="requests">
+              Change requests
+              {pending ? <Badge tone="late">{pending}</Badge> : null}
+            </Tab>
+          </TabsList>
+        ) : null}
+        <TabsContent value="people">
+          <Alerts />
+          <FilterBar>
+            <Field label="Search" className="min-w-64 flex-1">
+              {(p) => (
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                    aria-hidden
+                  />
+                  <Input
+                    {...p}
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Name or email"
+                    className="pl-9"
+                  />
+                </div>
+              )}
+            </Field>
+            <Field label="Department">
+              {(p) => (
+                <Select
+                  {...p}
+                  value={department}
+                  onChange={(e) => (setDepartment(e.target.value), setPage(1))}
+                  className="w-48"
+                >
+                  <option value="">All</option>
+                  {depts.data?.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Role">
+              {(p) => (
+                <Select
+                  {...p}
+                  value={role}
+                  onChange={(e) => (setRole(e.target.value), setPage(1))}
+                  className="w-40"
+                >
+                  <option value="">All</option>
+                  <option value="staff">Staff</option>
+                  <option value="manager">Team lead</option>
+                  <option value="siwes">SIWES</option>
+                </Select>
+              )}
+            </Field>
+            <Field label="Status">
+              {(p) => (
+                <Select
+                  {...p}
+                  value={status}
+                  onChange={(e) => (setStatus(e.target.value), setPage(1))}
+                  className="w-40"
+                >
+                  <option value="">Active</option>
+                  <option value="terminated">Left</option>
+                  <option value="all">Everyone</option>
+                </Select>
+              )}
+            </Field>
+          </FilterBar>
+
+          <Surface>
+            {list.isPending ? (
+              <div className="flex flex-col gap-3 p-5">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-8 w-full" />
+                ))}
+              </div>
+            ) : list.isError ? (
+              <ErrorNote error={list.error} onRetry={() => list.refetch()} />
+            ) : (
+              <>
+                <DataTable
+                  caption="People"
+                  rows={list.data.staff}
+                  rowKey={(s) => s._id}
+                  onRowClick={(s) => navigate(`/admin/staff/${s._id}`)}
+                  empty={
+                    <EmptyState
+                      title={search ? `No one matches “${search}”` : 'No people here yet'}
+                    />
+                  }
+                  columns={[
+                    {
+                      key: 'name',
+                      header: 'Name',
+                      cell: (s) => (
+                        <span className="flex items-center gap-3">
+                          <Avatar name={s.name} />
+                          <span className="min-w-0">
+                            <span className="flex flex-wrap items-center gap-2 font-[560]">
+                              {s.name}
+                              <StageBadge person={s} />
+                            </span>
+                            <span className="block text-sm text-muted">
+                              {s.jobTitle || s.email}
+                            </span>
+                          </span>
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'dept',
+                      header: 'Department',
+                      cell: (s) =>
+                        deptName(s.department) ?? (
+                          <span className="text-muted">None</span>
+                        ),
+                      secondary: true,
+                    },
+                    {
+                      key: 'role',
+                      header: 'Role',
+                      cell: (s) => (
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {ROLE_LABEL[s.role] ?? s.role}
+                          {s.adminRole ? (
+                            <Badge tone="adire">{ADMIN_ROLE_LABEL[s.adminRole]}</Badge>
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'salary',
+                      header: 'Salary',
+                      cell: (s) => formatNaira(s.salary),
+                      numeric: true,
+                      secondary: true,
+                    },
+                  ]}
                 />
-              }
-              columns={[
-                {
-                  key: 'name',
-                  header: 'Name',
-                  cell: (s) => (
-                    <span className="flex items-center gap-3">
-                      <Avatar name={s.name} />
-                      <span className="min-w-0">
-                        <span className="block font-[560]">{s.name}</span>
-                        <span className="block text-sm text-muted">{s.email}</span>
-                      </span>
-                    </span>
-                  ),
-                },
-                {
-                  key: 'dept',
-                  header: 'Department',
-                  cell: (s) =>
-                    deptName(s.department) ?? <span className="text-muted">None</span>,
-                  secondary: true,
-                },
-                {
-                  key: 'role',
-                  header: 'Role',
-                  cell: (s) => (
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {ROLE_LABEL[s.role] ?? s.role}
-                      {s.adminRole ? (
-                        <Badge tone="adire">{ADMIN_ROLE_LABEL[s.adminRole]}</Badge>
-                      ) : null}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'salary',
-                  header: 'Salary',
-                  cell: (s) => formatNaira(s.salary),
-                  numeric: true,
-                  secondary: true,
-                },
-                ...(status
-                  ? [
-                      {
-                        key: 'status',
-                        header: 'Status',
-                        cell: (s: Staff) => <StatusBadge status={s.status ?? 'active'} />,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-            <Pagination meta={list.data.meta} onPage={setPage} />
-          </>
-        )}
-      </Surface>
+                <Pagination meta={list.data.meta} onPage={setPage} />
+              </>
+            )}
+          </Surface>
+        </TabsContent>
+        {manage ? (
+          <TabsContent value="requests">
+            <ChangeRequests />
+          </TabsContent>
+        ) : null}
+      </Tabs>
 
-      {focus ? (
-        <PersonSheet
-          id={focus}
-          onClose={() => setFocus(null)}
-          onEdit={(s) => {
-            setFocus(null);
-            setEditing(s);
-          }}
-        />
-      ) : null}
       <PersonForm
-        person={editing}
-        open={adding || Boolean(editing)}
+        person={null}
+        open={adding}
         onOpenChange={(o) => {
           if (!o) {
             setAdding(false);
-            setEditing(null);
+            if (params.get('new')) {
+              const next = new URLSearchParams(params);
+              next.delete('new');
+              setParams(next, { replace: true });
+            }
           }
         }}
       />
+      <ImportDialog open={importing} onOpenChange={setImporting} />
     </>
   );
 };

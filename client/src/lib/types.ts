@@ -5,6 +5,8 @@ export type AdminRole = 'super_admin' | 'hr_admin' | 'finance';
 export type Permission =
   | 'staff:read'
   | 'staff:manage'
+  | 'staff:sensitive'
+  | 'documents:manage'
   | 'departments:manage'
   | 'attendance:read'
   | 'leave:approve'
@@ -39,7 +41,19 @@ export interface Staff {
   documents?: string[];
   mustChangePassword?: boolean;
   createdAt?: string;
+  // Employment details [3.1]
+  jobTitle?: string | null;
+  grade?: string | null;
+  employmentType?: EmploymentType | null;
+  startDate?: string | null;
+  probationEndDate?: string | null;
+  employmentStage?: EmploymentStage | null;
+  manager?: { _id: string; name: string; jobTitle?: string | null } | string | null;
+  workLocation?: string | null;
 }
+
+export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern';
+export type EmploymentStage = 'probation' | 'confirmed' | 'suspended';
 
 export interface Session {
   user: Staff;
@@ -175,4 +189,137 @@ export interface PageMeta {
   limit: number;
   total: number;
   pages: number;
+}
+
+// ---------- Core HR [3.1] ----------
+
+export interface Contact {
+  name: string;
+  relationship?: string | null;
+  phone: string;
+}
+
+export interface EmployeeProfile {
+  dateOfBirth: string | null;
+  maritalStatus: 'single' | 'married' | 'divorced' | 'widowed' | null;
+  nationality: string | null;
+  stateOfOrigin: string | null;
+  personalEmail: string | null;
+  address: { line?: string | null; city?: string | null; state?: string | null } | null;
+  emergencyContacts: Contact[];
+  nextOfKin: (Contact & { address?: string | null }) | null;
+  /** Identifiers are masked ('•••• 1234') unless `revealed` */
+  bank: {
+    bankName: string | null;
+    accountName: string | null;
+    accountNumber: string | null;
+  } | null;
+  pension: { pfa: string | null; rsaPin: string | null } | null;
+  taxId: string | null;
+  nhfNumber: string | null;
+  hasSensitive: boolean;
+  revealed: boolean;
+  updatedAt: string | null;
+}
+
+export type EmploymentEventType =
+  | 'hired'
+  | 'confirmed'
+  | 'probation_extended'
+  | 'promoted'
+  | 'transferred'
+  | 'salary_change'
+  | 'suspended'
+  | 'reinstated'
+  | 'exited'
+  | 'rejoined';
+
+export type ExitReason =
+  'resignation' | 'termination' | 'end_of_contract' | 'retirement' | 'other';
+
+export interface EmploymentEvent {
+  _id: string;
+  type: EmploymentEventType;
+  effectiveDate: string;
+  changes: Array<{
+    field: string;
+    from: unknown;
+    to: unknown;
+    fromLabel?: string;
+    toLabel?: string;
+  }>;
+  exitReason?: ExitReason | null;
+  note?: string;
+  recordedBy?: { id?: string; name?: string };
+  createdAt: string;
+}
+
+export interface ChangeRequest {
+  _id: string;
+  staff: { _id: string; name: string; email?: string } | string;
+  changes: Record<string, unknown>;
+  fields: string[];
+  note?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  reviewedBy?: { name?: string };
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt: string;
+}
+
+export type DocumentCategory =
+  'offer_letter' | 'contract' | 'id' | 'certificate' | 'policy' | 'other';
+
+export interface EmployeeDocument {
+  _id: string;
+  category: DocumentCategory;
+  title: string;
+  format?: string;
+  bytes?: number;
+  originalName?: string;
+  expiresAt: string | null;
+  visibleToEmployee: boolean;
+  uploadedBy?: { name?: string };
+  archivedAt: string | null;
+  createdAt: string;
+}
+
+export interface DirectoryPerson {
+  _id: string;
+  name: string;
+  email: string;
+  jobTitle: string | null;
+  role: StaffRole;
+  workLocation: string | null;
+  department: DepartmentRef | null;
+  managerId: string | null;
+  managerSource: 'explicit' | 'team_lead' | null;
+}
+
+export interface PeopleAlerts {
+  days: number;
+  probation: Array<{
+    _id: string;
+    name: string;
+    probationEndDate: string;
+    jobTitle?: string;
+  }>;
+  documents: Array<{
+    _id: string;
+    title: string;
+    category: DocumentCategory;
+    expiresAt: string;
+    staff: { _id: string; name: string } | null;
+  }> | null;
+  changeRequests: number | null;
+}
+
+export interface ImportResult {
+  applied: boolean;
+  dryRun: boolean;
+  created: number;
+  total: number;
+  valid: number;
+  failed: number;
+  rows: Array<{ row: number; name: string; email: string; errors: string[] }>;
 }

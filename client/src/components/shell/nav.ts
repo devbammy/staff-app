@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   Building2,
+  Contact,
   CalendarCheck2,
   CalendarDays,
   ClipboardList,
@@ -94,6 +95,12 @@ export const navFor = (session: Session): NavGroup[] => {
           keywords: ['tickets', 'support'],
         },
         { to: '/staff/my-reports', label: 'Reports', icon: FileText },
+        {
+          to: '/directory',
+          label: 'Directory',
+          icon: Contact,
+          keywords: ['org chart', 'colleagues', 'people', 'who'],
+        },
         {
           to: '/staff/rules',
           label: 'Policies',
@@ -193,6 +200,15 @@ export const navFor = (session: Session): NavGroup[] => {
         keywords: ['policy', 'office', 'geofence'],
       }),
     ];
+    // Admin-only accounts don't have "My work", so the directory lives here
+    if (!isEmployee(session)) {
+      items.splice(2, 0, {
+        to: '/directory',
+        label: 'Directory',
+        icon: Contact,
+        keywords: ['org chart', 'colleagues'],
+      });
+    }
     groups.push({ label: 'Administration', items });
   }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -10,18 +9,11 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Input, Textarea } from '@/components/ui/field';
-import {
-  Avatar,
-  EmptyState,
-  ErrorNote,
-  Skeleton,
-  Surface,
-  SurfaceHeader,
-} from '@/components/ui/misc';
-import { DetailList, PageHeader } from '@/components/ui/page';
+import { EmptyState, ErrorNote, Skeleton, Surface } from '@/components/ui/misc';
+import { PageHeader } from '@/components/ui/page';
 import { useSession } from '@/features/auth/session';
-import { formatDate, formatNaira, formatWhen, sentence } from '@/lib/format';
-import type { Notification, Staff } from '@/lib/types';
+import { formatWhen } from '@/lib/format';
+import type { Notification } from '@/lib/types';
 import { useMyNotifications } from './hooks';
 
 // ---------------- Reports ----------------
@@ -321,164 +313,6 @@ export const AnnouncementsPage = () => {
           </ul>
         )}
       </Surface>
-    </>
-  );
-};
-
-// ---------------- Profile ----------------
-const profileSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your full name').max(120),
-  phone: z
-    .string()
-    .trim()
-    .max(30)
-    .regex(/^[+\d\s()-]*$/, 'Use digits, spaces and + only'),
-});
-
-export const ProfilePage = () => {
-  const qc = useQueryClient();
-  const profile = useQuery({
-    queryKey: ['profile'],
-    queryFn: async () => (await api.get<{ staff: Staff }>('/staff/profile')).staff,
-  });
-  const [editing, setEditing] = useState(false);
-  const form = useForm<z.infer<typeof profileSchema>>({
-    resolver: zodResolver(profileSchema),
-  });
-  const save = useMutation({
-    mutationFn: (v: z.infer<typeof profileSchema>) => api.put('/staff/update-profile', v),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['profile'] });
-      qc.invalidateQueries({ queryKey: ['session'] });
-      toast.success('Profile saved');
-      setEditing(false);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  if (profile.isPending) return <Skeleton className="h-60 w-full" />;
-  if (profile.isError)
-    return <ErrorNote error={profile.error} onRetry={() => profile.refetch()} />;
-  const s = profile.data;
-  const dept =
-    typeof s.department === 'object' && s.department ? s.department.name : 'Not assigned';
-  const { errors } = form.formState;
-
-  return (
-    <>
-      <PageHeader
-        title="Profile"
-        actions={
-          !editing ? (
-            <Button
-              onClick={() => {
-                form.reset({ name: s.name, phone: s.phone ?? '' });
-                setEditing(true);
-              }}
-            >
-              Edit details
-            </Button>
-          ) : null
-        }
-      />
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Surface aria-labelledby="details">
-          <SurfaceHeader id="details" title="Your details" />
-          <div className="flex items-center gap-4 px-5 pt-5">
-            <Avatar name={s.name} size={56} />
-            <div>
-              <p className="text-lg font-bold">{s.name}</p>
-              <p className="text-sm text-muted">{s.email}</p>
-            </div>
-          </div>
-          {editing ? (
-            <form
-              className="flex flex-col gap-4 p-5"
-              onSubmit={form.handleSubmit((v) => save.mutate(v))}
-              noValidate
-            >
-              <Field label="Full name" error={errors.name?.message}>
-                {(p) => <Input {...p} autoComplete="name" {...form.register('name')} />}
-              </Field>
-              <Field label="Phone" error={errors.phone?.message}>
-                {(p) => (
-                  <Input
-                    {...p}
-                    type="tel"
-                    autoComplete="tel"
-                    {...form.register('phone')}
-                  />
-                )}
-              </Field>
-              <div className="flex gap-2">
-                <Button type="submit" variant="primary" loading={save.isPending}>
-                  Save details
-                </Button>
-                <Button onClick={() => setEditing(false)}>Cancel</Button>
-              </div>
-            </form>
-          ) : (
-            <div className="p-5">
-              <DetailList
-                items={[
-                  ['Phone', s.phone || 'Not added'],
-                  ['Department', dept],
-                  [
-                    'Role',
-                    s.role === 'siwes'
-                      ? 'SIWES'
-                      : sentence(s.role === 'manager' ? 'team lead' : s.role),
-                  ],
-                  ['Gender', s.gender ? sentence(s.gender) : 'Not recorded'],
-                  ['Joined', formatDate(s.createdAt)],
-                ]}
-              />
-            </div>
-          )}
-        </Surface>
-        <div className="flex flex-col gap-6">
-          <Surface aria-labelledby="employment">
-            <SurfaceHeader id="employment" title="Employment" />
-            <div className="p-5">
-              <DetailList items={[['Monthly salary', formatNaira(s.salary)]]} />
-              <p className="mt-3 text-sm text-muted">
-                Email, department and salary are managed by HR.
-              </p>
-            </div>
-          </Surface>
-          <Surface aria-labelledby="security">
-            <SurfaceHeader id="security" title="Sign-in" />
-            <div className="flex flex-col items-start gap-3 p-5">
-              <p className="text-sm text-muted">
-                Changing your password signs you out on other devices.
-              </p>
-              <Button asChild>
-                <Link to="/change-password">Change password</Link>
-              </Button>
-            </div>
-          </Surface>
-          {s.documents?.length ? (
-            <Surface aria-labelledby="docs">
-              <SurfaceHeader id="docs" title="Documents" />
-              <ul className="divide-y divide-line">
-                {s.documents.map((url, i) => (
-                  <li key={url}>
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 px-5 py-3 text-sm text-adire hover:underline"
-                    >
-                      <FileText className="size-4" aria-hidden />
-                      Document {i + 1}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </Surface>
-          ) : null}
-        </div>
-      </div>
     </>
   );
 };
