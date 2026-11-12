@@ -151,9 +151,12 @@ export const clockInSettingsSchema = z
   });
 
 export const leaveSettingsSchema = z.object({
-  backdatableTypes: z.array(z.enum(LEAVE_TYPES)).max(LEAVE_TYPES.length),
+  // Deprecated [3.3]: each leave type's own "backdatable" rule is used now
+  backdatableTypes: z.array(z.enum(LEAVE_TYPES)).max(LEAVE_TYPES.length).default([]),
   maxBackdateDays: z.number().int().min(0).max(90),
   maxRequestDays: z.number().int().min(1).max(365),
+  // Leave balances are tracked from 1 January of this year [3.3]
+  balancesStartYear: z.number().int().min(2000).max(2100).default(2026),
 });
 
 export const settingsSchema = z.object({

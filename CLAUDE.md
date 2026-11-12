@@ -79,6 +79,10 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Clock-in proof: location, office network (`lib/network.ts`) or a reception kiosk code (`services/kioskService.ts`, device header `X-Kiosk-Token`).
   - Penalty changes outside the jobs (corrections, retroactive holidays) go through `services/attendanceService.ts`, in a transaction. Refuse when that month's payroll exists.
   - Approvals (corrections, overtime, timesheets): HR (`attendance:manage`) for everyone, team leads for their reports (`canApproveFor`).
+- **Leave (3.3):**
+  - Types and rules live in `LeavePolicy` (`services/leavePolicyService.ts`, defaults seeded on first use). `Leave.leaveType` stores the policy `code`.
+  - Balances are the append-only `LeaveLedger`; `services/leaveBalanceService.ts` writes accruals, carry-over and expiry with idempotent keys. Never edit ledger rows; add an adjustment.
+  - Requests go through `services/leaveRequestService.ts`: `checkRequest` (eligibility, working days via `planRange`, balance, document), `decideLeave` (line manager, then HR), `cancelLeave` and `recallLeave`.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

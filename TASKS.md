@@ -122,13 +122,13 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Timesheets for contract or hourly staff (contract and part-time employment types), prefilled from clock-ins. Weekly drafts are submitted and then approved or sent back.
 
 ### 3.3 Leave management
-- [ ] Leave policies per type: entitlement, accrual (monthly or yearly), carry-over cap, eligibility after probation, gender-specific types (maternity and paternity, per Nigerian Labour Act guidance).
-- [ ] Leave balance ledger: accrual, usage, adjustments, and expiry.
-- [ ] Multi-level approval: line manager → HR.
-- [ ] Working-day calculation that excludes weekends and holidays.
-- [ ] Team leave calendar and clash warnings.
-- [ ] Cancellation and recall flows.
-- [ ] Attachments, such as a sick note.
+- [x] Leave policies per type: entitlement, accrual (monthly or yearly), carry-over cap, eligibility after probation, gender-specific types (maternity and paternity, per Nigerian Labour Act guidance). `LeavePolicy` is HR-editable, with defaults for annual, sick, casual, emergency, maternity, paternity and unpaid leave; carried days can lapse in a chosen month, and some types need a document.
+- [x] Leave balance ledger: accrual, usage, adjustments, and expiry. `LeaveLedger` is append-only with idempotent keys. Balances start from the "balances start" year in Settings (default 2026), so pre-system history isn’t invented; HR enters opening carry-over as an adjustment. Future-dated requests count what will have accrued by then.
+- [x] Multi-level approval: line manager → HR. HR can decide at either step; people without a line manager go straight to HR. HR approval books the days and reconciles past absences.
+- [x] Working-day calculation that excludes weekends and holidays (using each person’s schedule from 3.2; maternity counts calendar days).
+- [x] Team leave calendar and clash warnings (staff see their department without leave types; team leads and HR see types).
+- [x] Cancellation and recall flows: staff cancel pending or not-yet-started leave; team lead or HR ends leave early. Unused days go back to the balance.
+- [x] Attachments, such as a sick note (private storage, signed links, visible to the person, their line manager and HR).
 
 ### 3.4 Payroll
 - [ ] Salary structure: basic, housing, transport, other allowances.
@@ -187,6 +187,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-12: Phase 3.3 Leave management complete: leave types and policies, balance ledger with accrual, carry-over and expiry, two-step approval, working-day counting, team calendar with clash warnings, cancel and recall, and sick notes. New permission `leave:manage`. 182 server and 22 client tests pass.
 - 2026-11-12: Phase 3.2 Attendance and time complete: schedules (remote and hybrid), clock-in by location, office network or reception kiosk QR (SEC-12), Nigerian holidays, missed clock-out auto-close, correction requests with penalty adjustment, overtime approval, and timesheets. New permission `attendance:manage`. 167 server and 20 client tests pass.
 - 2026-11-12: Phase 3.1 Core HR complete: employee profiles with encrypted identifiers, employment details and dated lifecycle, change requests, directory and org chart, document vault, alerts, and CSV/XLSX import and export. New permissions `staff:sensitive` and `documents:manage`. 149 server and 12 client tests pass. Commits bf9741a and the next.
 - 2026-11-12: Phase 2B (UI overhaul) complete. Every screen rebuilt in the approved design, client tests in CI, old UI deleted, and legacy auth removed from the server (SEC-07). 130 server tests and 8 client tests pass. Phase 2 is done. Commits from the design sign-off to 7d27392.

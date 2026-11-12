@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
     backdatableTypes: ['sick leave', 'emergency leave'],
     maxBackdateDays: 14,
     maxRequestDays: 120,
+    balancesStartYear: 2026,
   },
   clockIn: { method: 'location', networks: [] },
 };

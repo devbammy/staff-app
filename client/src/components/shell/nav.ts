@@ -141,7 +141,7 @@ export const navFor = (session: Session): NavGroup[] => {
           to: '/staff/team-approvals',
           label: 'Approvals',
           icon: ClipboardCheck,
-          keywords: ['overtime', 'timesheets', 'corrections', 'fixes'],
+          keywords: ['leave', 'overtime', 'timesheets', 'corrections', 'fixes'],
         },
         { to: '/staff/team-notifications', label: 'Team notices', icon: Megaphone },
       ],
@@ -188,7 +188,8 @@ export const navFor = (session: Session): NavGroup[] => {
       }),
       ...admin(session, 'leave:approve', {
         to: '/admin/leaves',
-        label: 'Leave requests',
+        label: 'Leave',
+        keywords: ['leave requests', 'balances', 'holiday', 'leave types'],
         icon: CalendarDays,
       }),
       ...admin(session, 'payroll:read', {

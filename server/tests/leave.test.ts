@@ -87,10 +87,11 @@ describe('approving leave reconciles past absences [BUG-12]', () => {
     await handleSalaryDeduction(s._id, new Date('2030-01-09'), 500, 'Late arrival');
 
     vi.setSystemTime(lagos('2030-01-09'));
+    // Two days: longer sick leave needs a sick note [3.3]
     const { body } = await apply(s, {
       leaveType: 'sick leave',
       startDate: '2030-01-07',
-      endDate: '2030-01-09',
+      endDate: '2030-01-08',
     });
 
     const res = await decide(body.leave._id, 'approved');

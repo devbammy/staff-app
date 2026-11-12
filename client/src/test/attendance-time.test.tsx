@@ -244,6 +244,8 @@ describe('timesheets and approvals [3.2]', () => {
       if (path === '/auth/me') return { body: { success: true, ...lead } };
       if (path === '/attendance/approvals')
         return { body: { corrections: 1, overtime: 0, timesheets: 0 } };
+      if (path === '/leave/queue') return { body: { leaves: [] } };
+      if (path === '/leave/policies') return { body: { policies: [] } };
       if (path === '/attendance/corrections' && method === 'GET')
         return {
           body: {
@@ -268,6 +270,8 @@ describe('timesheets and approvals [3.2]', () => {
       return undefined;
     });
     renderAt(<TeamApprovalsPage />, { path: '/staff/team-approvals' });
+    // Leave is the first tab for team leads
+    await userEvent.setup().click(await screen.findByRole('tab', { name: /Fixes/ }));
     expect(await screen.findByText(/Marked absent, no clock-in/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Approve fix' }));
     await waitFor(() =>

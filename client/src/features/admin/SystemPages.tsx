@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   keepPreviousData,
   useMutation,
@@ -20,7 +21,7 @@ import {
 } from '@/components/ui/misc';
 import { FilterBar, PageHeader, Pagination } from '@/components/ui/page';
 import { cn } from '@/lib/cn';
-import { formatDate, formatTime, lagosNow, plural, sentence } from '@/lib/format';
+import { formatDate, formatTime, lagosNow, plural } from '@/lib/format';
 import type { ClockInMethod, DayMode, LeaveType, PageMeta } from '@/lib/types';
 import { WEEKDAY_NAMES } from '@/features/time/hooks';
 
@@ -461,16 +462,9 @@ interface Settings {
     backdatableTypes: LeaveType[];
     maxBackdateDays: number;
     maxRequestDays: number;
+    balancesStartYear: number;
   };
 }
-
-const LEAVE_TYPES: LeaveType[] = [
-  'annual leave',
-  'sick leave',
-  'casual leave',
-  'emergency leave',
-  'unpaid leave',
-];
 
 const useSaveSection = () => {
   const qc = useQueryClient();
@@ -853,37 +847,22 @@ const LeaveSection = ({ value }: { value: Settings['leave'] }) => {
   const save = useSaveSection();
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
-  const toggle = (t: LeaveType) =>
-    setV((s) => ({
-      ...s,
-      backdatableTypes: s.backdatableTypes.includes(t)
-        ? s.backdatableTypes.filter((x) => x !== t)
-        : [...s.backdatableTypes, t],
-    }));
   return (
     <Surface aria-labelledby="s-leave">
-      <SurfaceHeader id="s-leave" title="Leave rules" />
+      <SurfaceHeader id="s-leave" title="Leave rules">
+        Entitlements, carry-over and which types can be requested afterwards are set per
+        type under{' '}
+        <Link to="/admin/leaves?tab=types" className="text-adire hover:underline">
+          Leave → Leave types
+        </Link>
+        .
+      </SurfaceHeader>
       <div className="flex flex-col gap-5 p-5">
-        <fieldset>
-          <legend className="mb-2 text-sm font-[560]">
-            Can be requested after the fact
-          </legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {LEAVE_TYPES.map((t) => (
-              <label key={t} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--adire)]"
-                  checked={v.backdatableTypes.includes(t)}
-                  onChange={() => toggle(t)}
-                />
-                {sentence(t)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Up to how many days back">
+          <Field
+            label="Up to how many days back"
+            hint="For types that can be requested afterwards"
+          >
             {(p) => (
               <Input
                 {...p}
@@ -907,6 +886,23 @@ const LeaveSection = ({ value }: { value: Settings['leave'] }) => {
                 value={v.maxRequestDays}
                 onChange={(e) =>
                   setV((s) => ({ ...s, maxRequestDays: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+          <Field
+            label="Balances start from"
+            hint="Year leave started being tracked here. Enter earlier carry-over as an adjustment."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={2000}
+                max={2100}
+                value={v.balancesStartYear}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, balancesStartYear: Number(e.target.value) }))
                 }
               />
             )}

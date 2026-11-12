@@ -162,3 +162,45 @@ export const planFor = async (staffId: Id, date: Date = new Date()): Promise<Day
 /** The default schedule's plan (admin-wide views like the Day Ribbon dot plot). */
 export const defaultPlan = async (date: Date = new Date()): Promise<DayPlan> =>
   (await plansFor([{ _id: 'default' }], date)).get('default')!;
+
+/**
+ * One person's plan for every day from `start` to `end` (inclusive), with
+ * four queries in total. Used to count leave working days [3.3].
+ */
+export const planRange = async (
+  staffId: Id,
+  start: Date,
+  end: Date,
+): Promise<Array<{ date: Date; plan: DayPlan }>> => {
+  const first = workDateOf(start);
+  const last = workDateOf(end);
+  const [person, settings, holidays] = await Promise.all([
+    Staff.findById(staffId).select('schedule department').lean(),
+    getSettings(),
+    Holiday.find({ date: { $gte: first, $lte: last } })
+      .select('date name')
+      .lean(),
+  ]);
+  let scheduleId: string | null = person?.schedule ? String(person.schedule) : null;
+  if (!scheduleId && person?.department) {
+    const dept = await Department.findById(person.department).select('schedule').lean();
+    scheduleId = dept?.schedule ? String(dept.schedule) : null;
+  }
+  const own = scheduleId
+    ? ((await WorkSchedule.findOne({
+        _id: scheduleId,
+        active: true,
+      }).lean()) as unknown as ScheduleLike | null)
+    : null;
+  const schedule = own ?? defaultSchedule(settings);
+  const holidayOn = new Map(holidays.map((h) => [h.date.toISOString(), h.name]));
+
+  const days: Array<{ date: Date; plan: DayPlan }> = [];
+  for (let d = first; d <= last; d = new Date(d.getTime() + 86_400_000)) {
+    days.push({
+      date: d,
+      plan: build(d, schedule, holidayOn.get(d.toISOString()) ?? null),
+    });
+  }
+  return days;
+};

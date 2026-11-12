@@ -14,7 +14,7 @@ export const notFound: RequestHandler = (_req, res) => {
 const uploadLimitFor = (url: string): string =>
   /\/api\/people\/import/.test(url)
     ? '1MB'
-    : /\/api\/people\/[^/]+\/documents/.test(url)
+    : /\/api\/people\/[^/]+\/documents|\/api\/leave\/apply/.test(url)
       ? '5MB'
       : '500KB';
 

@@ -11,6 +11,7 @@ export type Permission =
   | 'attendance:read'
   | 'attendance:manage'
   | 'leave:approve'
+  | 'leave:manage'
   | 'payroll:read'
   | 'payroll:manage'
   | 'reviews:manage'
@@ -140,17 +141,111 @@ export type LeaveType =
 
 export interface Leave {
   _id: string;
-  leaveType: LeaveType;
+  /** A leave policy code ('annual leave', 'maternity leave', …) [3.3] */
+  leaveType: string;
   startDate: string;
   endDate: string;
+  /** Days counted against the balance */
+  days?: number;
   reason?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  /** While pending: who decides next */
+  stage?: 'manager' | 'hr' | null;
+  approvals?: Array<{
+    level: 'manager' | 'hr';
+    decision: 'approved' | 'rejected';
+    by?: { name?: string };
+    at: string;
+    note?: string;
+  }>;
+  attachment?: { originalName?: string; bytes?: number; format?: string } | null;
+  cancelledAt?: string;
+  recalledAt?: string;
+  originalEndDate?: string;
   staff?:
     | { _id: string; name: string; email?: string; department?: DepartmentRef | null }
     | string;
   reviewedByEmail?: string;
   reviewedAt?: string;
   createdAt: string;
+}
+
+export interface LeavePolicy {
+  _id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  accrual: 'yearly' | 'monthly' | 'none';
+  entitlementDays: number;
+  carryOverMax: number;
+  carryOverExpiryMonth: number | null;
+  afterProbationOnly: boolean;
+  gender: 'any' | 'female' | 'male';
+  paid: boolean;
+  countCalendarDays: boolean;
+  attachmentRequiredOverDays: number | null;
+  backdatable: boolean;
+  /** For the signed-in person (GET /leave/policies) */
+  ok?: boolean;
+  reason?: string;
+}
+
+export interface LeaveBalance {
+  leaveType: string;
+  name: string;
+  accrual: string;
+  year: number;
+  credited: number;
+  carriedOver: number;
+  carryExpiresAt: string | null;
+  used: number;
+  pending: number;
+  available: number;
+  balance: number;
+  eligible?: boolean;
+  reason?: string;
+}
+
+export interface LeaveClash {
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: 'approved' | 'pending';
+}
+
+export interface LeavePreview {
+  ok: boolean;
+  message?: string;
+  days?: number;
+  countsCalendarDays?: boolean;
+  needsAttachment?: boolean;
+  balances?: Array<{ year: number; available: number }>;
+  clashes?: LeaveClash[];
+}
+
+export interface LeaveQueueItem extends Leave {
+  clashes: LeaveClash[];
+  balance: { available: number; balance: number } | null;
+  canDecide: boolean;
+}
+
+export interface LeaveCalendarItem {
+  _id: string;
+  staff: { _id: string; name: string };
+  startDate: string;
+  endDate: string;
+  status: 'approved' | 'pending';
+  leaveType: string | null;
+}
+
+export interface LedgerEntry {
+  _id: string;
+  kind:
+    'accrual' | 'usage' | 'reversal' | 'adjustment' | 'carry_in' | 'carry_out' | 'expiry';
+  days: number;
+  date: string;
+  note?: string;
+  by?: { name?: string };
 }
 
 export type TaskStatus = 'pending' | 'in-progress' | 'completed';

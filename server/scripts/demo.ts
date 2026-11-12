@@ -366,19 +366,70 @@ const main = async () => {
     len: number,
     status: string,
     reason: string,
-  ) =>
-    Leave.create({
-      staff: staff.get(handle)!._id,
+    stage: 'manager' | 'hr' | null = null,
+  ) => {
+    // Real day counts, approval steps and booked days [3.3]
+    const { getPolicy } = await import('../services/leavePolicyService.js');
+    const { countLeaveDays, lineManagerOf } =
+      await import('../services/leaveRequestService.js');
+    const { daysByYear, recordUsage } =
+      await import('../services/leaveBalanceService.js');
+    const policy = await getPolicy(type);
+    const person = staff.get(handle)!._id;
+    const startDate = time.addDays(today, fromDays);
+    const endDate = time.addDays(today, fromDays + len - 1);
+    const dates = await countLeaveDays(person, policy, startDate, endDate);
+    const manager = await lineManagerOf(person);
+    const managerName = manager
+      ? [...staff.values()].find((x) => String(x._id) === manager)?.name
+      : undefined;
+    const leave = await Leave.create({
+      staff: person,
       leaveType: type,
-      startDate: time.addDays(today, fromDays),
-      endDate: time.addDays(today, fromDays + len - 1),
+      startDate,
+      endDate,
+      days: dates.length,
       reason,
       status,
+      stage: status === 'pending' ? (stage ?? (manager ? 'manager' : 'hr')) : null,
+      approvals:
+        stage === 'hr' || status === 'approved'
+          ? [
+              {
+                level: 'manager',
+                decision: 'approved',
+                by: { name: managerName },
+                at: new Date(),
+              },
+            ]
+          : status === 'rejected'
+            ? [
+                {
+                  level: 'manager',
+                  decision: 'rejected',
+                  by: { name: managerName },
+                  at: new Date(),
+                  note: reason,
+                },
+              ]
+            : [],
       reviewedByEmail: status === 'pending' ? undefined : 'tunde@startech.demo',
       reviewedAt: status === 'pending' ? undefined : new Date(),
     });
+    if (status === 'approved') await recordUsage(leave, policy, daysByYear(dates), null);
+    return leave;
+  };
   await leaveFor('chidi', 'annual leave', 9, 5, 'pending', 'Family trip to Enugu');
-  await leaveFor('kemi', 'sick leave', -2, 2, 'pending', 'Fever, doctor’s note attached');
+  // Halima (Design lead) has approved; it's with HR now
+  await leaveFor(
+    'kemi',
+    'sick leave',
+    -2,
+    2,
+    'pending',
+    'Fever, back on my feet now',
+    'hr',
+  );
   await leaveFor('segun', 'casual leave', 4, 1, 'pending', 'Moving house');
   await leaveFor('funke', 'annual leave', 20, 10, 'approved', 'Wedding');
   await leaveFor(

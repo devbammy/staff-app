@@ -175,6 +175,21 @@ describe('leave request', () => {
     const calls = mockApi(({ path }) => {
       if (path === '/leave/my-leaves') return { body: { leaves: [] } };
       if (path === '/attendance/policy') return { body: policy };
+      if (path === '/leave/policies')
+        return {
+          body: {
+            policies: [
+              {
+                _id: 'p1',
+                code: 'annual leave',
+                name: 'Annual leave',
+                ok: true,
+                backdatable: false,
+              },
+            ],
+          },
+        };
+      if (path === '/leave/balances/me') return { body: { balances: [] } };
       return undefined;
     });
     renderAt(<LeavePage />, { path: '/staff/leave' });
@@ -182,7 +197,10 @@ describe('leave request', () => {
     await user.click(
       (await screen.findAllByRole('button', { name: 'Request leave' }))[0],
     );
-    await user.selectOptions(screen.getByLabelText('Type of leave'), 'annual leave');
+    await user.selectOptions(
+      screen.getByLabelText('Type of leave'),
+      await screen.findByRole('option', { name: 'Annual leave' }),
+    );
     await user.type(screen.getByLabelText('First day'), '2030-02-10');
     await user.type(screen.getByLabelText('Last day'), '2030-02-05');
     await user.type(screen.getByLabelText('Reason'), 'Family trip');

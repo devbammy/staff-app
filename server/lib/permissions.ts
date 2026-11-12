@@ -16,6 +16,8 @@ export const PERMISSIONS = [
   // Schedules, holidays, kiosks, corrections, overtime and timesheets [3.2]
   'attendance:manage',
   'leave:approve',
+  // Leave types, entitlements and balance adjustments [3.3]
+  'leave:manage',
   'payroll:read',
   'payroll:manage',
   'reviews:manage',
@@ -41,6 +43,7 @@ const HR: Permission[] = [
   'attendance:read',
   'attendance:manage',
   'leave:approve',
+  'leave:manage',
   'payroll:read',
   'reviews:manage',
   'tasks:manage',

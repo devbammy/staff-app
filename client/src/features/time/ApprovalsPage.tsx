@@ -23,6 +23,8 @@ import {
   useOvertimeQueue,
   useTimesheetQueue,
 } from './hooks';
+import { useLeaveQueue } from '@/features/leave/hooks';
+import { LeaveApprovals } from '@/features/leave/LeaveApprovals';
 
 const nameOf = (s: unknown) =>
   typeof s === 'object' && s ? (s as { name: string }).name : 'Someone';
@@ -329,17 +331,24 @@ const Timesheets = () => {
 };
 
 /** Corrections, overtime and timesheets waiting for this approver. */
-export const Approvals = () => {
+export const Approvals = ({ withLeave = false }: { withLeave?: boolean }) => {
   const counts = useApprovalCounts();
-  const [tab, setTab] = useState('corrections');
+  const leave = useLeaveQueue(withLeave);
+  const [tab, setTab] = useState(withLeave ? 'leave' : 'corrections');
   const badge = (n?: number) => (n ? <Badge tone="late">{n}</Badge> : null);
   return (
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
+        {withLeave ? <Tab value="leave">Leave {badge(leave.data?.length)}</Tab> : null}
         <Tab value="corrections">Fixes {badge(counts.data?.corrections)}</Tab>
         <Tab value="overtime">Overtime {badge(counts.data?.overtime)}</Tab>
         <Tab value="timesheets">Timesheets {badge(counts.data?.timesheets)}</Tab>
       </TabsList>
+      {withLeave ? (
+        <TabsContent value="leave">
+          <LeaveApprovals />
+        </TabsContent>
+      ) : null}
       <TabsContent value="corrections">
         <Corrections />
       </TabsContent>
@@ -358,8 +367,8 @@ export const TeamApprovalsPage = () => (
   <>
     <PageHeader
       title="Approvals"
-      description="Attendance fixes, overtime and timesheets from the people who report to you."
+      description="Leave, attendance fixes, overtime and timesheets from the people who report to you."
     />
-    <Approvals />
+    <Approvals withLeave />
   </>
 );
