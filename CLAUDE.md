@@ -56,6 +56,7 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - In tests, use `staffCookie(staff)` and `adminCookie()` from `tests/helpers.ts`. `tests/setup.ts` seeds a super admin (`TEST_ADMIN_ID`) before each test.
   - Lockout: 5 failures → 15 minutes.
   - A password change revokes older sessions (`passwordChangedAt` vs JWT `iat`).
+  - Two-step sign-in (Phase 4, `services/twoFactorService.ts`, `lib/totp.ts`): with `twoFactorEnabled`, login sets a 5-minute `two_factor` challenge cookie instead of a session, and `POST /api/auth/2fa/verify` finishes it. When `settings.security.require2faForAdmins` is on, `authorize` returns `403 TWO_FACTOR_SETUP_REQUIRED` to admins without it.
   - `mustChangePassword` blocks new-UI sessions with `403 PASSWORD_CHANGE_REQUIRED` until changed.
 - **Time:** use `lib/time.ts` for every business date. A work date is stored as **UTC midnight of the Lagos calendar day** (`workDateOf`, `lagosTimeOn`, `parseWorkDate`, `parseMonthKey`).
 - **Settings:** attendance windows (HH:MM Lagos), penalties, office geofences (several allowed) and leave rules come from `services/settingsService.ts` (`getSettings()`, 30s cache, `DEFAULT_SETTINGS`). They are editable at `GET/PUT /api/admin/settings`. Don't hard-code policy values.

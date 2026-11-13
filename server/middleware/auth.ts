@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { type Permission, permissionsFor } from '../lib/permissions.js';
 import { issuedBeforePasswordChange, SESSION_COOKIE } from '../services/authService.js';
 import type { AuthStaff } from '../types/express.js';
+import { getSettings } from '../services/settingsService.js';
 
 /**
  * Authentication: one httpOnly `session` cookie issued by /api/auth/login.
@@ -23,7 +24,13 @@ const verifySession = (token: string): JwtPayload | null => {
 };
 
 type Resolved =
-  | { ok: true; staff: AuthStaff; email: string; mustChangePassword: boolean }
+  | {
+      ok: true;
+      staff: AuthStaff;
+      email: string;
+      mustChangePassword: boolean;
+      twoFactorEnabled: boolean;
+    }
   | { ok: false; status: number; message: string };
 
 /** Load the signed-in account from the current DB row (never trust the token's claims). */
@@ -36,7 +43,7 @@ const resolveStaff = async (req: Request): Promise<Resolved> => {
     return { ok: false, status: 401, message: 'Your session has ended. Sign in again.' };
 
   const staff = await Staff.findById(payload.sub).select(
-    'name email role department status adminRole passwordChangedAt mustChangePassword',
+    'name email role department status adminRole passwordChangedAt mustChangePassword twoFactorEnabled',
   );
   if (
     !staff ||
@@ -50,6 +57,7 @@ const resolveStaff = async (req: Request): Promise<Resolved> => {
     ok: true,
     email: staff.email,
     mustChangePassword: Boolean(staff.mustChangePassword),
+    twoFactorEnabled: Boolean(staff.twoFactorEnabled),
     staff: {
       id: String(staff._id),
       role: staff.role,
@@ -58,6 +66,12 @@ const resolveStaff = async (req: Request): Promise<Resolved> => {
       adminRole: staff.adminRole ?? null,
     },
   };
+};
+
+const TWO_FACTOR_SETUP_REQUIRED = {
+  success: false,
+  code: 'TWO_FACTOR_SETUP_REQUIRED',
+  message: 'Turn on two-step sign-in to use admin pages.',
 };
 
 const PASSWORD_CHANGE_REQUIRED = {
@@ -105,6 +119,10 @@ export const authorize =
         .json({ success: false, message: 'Access denied - Admin privileges required' });
     }
     if (r.mustChangePassword) return res.status(403).json(PASSWORD_CHANGE_REQUIRED);
+    // Policy: admins must have two-step sign-in on [Phase 4]
+    if (!r.twoFactorEnabled && (await getSettings()).security.require2faForAdmins) {
+      return res.status(403).json(TWO_FACTOR_SETUP_REQUIRED);
+    }
 
     const permissions = permissionsFor(r.staff.adminRole);
     if (!required.every((p) => permissions.includes(p))) {

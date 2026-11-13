@@ -10,10 +10,12 @@ import {
   Moon,
   MoreHorizontal,
   Search,
+  ShieldCheck,
   SunMedium,
   UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { TWO_FACTOR_SETUP_EVENT } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/misc';
 import { NotificationBell } from '@/features/comms/NotificationBell';
@@ -128,6 +130,13 @@ const UserMenu = ({ session }: { session: Session }) => {
             <KeyRound className="size-4" aria-hidden />
             Change password
           </Menu.Item>
+          <Menu.Item
+            onSelect={() => navigate('/security')}
+            className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-ink/5"
+          >
+            <ShieldCheck className="size-4" aria-hidden />
+            Sign-in security
+          </Menu.Item>
           <Menu.Separator className="my-1 h-px bg-line" />
           <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">Appearance</p>
           {(['system', 'light', 'dark'] as const).map((t) => {
@@ -230,6 +239,14 @@ export const AppShell = () => {
   const location = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const goTo = useNavigate();
+
+  // An admin page refused us until two-step sign-in is on [Phase 4]
+  useEffect(() => {
+    const onRequired = () => goTo('/security?required=1');
+    window.addEventListener(TWO_FACTOR_SETUP_EVENT, onRequired);
+    return () => window.removeEventListener(TWO_FACTOR_SETUP_EVENT, onRequired);
+  }, [goTo]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

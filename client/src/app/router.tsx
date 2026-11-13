@@ -114,6 +114,11 @@ export const router = createBrowserRouter([
               'AppraisalPage',
             ),
           },
+          // Two-step sign-in [Phase 4]
+          {
+            path: '/security',
+            element: page(() => import('@/features/auth/SecurityPage'), 'SecurityPage'),
+          },
           // Notification centre, announcements and surveys [3.7]
           {
             path: '/notifications',

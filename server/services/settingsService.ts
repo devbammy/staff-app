@@ -9,6 +9,7 @@ import {
   DEFAULT_WEEK,
   helpdeskSettingsSchema,
   expensesSettingsSchema,
+  securitySettingsSchema,
   leaveSettingsSchema,
   officeSchema,
   type Settings,
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
     minSurveyResponses: 3,
   },
   expenses: { receiptRequiredOver: 5000, maxAgeDays: 90 },
+  security: { require2faForAdmins: false },
 };
 
 /** 'HH:MM' → { hours, minutes } */
@@ -84,6 +86,7 @@ const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
     clockIn: pick(clockInSettingsSchema, stored.clockIn ?? {}, DEFAULT_SETTINGS.clockIn),
     helpdesk: pick(helpdeskSettingsSchema, stored.helpdesk, DEFAULT_SETTINGS.helpdesk),
     expenses: pick(expensesSettingsSchema, stored.expenses, DEFAULT_SETTINGS.expenses),
+    security: pick(securitySettingsSchema, stored.security, DEFAULT_SETTINGS.security),
   };
 };
 
@@ -113,6 +116,7 @@ export const updateSettings = async (
     'clockIn',
     'helpdesk',
     'expenses',
+    'security',
   ] as const) {
     if (patch[key] !== undefined) next[key] = patch[key];
   }

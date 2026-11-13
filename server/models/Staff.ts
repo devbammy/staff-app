@@ -120,6 +120,18 @@ const staffSchema = new mongoose.Schema(
     // sha256 of the emailed reset token; the raw token is never stored
     passwordResetTokenHash: { type: String, select: false },
     passwordResetExpires: { type: Date, select: false },
+    // Two-factor sign-in (authenticator app) [Phase 4]
+    twoFactorEnabled: { type: Boolean, default: false },
+    twoFactor: {
+      // Encrypted with FIELD_ENCRYPTION_KEY (lib/crypto); never selected by default
+      secret: { type: String, select: false },
+      pendingSecret: { type: String, select: false },
+      // sha256 of each unused recovery code
+      recoveryHashes: { type: [String], select: false, default: undefined },
+      // The last time step accepted, so a code can't be reused
+      lastStep: { type: Number, select: false },
+      enabledAt: { type: Date },
+    },
   },
   { timestamps: true },
 );
@@ -157,6 +169,7 @@ export const toPublicStaff = (doc: StaffDocument) => {
     passwordResetExpires: _resetExpires,
     failedLoginAttempts: _failed,
     lockedUntil: _locked,
+    twoFactor: _twoFactor,
     ...rest
   } = doc.toObject();
   return rest;

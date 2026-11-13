@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
-import { respondWithError } from '../lib/errors.js';
+import { AppError, respondWithError } from '../lib/errors.js';
+import Staff from '../models/Staff.js';
 import {
   DEFAULT_SETTINGS,
   getSettings,
@@ -26,6 +27,15 @@ export const getSettingsHandler: RequestHandler = async (_req, res) => {
  */
 export const updateSettingsHandler: RequestHandler = async (req, res) => {
   try {
+    // Requiring two-step sign-in: the person turning it on must have it,
+    // or they'd lock themselves out of this page [Phase 4]
+    const security = req.body.security as { require2faForAdmins?: boolean } | undefined;
+    if (security?.require2faForAdmins) {
+      const me = await Staff.findById(req.staff!.id).select('twoFactorEnabled').lean();
+      if (!me?.twoFactorEnabled) {
+        throw new AppError('Turn on two-step sign-in for your own account first.');
+      }
+    }
     const settings = await updateSettings(req.body, req);
     res.status(200).json({ success: true, message: 'Settings saved', settings });
   } catch (error) {

@@ -7,8 +7,10 @@ import type { TestingLibraryMatchers } from '@testing-library/jest-dom/matchers'
 expect.extend(matchers);
 
 declare module 'vitest' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-explicit-any
-  interface Assertion<T = any> extends TestingLibraryMatchers<unknown, T> {}
+  // vitest 5 augmentation point (type parameters must match its declaration)
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-unused-vars
+  interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown>
+    extends TestingLibraryMatchers<unknown, R> {}
 }
 
 afterEach(() => {

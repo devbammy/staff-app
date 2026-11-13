@@ -105,7 +105,8 @@ No code was changed during this audit. Each finding has an ID that `TASKS.md` re
 
 | ID | Severity | Where | Problem | Fix |
 |---|---|---|---|---|
-| DEP-01 | P2 | `client/package.json` (dev and runtime dependencies) | `npm audit` reports 28 known vulnerabilities in existing dependencies (vitest/tinypool critical, react-router, zod, postcss, axios and others). None come from packages added during the upgrade. `axios` is still listed although the new client doesn't use it. | Phase 4 security pass: update to patched versions, remove unused packages (axios), and add `npm audit --audit-level=high` to CI for both apps. |
+| DEP-01 | P2 | `client/package.json` (dev and runtime dependencies) | `npm audit` reports 28 known vulnerabilities in existing dependencies (vitest/tinypool critical, react-router, zod, postcss, axios and others). None come from packages added during the upgrade. `axios` is still listed although the new client doesn't use it. | **Fixed in the Phase 4 security pass.** axios removed from both apps (the server keep-alive uses built-in `fetch`); `npm audit fix` plus vitest 5 cleared the rest except: **zod 3** (high, ReDoS-style advisory, fixed only in zod 4, a breaking change across every schema) and **exceljs → uuid** (moderate, no patched exceljs yet). Both are **accepted for now**: request bodies are capped at 100 KB and list fields have `.max()`, and exceljs only *writes* reports from our own data. CI runs `npm audit --omit=dev --audit-level=critical` for both apps so new criticals fail the build. Follow-up: migrate to zod 4 (`DEP-02`). Install scripts: `allowScripts` denies `esbuild` and `mongodb-memory-server` postinstall (neither is needed; tests, build and smoke pass without them). |
+| DEP-02 | P3 | both apps | zod 3 has a high advisory fixed only in zod 4. | Migrate schemas to zod 4 (mostly `.errors` → `.issues`, `z.string().email()` → `z.email()`); run the full suite. |
 
 ## 6. Top 10 to fix first
 

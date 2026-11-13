@@ -40,6 +40,7 @@ export interface Staff {
   phone?: string;
   role: StaffRole;
   adminRole?: AdminRole | null;
+  twoFactorEnabled?: boolean;
   department?: DepartmentRef | string | null;
   gender?: string;
   salary?: number;
@@ -68,6 +69,7 @@ export interface Session {
   isAdmin: boolean;
   isTeamLead: boolean;
   mustChangePassword: boolean;
+  twoFactorEnabled?: boolean;
 }
 
 export type AttendanceStatus =

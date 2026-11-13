@@ -135,6 +135,7 @@ export const describeUser = (staff: StaffDocument) => ({
   isAdmin: Boolean(staff.adminRole),
   isTeamLead: staff.role === 'manager',
   mustChangePassword: Boolean(staff.mustChangePassword),
+  twoFactorEnabled: Boolean(staff.twoFactorEnabled),
 });
 
 /** True if a token issued at `iatSeconds` predates the last password change. */

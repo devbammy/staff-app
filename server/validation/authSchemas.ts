@@ -28,3 +28,15 @@ export const resetPasswordSchema = z.object({
   token: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid reset link'),
   newPassword: passwordRule,
 });
+
+// Two-step sign-in [Phase 4]: a 6-digit app code or a recovery code (XXXXX-XXXXX)
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().min(6, 'Enter the code').max(20),
+});
+
+export const twoFactorResetSchema = z.object({});
+
+export const twoFactorDisableSchema = z.object({
+  password: z.string().min(1),
+  code: z.string().trim().min(6).max(20),
+});

@@ -25,11 +25,31 @@ export const useSession = () =>
       !(error instanceof ApiError && error.status < 500) && count < 2,
   });
 
+type SignInResult =
+  | (Session & { message: string; twoFactorRequired?: undefined })
+  | { twoFactorRequired: true };
+
+/** Password step. With two-step sign-in on, no session yet: ask for a code. */
 export const useSignIn = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { email: string; password: string }) =>
-      api.post<Session & { message: string }>('/auth/login', body),
+      api.post<SignInResult>('/auth/login', body),
+    onSuccess: (res) => {
+      if (res.twoFactorRequired) return;
+      const { message: _m, ...session } = res;
+      qc.clear();
+      qc.setQueryData(SESSION_KEY, session);
+    },
+  });
+};
+
+/** Code step after a correct password [Phase 4]. */
+export const useVerifyTwoFactor = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string }) =>
+      api.post<Session & { message: string }>('/auth/2fa/verify', body),
     onSuccess: ({ message: _m, ...session }) => {
       qc.clear();
       qc.setQueryData(SESSION_KEY, session);

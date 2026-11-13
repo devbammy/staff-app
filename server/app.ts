@@ -99,7 +99,8 @@ const loginLimiter = rateLimit({
     message: 'Too many login attempts. Try again in 15 minutes.',
   },
 });
-app.use('/api/auth/login', loginLimiter);
+// Codes after a correct password get the same limit [Phase 4]
+app.use(['/api/auth/login', '/api/auth/2fa/verify'], loginLimiter);
 // Reset requests always return 200, so count every request (not just
 // failures): 5 per 15 minutes per IP stops the endpoint being used to spam.
 const resetLimiter = rateLimit({

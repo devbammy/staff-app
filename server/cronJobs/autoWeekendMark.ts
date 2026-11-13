@@ -22,7 +22,8 @@ export const runWeekendMark = async (now = new Date()) => {
   const operations = staffList.flatMap((staff) => {
     const plan = plans.get(String(staff._id))!;
     if (plan.kind === 'work') return [];
-    const status = plan.kind === 'holiday' ? 'holiday' : 'weekend';
+    const status = (plan.kind === 'holiday' ? 'holiday' : 'weekend') as
+      'holiday' | 'weekend';
     return [
       {
         updateOne: {

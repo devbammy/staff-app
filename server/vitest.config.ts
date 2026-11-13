@@ -10,7 +10,6 @@ export default defineConfig({
     // Each file starts its own in-memory replica set; too many at once makes
     // startup flaky on smaller machines and CI runners
     maxWorkers: 4,
-    minWorkers: 1,
     hookTimeout: 120000,
     env: {
       NODE_ENV: 'test',

@@ -643,6 +643,44 @@ const AdminAccess = ({ person }: { person: Staff }) => {
   );
 };
 
+/** Lost phone: a super admin turns their two-step sign-in off [Phase 4]. */
+const TwoFactorRow = ({ person, canReset }: { person: Staff; canReset: boolean }) => {
+  const qc = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const reset = useMutation({
+    mutationFn: () => api.post(`/admin/staff/${person._id}/2fa/reset`),
+    onSuccess: () => {
+      setConfirm(false);
+      qc.invalidateQueries({ queryKey: ['admin', 'staff', person._id] });
+      toast.success('Two-step sign-in turned off. They can set it up again.');
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  if (!person.twoFactorEnabled) return <>Off</>;
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      On
+      {canReset ? (
+        <>
+          <Button size="sm" onClick={() => setConfirm(true)}>
+            Reset
+          </Button>
+          <ConfirmDialog
+            open={confirm}
+            onOpenChange={setConfirm}
+            title={`Reset two-step sign-in for ${person.name}?`}
+            description="Use this when they’ve lost their phone. They’ll sign in with their password alone until they set it up again."
+            confirmLabel="Reset two-step sign-in"
+            danger
+            loading={reset.isPending}
+            onConfirm={() => reset.mutate()}
+          />
+        </>
+      ) : null}
+    </span>
+  );
+};
+
 const OverviewTab = ({ person }: { person: Staff }) => {
   const { data: session } = useSession();
   const showSalary = can(session, 'payroll:read') || can(session, 'staff:manage');
@@ -695,6 +733,14 @@ const OverviewTab = ({ person }: { person: Staff }) => {
                 ['App role', ROLE_LABEL[person.role] ?? person.role],
                 ['Gender', person.gender ? sentence(person.gender) : none()],
                 ['Account created', formatDate(person.createdAt)],
+                [
+                  'Two-step sign-in',
+                  <TwoFactorRow
+                    key="2fa"
+                    person={person}
+                    canReset={can(session, 'roles:manage')}
+                  />,
+                ],
               ]}
             />
           </div>

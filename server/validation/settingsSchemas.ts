@@ -185,6 +185,12 @@ export const expensesSettingsSchema = z.object({
   maxAgeDays: z.number().int().min(7).max(366).default(90),
 });
 
+/** Sign-in security [Phase 4] */
+export const securitySettingsSchema = z.object({
+  // Admin roles must use two-step sign-in to reach admin pages
+  require2faForAdmins: z.boolean().default(false),
+});
+
 export const settingsSchema = z.object({
   attendance: attendanceSettingsSchema,
   offices: z.array(officeSchema).min(1, 'Keep at least one office location').max(20),
@@ -192,6 +198,7 @@ export const settingsSchema = z.object({
   clockIn: clockInSettingsSchema,
   helpdesk: helpdeskSettingsSchema,
   expenses: expensesSettingsSchema,
+  security: securitySettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -208,8 +215,16 @@ export const settingsUpdateSchema = z
     clockIn: z.unknown().optional(),
     helpdesk: z.unknown().optional(),
     expenses: z.unknown().optional(),
+    security: z.unknown().optional(),
   })
   .refine(
-    (v) => v.attendance || v.offices || v.leave || v.clockIn || v.helpdesk || v.expenses,
+    (v) =>
+      v.attendance ||
+      v.offices ||
+      v.leave ||
+      v.clockIn ||
+      v.helpdesk ||
+      v.expenses ||
+      v.security,
     'Nothing to update',
   );

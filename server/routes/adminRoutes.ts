@@ -10,6 +10,8 @@ import {
   updateStaff,
 } from '../controllers/adminController.js';
 import { authorize } from '../middleware/auth.js';
+import { twoFactorAdminReset } from '../controllers/authController.js';
+import { twoFactorResetSchema } from '../validation/authSchemas.js';
 import { listAuditLogs } from '../controllers/auditController.js';
 import {
   getSettingsHandler,
@@ -48,6 +50,13 @@ router.patch(
   setAdminRole,
 );
 router.patch('/reactivate-staff/:id', authorize('staff:manage'), reactivateStaff);
+// Lost phone: turn someone's two-step sign-in off so they can set it up again
+router.post(
+  '/staff/:id/2fa/reset',
+  authorize('roles:manage'),
+  validate(twoFactorResetSchema),
+  twoFactorAdminReset,
+);
 
 // HR-editable settings: attendance windows, penalties, offices, leave rules
 router.get('/settings', authorize('settings:manage'), getSettingsHandler);

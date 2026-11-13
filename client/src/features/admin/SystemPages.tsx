@@ -474,7 +474,43 @@ interface Settings {
   };
   // [3.8]
   expenses: { receiptRequiredOver: number; maxAgeDays: number };
+  // [Phase 4]
+  security?: { require2faForAdmins: boolean };
 }
+
+/** Sign-in security [Phase 4] */
+const SecuritySection = ({ value }: { value: { require2faForAdmins: boolean } }) => {
+  const save = useSaveSection();
+  const [on, setOn] = useState(value.require2faForAdmins);
+  useEffect(() => setOn(value.require2faForAdmins), [value]);
+  return (
+    <Surface aria-labelledby="s-security">
+      <SurfaceHeader id="s-security" title="Sign-in security">
+        Admins without two-step sign-in are sent to set it up before they can use admin
+        pages. Turn it on for your own account first.
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <label className="flex items-center gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-adire"
+            checked={on}
+            onChange={(e) => setOn(e.target.checked)}
+          />
+          Require two-step sign-in for admin roles
+        </label>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ security: { require2faForAdmins: on } })}
+        >
+          Save sign-in rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
 
 /** Expense claim rules [3.8] */
 const ExpensesSection = ({ value }: { value: Settings['expenses'] }) => {
@@ -1098,6 +1134,9 @@ export const SettingsPage = () => {
           ) : null}
           {settings.data.expenses ? (
             <ExpensesSection value={settings.data.expenses} />
+          ) : null}
+          {settings.data.security ? (
+            <SecuritySection value={settings.data.security} />
           ) : null}
         </div>
       )}

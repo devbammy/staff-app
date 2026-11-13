@@ -76,7 +76,7 @@ This is the working backlog for the session-to-session upgrade. Bug details and 
   - [x] An httpOnly cookie only, plus `GET /auth/me`, in `/api/auth/*`. The legacy logins, token cookies and deprecated aliases were removed with the old UI (7d27392, closes SEC-07).
   - [x] Password policy, forced change on first login, and password reset by email (works once Resend is configured; logs the link until then).
   - [x] Account lockout after repeated failures (rate limiting is done).
-  - [ ] Optional TOTP 2FA for admin roles. **Deferred to Phase 4** (security pass): it adds a second login step, so it's designed together with the new login screens.
+  - [x] Optional TOTP 2FA for admin roles. **Done in Phase 4** (security pass): it adds a second login step, so it's designed together with the new login screens.
 - [x] **Email service** (D4): done (9545431). a provider interface with a log-only default and a Resend provider enabled by `RESEND_API_KEY`.
 - [x] **Audit log:** done (658970b). Covers staff, departments, payroll, leave, reviews, deductions, settings and auth events. who changed what and when, for every HR or money write. Append-only, with an admin API to filter it.
 - [x] **Pagination, sorting and filtering** (972f6e7): opt-in `?page&limit` adds `meta` next to the existing keys, plus search, sort and status filters on the main lists. *Decision:* responses stay resource-keyed (`{ success, staff, meta }`) instead of a `{ data }` envelope, so the current UI keeps working.
@@ -175,7 +175,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 **Exit criteria (per module):** end-to-end tests pass, an HR user can complete the main flow without developer help, and permissions are verified.
 
 ## Phase 4: Polish and launch
-- [ ] Security pass: optional TOTP 2FA for admin roles (moved from 2A), dependency audit, and review of npm install scripts held back by `allowScripts`.
+- [x] Security pass: optional TOTP 2FA for admin roles (moved from 2A), dependency audit, and review of npm install scripts held back by `allowScripts`. Two-step sign-in for anyone (authenticator app, encrypted secret, 10 hashed one-use recovery codes, code reuse refused, wrong codes count towards lockout), a super-admin reset for lost phones, and a Settings switch that requires it for admin roles (the person switching it on must have it). Dependencies: axios removed, audit fixes, vitest 5, CI fails on runtime criticals; zod 3 and exceljs advisories accepted and logged (DEP-01, DEP-02). **Owner:** decide whether to switch on “Require two-step sign-in for admin roles” after launch.
 - [ ] Mobile-first responsive pass. Consider a PWA for clock-in.
 - [ ] Accessibility audit (WCAG 2.2 AA).
 - [ ] Performance pass: indexes, query plans, bundle size.
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-14: Phase 4 security pass: TOTP two-step sign-in with recovery codes, admin reset and an optional admin requirement; dependency audit (axios removed, vitest 5, CI audit gate); install scripts reviewed.
 - 2026-11-13: Phase 3.9 Reports and analytics complete (Phase 3 done): HR and department dashboards with accessible charts (table view, dark mode), Excel and PDF exports, scheduled email reports with access checks at send time. 231 server and 46 client tests pass.
 - 2026-11-13: Phase 3.8 Assets and expenses complete: asset register with history, staff confirmation and exit returns; expense claims with receipts, two-step approval and payment as untaxed reimbursements through payroll. 225 server and 43 client tests pass.
 - 2026-11-13: Phase 3.7 Engagement and communication complete: notification centre with preferences and a header bell, targeted announcements with read receipts and confirmations, versioned policy acknowledgement, rebuilt help desk with deadlines and internal notes, anonymous pulse surveys and feedback, birthdays and anniversaries. Old announcement, team notice and ticket endpoints were replaced (client updated in the same change). 220 server and 40 client tests pass.

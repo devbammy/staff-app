@@ -32,6 +32,8 @@ export class ApiError extends Error {
 export const SESSION_EXPIRED_EVENT = 'startech:session-expired';
 /** Fired when the server requires a password change first. */
 export const PASSWORD_CHANGE_EVENT = 'startech:password-change-required';
+/** An admin page needs two-step sign-in turned on first [Phase 4]. */
+export const TWO_FACTOR_SETUP_EVENT = 'startech:two-factor-setup-required';
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 
@@ -85,6 +87,9 @@ async function request<T>(
     }
     if (code === 'PASSWORD_CHANGE_REQUIRED') {
       window.dispatchEvent(new Event(PASSWORD_CHANGE_EVENT));
+    }
+    if (code === 'TWO_FACTOR_SETUP_REQUIRED') {
+      window.dispatchEvent(new Event(TWO_FACTOR_SETUP_EVENT));
     }
     throw new ApiError(
       message,

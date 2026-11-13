@@ -1,7 +1,6 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import axios from 'axios';
 import app from './app.js';
 import connectDB from './config/db.js';
 import { env } from './config/env.js';
@@ -73,10 +72,11 @@ if (KEEP_ALIVE) {
   setInterval(
     async () => {
       try {
-        await axios.get(PING_URL);
-        console.log('💓 Keep-alive ping sent');
+        // Built-in fetch (axios removed in the Phase 4 dependency pass)
+        const res = await fetch(PING_URL, { signal: AbortSignal.timeout(15_000) });
+        console.log(`💓 Keep-alive ping sent (${res.status})`);
       } catch (err) {
-        console.error('❌ Ping failed:', err.message);
+        console.error('❌ Ping failed:', (err as Error).message);
       }
     },
     1000 * 60 * 14,

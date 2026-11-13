@@ -15,7 +15,8 @@ import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
 import { AuthLayout } from './AuthLayout';
-import { useChangePassword, useSession, useSignIn } from './session';
+import { useChangePassword, useSession, useSignIn, useVerifyTwoFactor } from './session';
+import type { Session } from '@/lib/types';
 import { homeFor } from '@/components/shell/nav';
 
 // Mirrors the server rule (validation/authSchemas.ts)
@@ -67,6 +68,7 @@ export const SignInPage = () => {
   const form = useForm<z.infer<typeof signInSchema>>({
     resolver: zodResolver(signInSchema),
   });
+  const [needsCode, setNeedsCode] = useState(false);
 
   useEffect(() => {
     if (params.get('expired'))
@@ -83,16 +85,33 @@ export const SignInPage = () => {
     );
   }
 
+  const arrive = (s: Session) => {
+    toast.success(`Welcome, ${s.user.name.split(' ')[0]}`);
+    navigate(s.mustChangePassword ? '/change-password' : homeFor(s), {
+      replace: true,
+    });
+  };
+
   const onSubmit = form.handleSubmit((values) =>
     signIn.mutate(values, {
-      onSuccess: (s) => {
-        toast.success(`Welcome, ${s.user.name.split(' ')[0]}`);
-        navigate(s.mustChangePassword ? '/change-password' : homeFor(s), {
-          replace: true,
-        });
+      onSuccess: (res) => {
+        if (res.twoFactorRequired) setNeedsCode(true);
+        else arrive(res);
       },
     }),
   );
+
+  if (needsCode)
+    return (
+      <CodeStep
+        onDone={arrive}
+        onRestart={() => {
+          setNeedsCode(false);
+          signIn.reset();
+          form.setValue('password', '');
+        }}
+      />
+    );
 
   const { errors } = form.formState;
   return (
@@ -125,6 +144,85 @@ export const SignInPage = () => {
         <Link to="/forgot-password" className="text-sm text-adire hover:underline">
           Forgot your password?
         </Link>
+      </form>
+    </AuthLayout>
+  );
+};
+
+/** Second step: a code from the authenticator app, or a recovery code. */
+const CodeStep = ({
+  onDone,
+  onRestart,
+}: {
+  onDone: (s: Session) => void;
+  onRestart: () => void;
+}) => {
+  const verify = useVerifyTwoFactor();
+  const [recovery, setRecovery] = useState(false);
+  const form = useForm<{ code: string }>({
+    resolver: zodResolver(z.object({ code: z.string().trim().min(6, 'Enter the code') })),
+  });
+  const timedOut =
+    verify.error instanceof ApiError &&
+    verify.error.status === 401 &&
+    /timed out/i.test(verify.error.message);
+  const onSubmit = form.handleSubmit((v) => verify.mutate(v, { onSuccess: onDone }));
+  return (
+    <AuthLayout
+      title="Enter your code"
+      description={
+        recovery
+          ? 'Type one of the recovery codes you saved when you set up two-step sign-in. Each works once.'
+          : 'Open your authenticator app and type the 6-digit code for StarTech Staff.'
+      }
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+        <FormError message={verify.error?.message} />
+        <Field
+          label={recovery ? 'Recovery code' : 'Code'}
+          error={form.formState.errors.code?.message}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              autoFocus
+              autoComplete="one-time-code"
+              inputMode={recovery ? 'text' : 'numeric'}
+              placeholder={recovery ? 'XXXXX-XXXXX' : '123456'}
+              maxLength={recovery ? 20 : 6}
+              {...form.register('code')}
+            />
+          )}
+        </Field>
+        {timedOut ? (
+          <Button type="button" variant="primary" size="lg" onClick={onRestart}>
+            Enter your password again
+          </Button>
+        ) : (
+          <Button type="submit" variant="primary" size="lg" loading={verify.isPending}>
+            Continue
+          </Button>
+        )}
+        <div className="flex flex-wrap justify-between gap-3 text-sm">
+          <button
+            type="button"
+            className="text-adire hover:underline"
+            onClick={() => {
+              setRecovery((r) => !r);
+              form.reset({ code: '' });
+              verify.reset();
+            }}
+          >
+            {recovery ? 'Use a code from the app' : 'Use a recovery code'}
+          </button>
+          <button
+            type="button"
+            className="text-muted hover:underline"
+            onClick={onRestart}
+          >
+            Back to sign in
+          </button>
+        </div>
       </form>
     </AuthLayout>
   );

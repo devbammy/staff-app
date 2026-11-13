@@ -110,6 +110,29 @@ describe('sign in', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Navigated away')).toBeInTheDocument();
   });
+
+  it('asks for a two-step code after the password [Phase 4]', async () => {
+    const calls = mockApi(({ path }) =>
+      path === '/auth/login'
+        ? { body: { success: true, twoFactorRequired: true } }
+        : path === '/auth/2fa/verify'
+          ? { body: { success: true, message: 'Welcome', ...session() } }
+          : path === '/auth/me'
+            ? { status: 401 }
+            : undefined,
+    );
+    renderAt(<SignInPage />, { path: '/login' });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Work email'), 'chidi@startech.demo');
+    await user.type(screen.getByLabelText('Password'), 'Demo-pass1');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.type(await screen.findByLabelText('Code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Navigated away')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/auth/2fa/verify')?.body).toEqual({
+      code: '123456',
+    });
+  });
 });
 
 describe('clock in (Today)', () => {
