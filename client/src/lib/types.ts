@@ -15,6 +15,8 @@ export type Permission =
   | 'payroll:read'
   | 'payroll:manage'
   | 'reviews:manage'
+  | 'recruitment:manage'
+  | 'recruitment:approve'
   | 'tasks:manage'
   | 'tickets:manage'
   | 'announcements:manage'

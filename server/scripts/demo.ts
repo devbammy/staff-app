@@ -688,6 +688,204 @@ const main = async () => {
     });
   }
 
+  // Hiring [3.6]: an open job with candidates at each stage, one request
+  // waiting for approval, an accepted offer ready to hire, and one person
+  // joining and one leaving.
+  {
+    const { default: Requisition } = await import('../models/Requisition.js');
+    const { default: Candidate } = await import('../models/Candidate.js');
+    const { default: Application } = await import('../models/Application.js');
+    const { default: Interview } = await import('../models/Interview.js');
+    const { default: Offer } = await import('../models/Offer.js');
+    const { createChecklist } = await import('../services/checklistService.js');
+    const by = (h: string) => ({ id: staff.get(h)!._id, name: staff.get(h)!.name });
+    const design = await dept('Design');
+
+    const backend = await Requisition.create({
+      title: 'Backend engineer',
+      department: eng,
+      hiringManager: staff.get('emeka')!._id,
+      headcount: 1,
+      employmentType: 'full_time',
+      salaryMin: 400_000,
+      salaryMax: 600_000,
+      location: 'Lagos office (hybrid)',
+      reason: 'new_role',
+      justification: 'Payroll and HR features need a second backend engineer.',
+      description:
+        'Build and run the services behind StarTech Staff: attendance, leave, payroll and HR. You will work in TypeScript, Node.js and MongoDB, with a small team that ships every week.',
+      requirements:
+        '3+ years building web APIs\nSolid TypeScript and Node.js\nComfortable with MongoDB or another document store\nCares about tests and clear code',
+      status: 'open',
+      public: true,
+      slug: 'backend-engineer-demo',
+      postedAt: time.addDays(today, -12),
+      decision: { by: by('ngozi'), at: time.addDays(today, -13), note: 'Within budget.' },
+      requestedBy: by('emeka'),
+    });
+    await Requisition.create({
+      title: 'Product designer',
+      department: design,
+      hiringManager: staff.get('halima')!._id,
+      headcount: 1,
+      employmentType: 'full_time',
+      salaryMin: 350_000,
+      salaryMax: 500_000,
+      reason: 'replacement',
+      justification: 'Replacing Bola when her placement ends.',
+      description: 'Design the screens our staff use every day.',
+      status: 'pending',
+      requestedBy: by('halima'),
+    });
+
+    const people: Array<[string, string, string, string]> = [
+      ['Amina Yusuf', 'amina.yusuf@example.com', 'offer', 'careers'],
+      ['Tobi Adeleke', 'tobi.adeleke@example.com', 'interview', 'referral'],
+      ['Femi Johnson', 'femi.johnson@example.com', 'interview', 'careers'],
+      ['Ruth Okon', 'ruth.okon@example.com', 'applied', 'careers'],
+      ['Kunle Bello', 'kunle.bello@example.com', 'rejected', 'agency'],
+    ];
+    const apps = new Map<string, InstanceType<typeof Application>>();
+    for (const [name, email, stage, source] of people) {
+      const c = await Candidate.create({
+        name,
+        email,
+        phone: `081${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
+        source,
+        referredBy: source === 'referral' ? staff.get('funke')!._id : null,
+      });
+      const path = ['applied', 'screening', 'interview', 'offer'];
+      const upTo =
+        stage === 'rejected'
+          ? ['applied', 'screening', 'rejected']
+          : path.slice(0, path.indexOf(stage) + 1);
+      apps.set(
+        name,
+        await Application.create({
+          requisition: backend._id,
+          candidate: c._id,
+          stage,
+          coverNote:
+            source === 'referral' ? 'Worked with Funke at her last job.' : undefined,
+          rejectionReason:
+            stage === 'rejected' ? 'Not enough backend experience.' : undefined,
+          history: upTo.map((s, i) => ({
+            stage: s,
+            at: time.addDays(today, -10 + i * 2),
+            by: i ? by('tunde') : undefined,
+          })),
+          notes:
+            name === 'Amina Yusuf'
+              ? [
+                  {
+                    text: 'Strong system design answer. Salary expectation ₦550k.',
+                    by: by('emeka'),
+                    at: time.addDays(today, -4),
+                  },
+                ]
+              : [],
+        }),
+      );
+    }
+    const at = (days: number, hour: number) =>
+      time.lagosTimeOn(time.addDays(today, days), hour);
+    const app = (n: string) => apps.get(n)!;
+    // Tomorrow: Emeka and Chidi interview Tobi
+    await Interview.create({
+      application: app('Tobi Adeleke')._id,
+      requisition: backend._id,
+      candidate: app('Tobi Adeleke').candidate,
+      title: 'Technical interview',
+      scheduledAt: at(1, 11),
+      mode: 'video',
+      location: 'https://meet.example.com/startech-tobi',
+      interviewers: [staff.get('emeka')!._id, staff.get('chidi')!._id],
+      createdBy: by('tunde'),
+    });
+    // Yesterday: Emeka has scored Femi, Chidi still owes his scorecard
+    await Interview.create({
+      application: app('Femi Johnson')._id,
+      requisition: backend._id,
+      candidate: app('Femi Johnson').candidate,
+      title: 'Technical interview',
+      scheduledAt: at(-1, 14),
+      location: 'Meeting room 2',
+      interviewers: [staff.get('emeka')!._id, staff.get('chidi')!._id],
+      scorecards: [
+        {
+          interviewer: staff.get('emeka')!._id,
+          ratings: [
+            { criterion: 'Skills for the role', rating: 4 },
+            { criterion: 'Problem solving', rating: 4 },
+            { criterion: 'Communication', rating: 3 },
+            { criterion: 'Team fit', rating: 4 },
+          ],
+          recommendation: 'yes',
+          notes: 'Good API design. Quiet at first.',
+          submittedAt: at(-1, 16),
+        },
+      ],
+      createdBy: by('tunde'),
+    });
+    await Interview.create({
+      application: app('Amina Yusuf')._id,
+      requisition: backend._id,
+      candidate: app('Amina Yusuf').candidate,
+      title: 'Final interview',
+      scheduledAt: at(-6, 10),
+      interviewers: [staff.get('emeka')!._id, staff.get('ada')!._id],
+      status: 'completed',
+      scorecards: ['emeka', 'ada'].map((h) => ({
+        interviewer: staff.get(h)!._id,
+        ratings: [
+          { criterion: 'Skills for the role', rating: 5 },
+          { criterion: 'Problem solving', rating: 5 },
+          { criterion: 'Communication', rating: 4 },
+          { criterion: 'Team fit', rating: 4 },
+        ],
+        recommendation: 'strong_yes',
+        submittedAt: at(-6, 12),
+      })),
+      createdBy: by('tunde'),
+    });
+    // Amina accepted: HR can hire her
+    await Offer.create({
+      application: app('Amina Yusuf')._id,
+      requisition: backend._id,
+      candidate: app('Amina Yusuf').candidate,
+      jobTitle: 'Backend engineer',
+      department: eng,
+      employmentType: 'full_time',
+      salary: 550_000,
+      startDate: time.addDays(today, 18),
+      probationMonths: 6,
+      manager: staff.get('emeka')!._id,
+      location: 'Lagos office (hybrid)',
+      expiresAt: time.addDays(today, 2),
+      status: 'accepted',
+      sentAt: time.addDays(today, -3),
+      respondedAt: time.addDays(today, -1),
+      responseNote: 'Accepted by email.',
+      createdBy: by('tunde'),
+    });
+
+    // Amaka joined recently (Chidi is her buddy); Yemi is leaving
+    await createChecklist(null, {
+      kind: 'onboarding',
+      staff: staff.get('amaka')!._id,
+      date: time.addDays(today, -2),
+      buddy: staff.get('chidi')!._id,
+    });
+    const leaving = await createChecklist(null, {
+      kind: 'offboarding',
+      staff: staff.get('yemi')!._id,
+      date: time.addDays(today, 10),
+      reason: 'resignation',
+    });
+    leaving.items[0].set({ done: true, doneAt: new Date(), doneBy: by('ngozi') });
+    await leaving.save();
+  }
+
   // Tickets and an announcement
   await Ticket.create({
     title: 'Clock-in says I am outside the office',

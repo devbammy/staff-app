@@ -21,6 +21,10 @@ export const PERMISSIONS = [
   'payroll:read',
   'payroll:manage',
   'reviews:manage',
+  // Requisitions, candidates, offers, onboarding and offboarding [3.6]
+  'recruitment:manage',
+  // Approve a request to hire (budget): never the person who raised it
+  'recruitment:approve',
   'tasks:manage',
   'tickets:manage',
   'announcements:manage',
@@ -46,6 +50,7 @@ const HR: Permission[] = [
   'leave:manage',
   'payroll:read',
   'reviews:manage',
+  'recruitment:manage',
   'tasks:manage',
   'tickets:manage',
   'announcements:manage',
@@ -63,6 +68,7 @@ const FINANCE: Permission[] = [
   'payroll:read',
   'payroll:manage',
   'reports:read',
+  'recruitment:approve',
 ];
 
 /** Role → permission matrix. super_admin can do everything. */

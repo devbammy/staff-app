@@ -21,6 +21,7 @@ import {
   useTodayAttendance,
 } from '@/features/attendance/hooks';
 import { useSession } from '@/features/auth/session';
+import { ChecklistCard } from '@/features/hiring/ChecklistPage';
 import {
   firstName,
   formatLongDay,
@@ -444,6 +445,9 @@ export const TodayPage = () => {
       <section aria-label="Clock-in" className="flex flex-col gap-4">
         <ClockPanel />
       </section>
+
+      {/* New starters, leavers, and their managers and buddies [3.6] */}
+      <ChecklistCard />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <NeedsYou />

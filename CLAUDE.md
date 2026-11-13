@@ -90,6 +90,10 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - An appraisal goes self → manager → calibration → done. `roleIn(req, appraisal)` decides what each viewer gets (self, manager, hr, peer), and `presentAppraisal` hides the manager review, final rating and peer names from the person until it's done.
   - HR is `reviews:manage`. Goals belong to the person, their line manager or HR (`canManageGoalsOf`). PIPs are run by the line manager or HR (`canRunPip`).
   - The legacy `PerformanceReview` (`/api/review/*`) remains as "monthly check-ins".
+- **Recruitment and onboarding (3.6):** `/api/recruitment/*` (`services/recruitmentService.ts`, `services/checklistService.ts`) and the public `/api/careers/*` (no sign-in, rate limited, honeypot).
+  - Requisition: draft → pending → approved → open → filled/closed. Approvers have `recruitment:approve` and never approve their own. Team leads raise requests for the department they lead and run their pipeline as hiring manager.
+  - Hire only through `hireFromOffer` (accepted offer → Staff via `recordHire`, department, onboarding checklist, then a set-password invite from `authService.issuePasswordLink`). It hires once per offer.
+  - Checklist items have an owner (`hr|it|manager|buddy|employee|finance`); `canTick` decides who ticks. The exit interview is HR-only and never audited in full. Fields may be populated, so compare ids with `idOf`.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

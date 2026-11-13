@@ -171,6 +171,25 @@ const hashToken = (token: string) =>
   crypto.createHash('sha256').update(token).digest('hex');
 
 /**
+ * A one-time link to set a password (stored hashed; a new link replaces
+ * the old one). Used for resets and for new hires' invitations [3.6].
+ */
+export const issuePasswordLink = async (staffId: unknown, minutes: number) => {
+  const token = crypto.randomBytes(32).toString('hex');
+  await Staff.updateOne(
+    { _id: staffId },
+    {
+      $set: {
+        passwordResetTokenHash: hashToken(token),
+        passwordResetExpires: new Date(Date.now() + minutes * 60000),
+      },
+    },
+  );
+  const appUrl = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
+  return `${appUrl}/reset-password?token=${token}`;
+};
+
+/**
  * Email a one-hour reset link. Always resolves the same way whether or not
  * the email exists, so the endpoint can't be used to discover accounts.
  */
@@ -181,19 +200,7 @@ export const requestPasswordReset = async (email: string): Promise<void> => {
   });
   if (!staff) return;
 
-  const token = crypto.randomBytes(32).toString('hex');
-  await Staff.updateOne(
-    { _id: staff._id },
-    {
-      $set: {
-        passwordResetTokenHash: hashToken(token),
-        passwordResetExpires: new Date(Date.now() + RESET_TOKEN_MINUTES * 60000),
-      },
-    },
-  );
-
-  const appUrl = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const link = `${appUrl}/reset-password?token=${token}`;
+  const link = await issuePasswordLink(staff._id, RESET_TOKEN_MINUTES);
   await sendEmail({
     to: staff.email,
     subject: 'Reset your StarTech Staff password',

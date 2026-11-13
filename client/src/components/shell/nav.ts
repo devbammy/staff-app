@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Briefcase,
   Building2,
   Contact,
   CalendarCheck2,
@@ -53,6 +54,11 @@ const admin = (
 /** Navigation for this user, by role and permission. */
 export const navFor = (session: Session): NavGroup[] => {
   const groups: NavGroup[] = [];
+  // One "Hiring" entry: admin group for HR and approvers, team group for
+  // leads, otherwise "Open jobs" (referrals, interviews) under My work [3.6]
+  const hiresAdmin =
+    can(session, 'recruitment:manage') || can(session, 'recruitment:approve');
+  const hiresLead = !hiresAdmin && session.isTeamLead;
 
   if (isEmployee(session)) {
     groups.push({
@@ -110,6 +116,16 @@ export const navFor = (session: Session): NavGroup[] => {
           keywords: ['tickets', 'support'],
         },
         { to: '/staff/my-reports', label: 'Reports', icon: FileText },
+        ...(!hiresAdmin && !hiresLead
+          ? [
+              {
+                to: '/hiring',
+                label: 'Open jobs',
+                icon: Briefcase,
+                keywords: ['refer', 'referral', 'interviews', 'careers', 'hiring'],
+              },
+            ]
+          : []),
         {
           to: '/directory',
           label: 'Directory',
@@ -138,6 +154,22 @@ export const navFor = (session: Session): NavGroup[] => {
       items: [
         { to: '/staff/manager-dashboard', label: 'Team overview', icon: Users },
         { to: '/staff/team-tasks', label: 'Team tasks', icon: ClipboardList },
+        ...(hiresLead
+          ? [
+              {
+                to: '/hiring',
+                label: 'Hiring',
+                icon: Briefcase,
+                keywords: [
+                  'recruitment',
+                  'jobs',
+                  'candidates',
+                  'interviews',
+                  'request to hire',
+                ],
+              },
+            ]
+          : []),
         {
           to: '/staff/team-performance',
           label: 'Team performance',
@@ -218,6 +250,24 @@ export const navFor = (session: Session): NavGroup[] => {
           'pip',
         ],
       }),
+      // Approvers (finance) need it too [3.6]
+      ...(hiresAdmin
+        ? [
+            {
+              to: '/hiring',
+              label: 'Hiring',
+              icon: Briefcase,
+              keywords: [
+                'recruitment',
+                'jobs',
+                'candidates',
+                'offers',
+                'onboarding',
+                'offboarding',
+              ],
+            },
+          ]
+        : []),
       ...admin(session, 'tasks:manage', {
         to: '/admin/tasks',
         label: 'Tasks',

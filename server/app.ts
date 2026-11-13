@@ -28,6 +28,8 @@ import peopleRoutes from './routes/peopleRoutes.js';
 import timesheetRoutes from './routes/timesheetRoutes.js';
 import kioskRoutes from './routes/kioskRoutes.js';
 import performanceRoutes from './routes/performanceRoutes.js';
+import recruitmentRoutes from './routes/recruitmentRoutes.js';
+import careersRoutes from './routes/careersRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -116,6 +118,9 @@ app.use('/api/people', peopleRoutes);
 app.use('/api/timesheets', timesheetRoutes);
 app.use('/api/kiosk', kioskRoutes);
 app.use('/api/performance', performanceRoutes);
+app.use('/api/recruitment', recruitmentRoutes);
+// Public, no sign-in [3.6]
+app.use('/api/careers', careersRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

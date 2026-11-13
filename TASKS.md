@@ -149,11 +149,11 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] The old monthly reviews are kept as "Monthly check-ins" (an HR tab, and in the person's past reviews).
 
 ### 3.6 Recruitment and onboarding
-- [ ] Job requisitions → approval → posting.
-- [ ] Applicant tracking: pipeline stages, interview scheduling, scorecards.
-- [ ] Offer letter generation.
-- [ ] Onboarding checklists (IT, documents, policy sign-off, buddy) and an employee record created from the hired candidate.
-- [ ] Offboarding checklists: asset return, exit interview, final pay.
+- [x] Job requisitions → approval → posting. Team leads (their own department) or HR raise a request; an approver (new `recruitment:approve`: super admin and finance) approves it, never their own; HR posts it internally or on the public careers page (`/careers`, rate limited, honeypot). After approval, budget and headcount are fixed.
+- [x] Applicant tracking: pipeline stages (applied, screening, interview, offer, hired, rejected, withdrawn) with history and notes, staff referrals, CVs as private files (signed links, viewing is audited), interview scheduling with emails, and independent scorecards (you see others' after sending yours).
+- [x] Offer letter generation: PDF from the offer, emailed on send; HR records accepted, declined or withdrawn.
+- [x] Onboarding checklists (HR, IT, manager, buddy, new starter and finance items, with due dates from the start date) and an employee record created from the accepted offer through the normal hire path (employment history, department, probation end). New hires get a 7-day set-password invitation instead of a typed password.
+- [x] Offboarding checklists: handover, exit interview (HR only, not copied into the audit log), equipment, access, final pay and recording the exit. Checklist templates are editable. Asset tracking itself comes in 3.8.
 
 ### 3.7 Engagement and communication
 - [ ] Announcements with targeting (all staff, a department, a role) and read receipts (existing feature, to be rebuilt).
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-13: Phase 3.6 Recruitment and onboarding complete: requisitions with approval, public careers page, applicant pipeline, interviews and scorecards, PDF offer letters, hire from offer (staff record, onboarding checklist, invitation email), and onboarding and offboarding checklists with an exit interview. New permissions `recruitment:manage` (HR) and `recruitment:approve` (super admin, finance). Also fixed flaky test timeouts in tests that fake Date (d2b5b9e) and a help desk crash in newer Chrome (7bcd821). 209 server and 34 client tests pass.
 - 2026-11-12: Phase 3.5 Performance complete: review templates and cycles, self, manager and 360 reviews, HR calibration, goals and OKRs, improvement plans, and task and attendance evidence. API at `/api/performance/*`; screens at Performance (staff), Team performance (team leads), Performance (HR), `/reviews/:id` and `/plans/:id`. 202 server and 29 client tests pass.
 - 2026-11-12: Phase 3.4 Payroll complete: salary structures, versioned statutory rules (approval blocked until confirmed), payroll runs with four-eyes approval, penalties, unpaid leave, overtime, loans and one-off items, PDF payslips by email, bank schedule and statutory reports. The old per-person generate and mark-paid endpoints were removed. 193 server and 25 client tests pass.
 - 2026-11-12: Phase 3.3 Leave management complete: leave types and policies, balance ledger with accrual, carry-over and expiry, two-step approval, working-day counting, team calendar with clash warnings, cancel and recall, and sick notes. New permission `leave:manage`. 182 server and 22 client tests pass.

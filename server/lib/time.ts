@@ -75,6 +75,18 @@ export const workDateBounds = (workDate: DateInput): { start: Date; end: Date } 
 };
 
 /** Work date n calendar days later (negative for earlier). */
+/**
+ * Add calendar months to a work date, clamping to the month's last day
+ * (31 Jan + 1 month = 28/29 Feb). Used for probation end dates [3.6].
+ */
+export const addMonths = (workDate: DateInput, n: number): Date => {
+  const d = new Date(workDate);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + n;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last)));
+};
+
 export const addDays = (workDate: DateInput, n: number): Date =>
   new Date(new Date(workDate).getTime() + n * DAY_MS);
 

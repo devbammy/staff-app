@@ -83,6 +83,15 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/change-password', element: <ChangePasswordPage /> },
+  // Public careers page: no sign-in [3.6]
+  {
+    path: '/careers',
+    element: page(() => import('@/features/hiring/CareersPages'), 'CareersPage'),
+  },
+  {
+    path: '/careers/:slug',
+    element: page(() => import('@/features/hiring/CareersPages'), 'CareerJobPage'),
+  },
   // Reception tablet: no user session, authenticated by its kiosk token [3.2]
   {
     path: '/kiosk',
@@ -108,6 +117,33 @@ export const router = createBrowserRouter([
           {
             path: '/plans/:id',
             element: page(() => import('@/features/performance/StaffPages'), 'PipPage'),
+          },
+          // Hiring [3.6]: tabs and actions follow permissions; the server
+          // checks hiring manager, interviewer and checklist roles
+          {
+            path: '/hiring',
+            element: page(() => import('@/features/hiring/HiringPages'), 'HiringPage'),
+          },
+          {
+            path: '/hiring/jobs/:id',
+            element: page(
+              () => import('@/features/hiring/HiringPages'),
+              'RequisitionPage',
+            ),
+          },
+          {
+            path: '/hiring/applications/:id',
+            element: page(
+              () => import('@/features/hiring/ApplicationPage'),
+              'ApplicationPage',
+            ),
+          },
+          {
+            path: '/checklists/:id',
+            element: page(
+              () => import('@/features/hiring/ChecklistPage'),
+              'ChecklistPage',
+            ),
           },
           {
             path: '/directory',
