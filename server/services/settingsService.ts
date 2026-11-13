@@ -8,6 +8,7 @@ import {
   clockInSettingsSchema,
   DEFAULT_WEEK,
   helpdeskSettingsSchema,
+  expensesSettingsSchema,
   leaveSettingsSchema,
   officeSchema,
   type Settings,
@@ -45,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
     },
     minSurveyResponses: 3,
   },
+  expenses: { receiptRequiredOver: 5000, maxAgeDays: 90 },
 };
 
 /** 'HH:MM' → { hours, minutes } */
@@ -81,6 +83,7 @@ const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
     leave: pick(leaveSettingsSchema, stored.leave, DEFAULT_SETTINGS.leave),
     clockIn: pick(clockInSettingsSchema, stored.clockIn ?? {}, DEFAULT_SETTINGS.clockIn),
     helpdesk: pick(helpdeskSettingsSchema, stored.helpdesk, DEFAULT_SETTINGS.helpdesk),
+    expenses: pick(expensesSettingsSchema, stored.expenses, DEFAULT_SETTINGS.expenses),
   };
 };
 
@@ -103,7 +106,14 @@ export const updateSettings = async (
 ): Promise<Settings> => {
   const current = await getSettings();
   const next = { ...current } as Record<string, unknown>;
-  for (const key of ['attendance', 'offices', 'leave', 'clockIn', 'helpdesk'] as const) {
+  for (const key of [
+    'attendance',
+    'offices',
+    'leave',
+    'clockIn',
+    'helpdesk',
+    'expenses',
+  ] as const) {
     if (patch[key] !== undefined) next[key] = patch[key];
   }
 

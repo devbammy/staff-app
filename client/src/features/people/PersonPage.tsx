@@ -57,6 +57,7 @@ import { PersonForm } from './PersonForm';
 import { ProfileDialog } from './ProfileDialog';
 import { RecordChangeDialog } from './RecordChangeDialog';
 import { StructureCard } from '@/features/payroll/StructureCard';
+import { HeldAssets } from '@/features/assets/AssetPages';
 
 const none = (label = 'Not recorded') => <span className="text-muted">{label}</span>;
 
@@ -792,7 +793,11 @@ export const PersonPage = () => {
           <Tab value="history">History</Tab>
         </TabsList>
         <TabsContent value="overview">
-          <OverviewTab person={s} />
+          <div className="flex flex-col gap-6">
+            <OverviewTab person={s} />
+            {/* [3.8] */}
+            <HeldAssets staffId={s._id} />
+          </div>
         </TabsContent>
         <TabsContent value="personal">
           <PersonalTab person={s} />

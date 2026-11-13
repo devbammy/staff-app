@@ -177,12 +177,21 @@ export const helpdeskSettingsSchema = z
     message: 'Resolution time must be at least the response time',
   });
 
+/** Expense claim rules [3.8] */
+export const expensesSettingsSchema = z.object({
+  // A receipt is required for any line above this (₦); 0 = always
+  receiptRequiredOver: z.number().min(0).max(10_000_000).default(5000),
+  // Lines older than this many days can't be claimed
+  maxAgeDays: z.number().int().min(7).max(366).default(90),
+});
+
 export const settingsSchema = z.object({
   attendance: attendanceSettingsSchema,
   offices: z.array(officeSchema).min(1, 'Keep at least one office location').max(20),
   leave: leaveSettingsSchema,
   clockIn: clockInSettingsSchema,
   helpdesk: helpdeskSettingsSchema,
+  expenses: expensesSettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -198,8 +207,9 @@ export const settingsUpdateSchema = z
     leave: z.unknown().optional(),
     clockIn: z.unknown().optional(),
     helpdesk: z.unknown().optional(),
+    expenses: z.unknown().optional(),
   })
   .refine(
-    (v) => v.attendance || v.offices || v.leave || v.clockIn || v.helpdesk,
+    (v) => v.attendance || v.offices || v.leave || v.clockIn || v.helpdesk || v.expenses,
     'Nothing to update',
   );

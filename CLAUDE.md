@@ -99,6 +99,9 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Announcements resolve their audience into `recipients` when posted; read receipts and confirmations count against that list.
   - Help desk deadlines come from `getSettings().helpdesk.sla` (calendar hours from when the ticket was raised). Internal notes are stripped for requesters in `presentTicket`.
   - Anonymity is a hard rule: `SurveyResponse` and `Feedback` never store a person or a time (day only), results respect `minSurveyResponses`, and `/api/engagement/feedback*` and survey answers are excluded from the request log in `app.ts`. Don't audit them with `req`.
+- **Assets and expenses (3.8):** `/api/assets` (`services/assetService.ts`) and `/api/expenses` (`services/expenseService.ts`).
+  - Assets are never deleted; every change appends to `history`. HR has `assets:manage`. Returning someone's last item ticks their open offboarding "return equipment" item.
+  - Expense claims: draft → pending (stage manager, then finance) → approved → paid. Finance approval creates a non-taxable reimbursement `PayItem` with `source: { kind: 'ExpenseClaim', id }` in a month that passes `payrollRunService.assertMonthOpen`, then recalculates that draft run. `lockRun` calls `markPaidForMonth`. Receipt and age rules come from `getSettings().expenses`.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

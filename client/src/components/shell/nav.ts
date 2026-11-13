@@ -26,6 +26,8 @@ import {
   UserRound,
   Users,
   Wallet,
+  Receipt,
+  Laptop,
   type LucideIcon,
 } from 'lucide-react';
 import type { Permission, Session } from '@/lib/types';
@@ -104,6 +106,18 @@ export const navFor = (session: Session): NavGroup[] => {
           icon: Wallet,
           tab: true,
           keywords: ['salary', 'payslip'],
+        },
+        {
+          to: '/staff/expenses',
+          label: 'Expenses',
+          icon: Receipt,
+          keywords: ['claim', 'reimbursement', 'receipt'],
+        },
+        {
+          to: '/staff/assets',
+          label: 'My equipment',
+          icon: Laptop,
+          keywords: ['assets', 'laptop', 'phone', 'id card'],
         },
         {
           to: '/staff/reviews',
@@ -250,6 +264,18 @@ export const navFor = (session: Session): NavGroup[] => {
         label: 'Payroll',
         icon: Wallet,
         keywords: ['salary'],
+      }),
+      ...admin(session, 'payroll:read', {
+        to: '/admin/expenses',
+        label: 'Expenses',
+        icon: Receipt,
+        keywords: ['claims', 'reimbursement'],
+      }),
+      ...admin(session, 'assets:manage', {
+        to: '/admin/assets',
+        label: 'Assets',
+        icon: Laptop,
+        keywords: ['equipment', 'laptops', 'register', 'inventory'],
       }),
       ...admin(session, 'reviews:manage', {
         to: '/admin/reviews',

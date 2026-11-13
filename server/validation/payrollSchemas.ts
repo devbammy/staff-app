@@ -3,7 +3,9 @@ import { nonEmpty, objectId } from '../middleware/validate.js';
 import { PAY_ITEM_KINDS } from '../models/PayItem.js';
 import { optText } from './peopleSchemas.js';
 
-const monthKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2030-01');
+export const monthKey = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month like 2030-01');
 const naira = z.coerce.number().min(0).max(1e10);
 const rate = z.coerce.number().min(0).max(1);
 

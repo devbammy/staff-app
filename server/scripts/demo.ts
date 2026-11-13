@@ -1113,6 +1113,289 @@ const main = async () => {
       },
     );
 
+    // Assets [3.8]: engineers have laptops, Yemi (leaving) still holds two
+    // items, one laptop is in repair and a phone was lost
+    {
+      const { default: Asset } = await import('../models/Asset.js');
+      const added = (daysAgo: number) => ({
+        event: 'added',
+        by: by('tunde'),
+        at: hoursAgo(daysAgo * 24),
+      });
+      const held = (h: string, daysAgo: number, confirmed = true) => ({
+        status: 'assigned',
+        assignedTo: staff.get(h)!._id,
+        assignedAt: hoursAgo(daysAgo * 24),
+        receivedAt: confirmed ? hoursAgo(daysAgo * 24 - 2) : undefined,
+        history: [
+          added(daysAgo + 3),
+          {
+            event: 'assigned',
+            staff: staff.get(h)!._id,
+            by: by('tunde'),
+            at: hoursAgo(daysAgo * 24),
+          },
+          ...(confirmed
+            ? [
+                {
+                  event: 'received',
+                  staff: staff.get(h)!._id,
+                  by: by(h),
+                  at: hoursAgo(daysAgo * 24 - 2),
+                },
+              ]
+            : []),
+        ],
+      });
+      const items: Array<Record<string, unknown>> = [
+        {
+          tag: 'STO-LAP-0001',
+          name: 'MacBook Air 13" M3',
+          category: 'laptop',
+          make: 'Apple',
+          model: 'MacBook Air',
+          serialNumber: 'C02XL0AAJG5H',
+          cost: 1_850_000,
+          ...held('chidi', 300),
+        },
+        {
+          tag: 'STO-LAP-0002',
+          name: 'MacBook Air 13" M3',
+          category: 'laptop',
+          make: 'Apple',
+          model: 'MacBook Air',
+          serialNumber: 'C02XL0ABJG5H',
+          cost: 1_850_000,
+          ...held('funke', 280),
+        },
+        {
+          tag: 'STO-LAP-0003',
+          name: 'ThinkPad T14',
+          category: 'laptop',
+          make: 'Lenovo',
+          model: 'T14 Gen 4',
+          serialNumber: 'PF4KX9Q2',
+          cost: 1_200_000,
+          ...held('musa', 260),
+        },
+        {
+          tag: 'STO-LAP-0004',
+          name: 'ThinkPad T14',
+          category: 'laptop',
+          make: 'Lenovo',
+          model: 'T14 Gen 4',
+          serialNumber: 'PF4KX9Q3',
+          cost: 1_200_000,
+          ...held('amaka', 2, false),
+        },
+        {
+          tag: 'STO-LAP-0005',
+          name: 'Dell Latitude 5440',
+          category: 'laptop',
+          make: 'Dell',
+          serialNumber: '7HQ2LZ3',
+          cost: 980_000,
+          ...held('yemi', 400),
+        },
+        {
+          tag: 'STO-IDC-0001',
+          name: 'Staff ID card',
+          category: 'id_card',
+          ...held('yemi', 400),
+        },
+        {
+          tag: 'STO-LAP-0006',
+          name: 'ThinkPad T14',
+          category: 'laptop',
+          make: 'Lenovo',
+          serialNumber: 'PF4KX9Q4',
+          cost: 1_200_000,
+          condition: 'damaged',
+          status: 'in_repair',
+          notes: 'Keyboard replacement at the Ikeja service centre.',
+          history: [
+            added(200),
+            {
+              event: 'repair',
+              note: 'Keyboard keys failing',
+              by: by('tunde'),
+              at: hoursAgo(72),
+            },
+          ],
+        },
+        {
+          tag: 'STO-LAP-0007',
+          name: 'MacBook Air 13" M3',
+          category: 'laptop',
+          make: 'Apple',
+          serialNumber: 'C02XL0ACJG5H',
+          cost: 1_850_000,
+          condition: 'new',
+          status: 'in_stock',
+          location: 'Store room, Lagos office',
+          history: [added(10)],
+        },
+        {
+          tag: 'STO-PHN-0001',
+          name: 'Samsung Galaxy A55',
+          category: 'phone',
+          make: 'Samsung',
+          serialNumber: 'R58W90KX1',
+          cost: 420_000,
+          status: 'lost',
+          condition: 'good',
+          history: [
+            added(150),
+            {
+              event: 'lost',
+              note: 'Reported lost after a site visit',
+              by: by('tunde'),
+              at: hoursAgo(240),
+            },
+          ],
+        },
+        {
+          tag: 'STO-MON-0001',
+          name: '27" monitor',
+          category: 'monitor',
+          make: 'Dell',
+          cost: 230_000,
+          ...held('kemi', 120),
+        },
+      ];
+      for (const item of items) await Asset.create(item);
+    }
+
+    // Expenses [3.8]: one of each stage
+    {
+      const { default: ExpenseClaim } = await import('../models/ExpenseClaim.js');
+      const day = (n: number) => time.addDays(today, -n);
+      const line = (
+        n: number,
+        category: string,
+        description: string,
+        amount: number,
+        receipt = true,
+      ) => ({
+        date: day(n),
+        category,
+        description,
+        amount,
+        receipt: receipt
+          ? {
+              publicId: `demo/receipt-${Math.random().toString(36).slice(2)}`,
+              resourceType: 'image',
+              format: 'jpg',
+              bytes: 48_000,
+              originalName: 'receipt.jpg',
+            }
+          : null,
+      });
+      const total = (lines: Array<{ amount: number }>) =>
+        lines.reduce((s, l) => s + l.amount, 0);
+      const make = async (
+        h: string,
+        title: string,
+        lines: ReturnType<typeof line>[],
+        extra: object,
+      ) =>
+        ExpenseClaim.create({
+          staff: staff.get(h)!._id,
+          title,
+          lines,
+          total: total(lines),
+          ...extra,
+        });
+
+      await make(
+        'chidi',
+        'Abuja client visit',
+        [
+          line(3, 'travel', 'Flight Lagos to Abuja', 85_000),
+          line(3, 'transport', 'Taxi to client office', 4_500, false),
+        ],
+        { status: 'draft' },
+      );
+      await make(
+        'funke',
+        'Conference in Lagos',
+        [
+          line(6, 'training', 'DevFest Lagos ticket', 25_000),
+          line(6, 'transport', 'Bolt rides', 7_800),
+        ],
+        {
+          status: 'pending',
+          stage: 'manager',
+          manager: staff.get('emeka')!._id,
+          submittedAt: hoursAgo(20),
+        },
+      );
+      await make(
+        'musa',
+        'Release weekend',
+        [
+          line(9, 'meals', 'Team lunch on release day', 32_000),
+          line(8, 'phone_internet', 'Mobile data top-up', 5_000, false),
+        ],
+        {
+          status: 'pending',
+          stage: 'finance',
+          manager: staff.get('emeka')!._id,
+          submittedAt: hoursAgo(70),
+          approvals: [
+            { level: 'manager', decision: 'approved', by: by('emeka'), at: hoursAgo(50) },
+          ],
+        },
+      );
+      const kemiLines = [line(12, 'supplies', 'Sketchbooks and markers', 18_500)];
+      const kemi = await make('kemi', 'Design workshop supplies', kemiLines, {
+        status: 'approved',
+        manager: staff.get('halima')!._id,
+        submittedAt: hoursAgo(120),
+        payMonth: thisMonth,
+        approvals: [
+          { level: 'manager', decision: 'approved', by: by('halima'), at: hoursAgo(100) },
+          { level: 'finance', decision: 'approved', by: by('ngozi'), at: hoursAgo(80) },
+        ],
+      });
+      const item = await PayItem.create({
+        staff: staff.get('kemi')!._id,
+        month: thisMonth,
+        kind: 'reimbursement',
+        label: 'Expenses: Design workshop supplies',
+        amount: total(kemiLines),
+        taxable: false,
+        source: { kind: 'ExpenseClaim', id: kemi._id },
+        createdBy: by('ngozi'),
+      });
+      kemi.payItem = item._id;
+      await kemi.save();
+      const { default: PayrollRun } = await import('../models/PayrollRun.js');
+      const draftRun = await PayrollRun.findOne({ month: thisMonth }).lean();
+      if (draftRun) await payrollRuns.calculateRun(draftRun._id);
+      await make(
+        'zainab',
+        'Courier for signed contracts',
+        [line(40, 'other', 'DHL to Abuja office', 12_000)],
+        {
+          status: 'paid',
+          manager: staff.get('ada')!._id,
+          submittedAt: hoursAgo(900),
+          payMonth: lastMonth,
+          paidAt: hoursAgo(300),
+          approvals: [
+            { level: 'manager', decision: 'approved', by: by('ada'), at: hoursAgo(880) },
+            {
+              level: 'finance',
+              decision: 'approved',
+              by: by('ngozi'),
+              at: hoursAgo(860),
+            },
+          ],
+        },
+      );
+    }
+
     // A few things in Chidi's bell
     await InboxItem.create([
       {

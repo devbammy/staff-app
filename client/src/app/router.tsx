@@ -133,6 +133,11 @@ export const router = createBrowserRouter([
             path: '/surveys/:id',
             element: page(() => import('@/features/comms/EngagementPages'), 'SurveyPage'),
           },
+          // One expense claim: the person, their line manager and finance [3.8]
+          {
+            path: '/expenses/:id',
+            element: page(() => import('@/features/expenses/ExpensePages'), 'ClaimPage'),
+          },
           {
             path: '/plans/:id',
             element: page(() => import('@/features/performance/StaffPages'), 'PipPage'),
@@ -242,6 +247,20 @@ export const router = createBrowserRouter([
                 element: page(
                   () => import('@/features/comms/AnnouncementPages'),
                   'AnnouncementsPage',
+                ),
+              },
+              {
+                path: '/staff/expenses',
+                element: page(
+                  () => import('@/features/expenses/ExpensePages'),
+                  'MyExpensesPage',
+                ),
+              },
+              {
+                path: '/staff/assets',
+                element: page(
+                  () => import('@/features/assets/AssetPages'),
+                  'MyAssetsPage',
                 ),
               },
               {
@@ -457,6 +476,37 @@ export const router = createBrowserRouter([
                     element: page(
                       () => import('@/features/comms/AnnouncementPages'),
                       'ManageAnnouncementsPage',
+                    ),
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('assets:manage')} />,
+                children: [
+                  {
+                    path: '/admin/assets',
+                    element: page(
+                      () => import('@/features/assets/AssetPages'),
+                      'AssetsAdminPage',
+                    ),
+                  },
+                  {
+                    path: '/admin/assets/:id',
+                    element: page(
+                      () => import('@/features/assets/AssetPages'),
+                      'AssetPage',
+                    ),
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('payroll:read')} />,
+                children: [
+                  {
+                    path: '/admin/expenses',
+                    element: page(
+                      () => import('@/features/expenses/ExpensePages'),
+                      'ExpensesAdminPage',
                     ),
                   },
                 ],

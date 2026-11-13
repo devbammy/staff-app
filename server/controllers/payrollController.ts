@@ -13,6 +13,7 @@ import { recordAudit, recordAuditSafe } from '../services/auditService.js';
 import { getMonthDeductions } from '../services/payrollService.js';
 import {
   approveRun,
+  assertMonthOpen,
   calculateRun,
   createRun,
   departmentReport,
@@ -381,16 +382,7 @@ export const cancelLoan: RequestHandler = async (req, res) => {
 };
 
 // ===================== one-off items =====================
-
-const assertMonthOpen = async (month: string) => {
-  const run = await PayrollRun.findOne({ month }).select('status').lean();
-  if (run && !['draft', 'review'].includes(run.status)) {
-    throw new AppError(
-      `${formatMonthKey(month)}’s payroll is approved. Add this to a later month instead.`,
-    );
-  }
-  return run;
-};
+// assertMonthOpen lives in payrollRunService (shared with expense claims) [3.8]
 
 export const listItems: RequestHandler = async (req, res) => {
   try {
@@ -440,6 +432,10 @@ export const deleteItem: RequestHandler = async (req, res) => {
   try {
     const item = await PayItem.findById(req.params.id);
     if (!item) throw new AppError('Item not found', 404);
+    // An approved expense claim owns this item [3.8]
+    if (item.source?.kind === 'ExpenseClaim') {
+      throw new AppError('This is an approved expense claim. It can’t be removed here.');
+    }
     const run = await assertMonthOpen(item.month);
     await item.deleteOne();
     await recordAudit(req, {

@@ -219,6 +219,39 @@ const payees = () =>
     .lean();
 
 /** (Re)calculate every payslip in a draft or review run. */
+/**
+ * One-off items (manual or expense reimbursements) can only go into a month
+ * whose payroll isn't approved yet. Returns the run if there is one, so the
+ * caller can recalculate it.
+ */
+export const assertMonthOpen = async (
+  month: string,
+  session: ClientSession | null = null,
+) => {
+  const run = await PayrollRun.findOne({ month })
+    .select('status')
+    .session(session)
+    .lean();
+  if (run && !['draft', 'review'].includes(run.status)) {
+    throw new AppError(
+      `${formatMonthKey(month)}’s payroll is approved. Add this to a later month instead.`,
+    );
+  }
+  return run;
+};
+
+/** The first month (from this one) whose payroll is still open. */
+export const nextOpenMonth = async (from = new Date()) => {
+  let key = monthKeyOf(workDateOf(from));
+  for (let i = 0; i < 24; i++) {
+    const run = await PayrollRun.findOne({ month: key }).select('status').lean();
+    if (!run || ['draft', 'review'].includes(run.status)) return key;
+    const [y, m] = key.split('-').map(Number);
+    key = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+  throw new AppError('No open payroll month found');
+};
+
 export const calculateRun = async (runId: Id) => {
   const run = await runOr404(runId);
   assertEditable(run);
@@ -458,6 +491,10 @@ export const lockRun = async (
   paymentMethod = 'Bank Transfer',
 ) => {
   const run = await lockRunTx(req, runId, paymentMethod);
+  // Expense claims reimbursed in this run are now paid [3.8]
+  // (dynamic import: expenseService imports this module)
+  const { markPaidForMonth } = await import('./expenseService.js');
+  await markPaidForMonth(run.month);
   // After commit: tell everyone paid [3.7]
   const people = await Payroll.find({ run: run._id }).distinct('staff');
   await notify(people as Id[], {

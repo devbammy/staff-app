@@ -23,6 +23,12 @@ const payItemSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0.01 },
     // Reimbursements aren't taxable; the others default to taxable
     taxable: { type: Boolean, default: true },
+    // Where it came from, when not added by hand (e.g. an expense claim) [3.8]
+    // ('kind', not 'type': Mongoose reads a nested 'type' key as the type)
+    source: {
+      kind: { type: String, enum: ['ExpenseClaim'] },
+      id: mongoose.Schema.Types.ObjectId,
+    },
     createdBy: { id: mongoose.Schema.Types.ObjectId, name: String },
   },
   { timestamps: true },

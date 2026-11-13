@@ -21,6 +21,7 @@ export type Permission =
   | 'tickets:manage'
   | 'announcements:manage'
   | 'engagement:manage'
+  | 'assets:manage'
   | 'reports:read'
   | 'insights:read'
   | 'audit:read'

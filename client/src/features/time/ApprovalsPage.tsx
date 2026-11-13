@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTeamClaims } from '@/features/expenses/hooks';
+import { TeamExpenseApprovals } from '@/features/expenses/ExpensePages';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Badge, StatusBadge } from '@/components/ui/badge';
@@ -331,10 +334,23 @@ const Timesheets = () => {
 };
 
 /** Corrections, overtime and timesheets waiting for this approver. */
-export const Approvals = ({ withLeave = false }: { withLeave?: boolean }) => {
+export const Approvals = ({
+  withLeave = false,
+  withExpenses = false,
+}: {
+  withLeave?: boolean;
+  withExpenses?: boolean;
+}) => {
   const counts = useApprovalCounts();
   const leave = useLeaveQueue(withLeave);
-  const [tab, setTab] = useState(withLeave ? 'leave' : 'corrections');
+  const expenses = useTeamClaims(withExpenses);
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(
+    params.get('tab') ?? (withLeave ? 'leave' : 'corrections'),
+  );
+  const waitingClaims = expenses.data?.filter(
+    (c) => c.status === 'pending' && c.stage === 'manager',
+  ).length;
   const badge = (n?: number) => (n ? <Badge tone="late">{n}</Badge> : null);
   return (
     <Tabs value={tab} onValueChange={setTab}>
@@ -343,7 +359,15 @@ export const Approvals = ({ withLeave = false }: { withLeave?: boolean }) => {
         <Tab value="corrections">Fixes {badge(counts.data?.corrections)}</Tab>
         <Tab value="overtime">Overtime {badge(counts.data?.overtime)}</Tab>
         <Tab value="timesheets">Timesheets {badge(counts.data?.timesheets)}</Tab>
+        {withExpenses ? (
+          <Tab value="expenses">Expenses {badge(waitingClaims)}</Tab>
+        ) : null}
       </TabsList>
+      {withExpenses ? (
+        <TabsContent value="expenses">
+          <TeamExpenseApprovals />
+        </TabsContent>
+      ) : null}
       {withLeave ? (
         <TabsContent value="leave">
           <LeaveApprovals />
@@ -367,8 +391,8 @@ export const TeamApprovalsPage = () => (
   <>
     <PageHeader
       title="Approvals"
-      description="Leave, attendance fixes, overtime and timesheets from the people who report to you."
+      description="Leave, attendance fixes, overtime, timesheets and expenses from the people who report to you."
     />
-    <Approvals withLeave />
+    <Approvals withLeave withExpenses />
   </>
 );

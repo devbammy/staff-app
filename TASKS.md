@@ -164,8 +164,8 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Birthdays (day and month only; people can hide theirs) and work anniversaries on Today, with a daily note to the person and their department.
 
 ### 3.8 Assets and expenses
-- [ ] Asset register: laptops and so on, assigned to employees, returned at exit.
-- [ ] Expense claims with receipts → approval → paid through payroll.
+- [x] Asset register: equipment with tags (numbered automatically), cost, serial and condition; assign, staff confirm receipt, take back (to stock or repair), lost, found, retired, with full history and a CSV export. Nothing is deleted. New permission `assets:manage` (HR). Leaving checklists show what's still out, and the last return ticks the equipment item.
+- [x] Expense claims: lines with receipts (required above an amount in Settings; old or future dates refused), line manager then finance (`payroll:manage`) approval. Finance's approval adds a non-taxable reimbursement `PayItem` to an open payroll month (refused if that month is approved) and recalculates a draft run; locking that run marks the claim paid. Such pay items can't be deleted from the payroll screen.
 
 ### 3.9 Reports and analytics
 - [ ] HR dashboard: headcount, turnover, attendance rate, leave utilisation, payroll cost trends.
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-13: Phase 3.8 Assets and expenses complete: asset register with history, staff confirmation and exit returns; expense claims with receipts, two-step approval and payment as untaxed reimbursements through payroll. 225 server and 43 client tests pass.
 - 2026-11-13: Phase 3.7 Engagement and communication complete: notification centre with preferences and a header bell, targeted announcements with read receipts and confirmations, versioned policy acknowledgement, rebuilt help desk with deadlines and internal notes, anonymous pulse surveys and feedback, birthdays and anniversaries. Old announcement, team notice and ticket endpoints were replaced (client updated in the same change). 220 server and 40 client tests pass.
 - 2026-11-13: Phase 3.6 Recruitment and onboarding complete: requisitions with approval, public careers page, applicant pipeline, interviews and scorecards, PDF offer letters, hire from offer (staff record, onboarding checklist, invitation email), and onboarding and offboarding checklists with an exit interview. New permissions `recruitment:manage` (HR) and `recruitment:approve` (super admin, finance). Also fixed flaky test timeouts in tests that fake Date (d2b5b9e) and a help desk crash in newer Chrome (7bcd821). 209 server and 34 client tests pass.
 - 2026-11-12: Phase 3.5 Performance complete: review templates and cycles, self, manager and 360 reviews, HR calibration, goals and OKRs, improvement plans, and task and attendance evidence. API at `/api/performance/*`; screens at Performance (staff), Team performance (team leads), Performance (HR), `/reviews/:id` and `/plans/:id`. 202 server and 29 client tests pass.

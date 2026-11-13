@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui/page';
 import { formatDate, formatWorkDate } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/features/auth/session';
+import { HeldAssets } from '@/features/assets/AssetPages';
 import {
   OWNER_LABEL,
   useChecklist,
@@ -284,6 +285,13 @@ export const ChecklistPage = () => {
             </ul>
           </Surface>
         ))}
+        {!onboarding && canManage ? (
+          <HeldAssets
+            staffId={list.staff._id}
+            title="Still to hand back"
+            emptyText="Nothing: all company equipment is back."
+          />
+        ) : null}
         {canManage && !onboarding ? <ExitInterview list={list} /> : null}
       </div>
       <ConfirmDialog

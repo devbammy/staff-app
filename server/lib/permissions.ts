@@ -30,6 +30,8 @@ export const PERMISSIONS = [
   'announcements:manage',
   // Pulse surveys and anonymous feedback [3.7]
   'engagement:manage',
+  // Asset register: add, assign, receive back, repair, retire [3.8]
+  'assets:manage',
   'reports:read',
   'insights:read',
   'audit:read',
@@ -57,6 +59,7 @@ const HR: Permission[] = [
   'tickets:manage',
   'announcements:manage',
   'engagement:manage',
+  'assets:manage',
   'reports:read',
   'insights:read',
   'audit:read',

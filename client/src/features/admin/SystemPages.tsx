@@ -472,7 +472,63 @@ interface Settings {
     >;
     minSurveyResponses: number;
   };
+  // [3.8]
+  expenses: { receiptRequiredOver: number; maxAgeDays: number };
 }
+
+/** Expense claim rules [3.8] */
+const ExpensesSection = ({ value }: { value: Settings['expenses'] }) => {
+  const save = useSaveSection();
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return (
+    <Surface aria-labelledby="s-expenses">
+      <SurfaceHeader id="s-expenses" title="Expense claims" />
+      <div className="flex flex-col gap-5 p-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field
+            label="Receipt needed above (₦)"
+            hint="0 means every expense needs a receipt."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={0}
+                value={v.receiptRequiredOver}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, receiptRequiredOver: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+          <Field label="Oldest expense that can be claimed (days)">
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={7}
+                max={366}
+                value={v.maxAgeDays}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, maxAgeDays: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+        </div>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ expenses: v })}
+        >
+          Save expense rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
 
 const useSaveSection = () => {
   const qc = useQueryClient();
@@ -1039,6 +1095,9 @@ export const SettingsPage = () => {
           <LeaveSection value={settings.data.leave} />
           {settings.data.helpdesk ? (
             <HelpdeskSection value={settings.data.helpdesk} />
+          ) : null}
+          {settings.data.expenses ? (
+            <ExpensesSection value={settings.data.expenses} />
           ) : null}
         </div>
       )}
