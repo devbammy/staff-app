@@ -1423,6 +1423,76 @@ const main = async () => {
     ]);
   }
 
+  // Analytics [3.9]: five more months of attendance history (lighter: no
+  // penalties), two people who left earlier, and a weekly HR email.
+  {
+    const { default: ReportSchedule } = await import('../models/ReportSchedule.js');
+    // Deterministic "random" so the demo looks the same each time
+    let seed = 7;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const rows = [];
+    for (let back = 180; back > 30; back -= 1) {
+      const day = time.addDays(today, -back);
+      if (time.isWeekendWorkDate(day)) continue;
+      for (const person of everyone) {
+        if (person.role === 'admin') continue;
+        const r = rnd();
+        // Attendance slowly improves towards today
+        const lateCut = 0.1 + (back / 180) * 0.08;
+        const status =
+          r < 0.04
+            ? 'absent'
+            : r < 0.07
+              ? 'leave'
+              : r < 0.07 + lateCut
+                ? 'late'
+                : 'present';
+        rows.push({ staff: person._id, date: day, status });
+      }
+    }
+    await Attendance.insertMany(rows, { ordered: false }).catch(() => null);
+
+    const left = [
+      ['Tola Ade', 'tola', 'Design', 120, 'resignation'],
+      ['Kola Bassey', 'kola', 'Operations', 60, 'end_of_contract'],
+    ] as const;
+    for (const [name, handle, deptName, daysAgo, reason] of left) {
+      const p = await Staff.create({
+        name,
+        email: `${handle}@startech.demo`,
+        password: PASSWORD,
+        role: 'staff',
+        salary: 220_000,
+        status: 'terminated',
+        startDate: new Date('2024-02-05T00:00:00Z'),
+        department: await dept(deptName),
+      });
+      await EmploymentEvent.create({
+        staff: p._id,
+        type: 'exited',
+        effectiveDate: time.addDays(today, -daysAgo),
+        exitReason: reason,
+        recordedBy: { name: 'Tunde Bakare' },
+      });
+    }
+
+    // What the daily job does in production: bring leave ledgers up to date
+    // (so "credited" in leave reports isn't empty in the demo)
+    const { runLeaveAccrual } = await import('../cronJobs/leaveAccrual.js');
+    await runLeaveAccrual();
+
+    await ReportSchedule.create({
+      name: 'Monday HR summary',
+      report: 'hr',
+      frequency: 'weekly',
+      weekday: 1,
+      months: 6,
+      format: 'pdf',
+      recipients: [staff.get('tunde')!._id, staff.get('ada')!._id],
+      createdBy: { name: 'Tunde Bakare' },
+    });
+  }
+
   app.listen(PORT, () => {
     console.log(
       `\n🧪 Demo API on http://localhost:${PORT}/api (in-memory, nothing saved)`,

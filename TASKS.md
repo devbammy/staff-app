@@ -168,9 +168,9 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Expense claims: lines with receipts (required above an amount in Settings; old or future dates refused), line manager then finance (`payroll:manage`) approval. Finance's approval adds a non-taxable reimbursement `PayItem` to an open payroll month (refused if that month is approved) and recalculates a draft run; locking that run marks the claim paid. Such pay items can't be deleted from the payroll screen.
 
 ### 3.9 Reports and analytics
-- [ ] HR dashboard: headcount, turnover, attendance rate, leave utilisation, payroll cost trends.
-- [ ] Department dashboards for managers.
-- [ ] Exportable reports (XLSX or PDF) and scheduled email reports.
+- [x] HR dashboard (Analytics, `reports:read`): headcount at each month end, hires and exits, turnover (voluntary shown), attendance rate and punctuality, leave used against credited, and payroll cost and net pay (only with `payroll:read`; draft months marked as not final). Worked out from existing records, including people who left and came back.
+- [x] Department dashboards: today's attendance, each person's month (attendance, late, absent, leave used, open and overdue tasks), who's away this week, and trends. Team leads see the department they lead (Team report); HR sees any.
+- [x] Exportable reports (Excel with a sheet per section, and a PDF summary) for the company and each department, and scheduled email reports (weekly or monthly, 07:00 Lagos, sent once per day even after a sleeping server wakes). Recipients must be allowed to see the report, checked when saved and again when sent; pay figures only go out when every recipient can see pay.
 
 **Exit criteria (per module):** end-to-end tests pass, an HR user can complete the main flow without developer help, and permissions are verified.
 
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-13: Phase 3.9 Reports and analytics complete (Phase 3 done): HR and department dashboards with accessible charts (table view, dark mode), Excel and PDF exports, scheduled email reports with access checks at send time. 231 server and 46 client tests pass.
 - 2026-11-13: Phase 3.8 Assets and expenses complete: asset register with history, staff confirmation and exit returns; expense claims with receipts, two-step approval and payment as untaxed reimbursements through payroll. 225 server and 43 client tests pass.
 - 2026-11-13: Phase 3.7 Engagement and communication complete: notification centre with preferences and a header bell, targeted announcements with read receipts and confirmations, versioned policy acknowledgement, rebuilt help desk with deadlines and internal notes, anonymous pulse surveys and feedback, birthdays and anniversaries. Old announcement, team notice and ticket endpoints were replaced (client updated in the same change). 220 server and 40 client tests pass.
 - 2026-11-13: Phase 3.6 Recruitment and onboarding complete: requisitions with approval, public careers page, applicant pipeline, interviews and scorecards, PDF offer letters, hire from offer (staff record, onboarding checklist, invitation email), and onboarding and offboarding checklists with an exit interview. New permissions `recruitment:manage` (HR) and `recruitment:approve` (super admin, finance). Also fixed flaky test timeouts in tests that fake Date (d2b5b9e) and a help desk crash in newer Chrome (7bcd821). 209 server and 34 client tests pass.

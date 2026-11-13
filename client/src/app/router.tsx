@@ -135,6 +135,14 @@ export const router = createBrowserRouter([
           },
           // One expense claim: the person, their line manager and finance [3.8]
           {
+            // One department's dashboard: HR (any) or its team lead [3.9]
+            path: '/reports/departments/:id',
+            element: page(
+              () => import('@/features/analytics/AnalyticsPages'),
+              'DepartmentReportPage',
+            ),
+          },
+          {
             path: '/expenses/:id',
             element: page(() => import('@/features/expenses/ExpensePages'), 'ClaimPage'),
           },
@@ -289,6 +297,13 @@ export const router = createBrowserRouter([
           {
             element: <Gate allow={(s) => s.isTeamLead} />,
             children: [
+              {
+                path: '/staff/team-report',
+                element: page(
+                  () => import('@/features/analytics/AnalyticsPages'),
+                  'MyTeamReport',
+                ),
+              },
               {
                 path: '/staff/team-performance',
                 element: page(
@@ -538,6 +553,14 @@ export const router = createBrowserRouter([
                     element: page(
                       () => import('@/features/admin/WorkPages'),
                       'ReportsAdminPage',
+                    ),
+                  },
+                  // [3.9]
+                  {
+                    path: '/admin/analytics',
+                    element: page(
+                      () => import('@/features/analytics/AnalyticsPages'),
+                      'HrAnalyticsPage',
                     ),
                   },
                 ],

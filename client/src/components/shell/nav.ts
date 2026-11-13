@@ -26,6 +26,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  ChartColumn,
   Receipt,
   Laptop,
   type LucideIcon,
@@ -199,6 +200,12 @@ export const navFor = (session: Session): NavGroup[] => {
             ]
           : []),
         {
+          to: '/staff/team-report',
+          label: 'Team report',
+          icon: ChartColumn,
+          keywords: ['dashboard', 'analytics', 'attendance rate', 'export'],
+        },
+        {
           to: '/staff/team-performance',
           label: 'Team performance',
           icon: Target,
@@ -338,8 +345,22 @@ export const navFor = (session: Session): NavGroup[] => {
         ],
       }),
       ...admin(session, 'reports:read', {
+        to: '/admin/analytics',
+        label: 'Analytics',
+        icon: ChartColumn,
+        keywords: [
+          'dashboard',
+          'headcount',
+          'turnover',
+          'reports',
+          'export',
+          'excel',
+          'pdf',
+        ],
+      }),
+      ...admin(session, 'reports:read', {
         to: '/admin/manage-reports',
-        label: 'Reports',
+        label: 'Staff reports',
         icon: FileText,
       }),
       ...admin(session, 'insights:read', {

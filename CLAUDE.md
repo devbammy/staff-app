@@ -102,6 +102,10 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
 - **Assets and expenses (3.8):** `/api/assets` (`services/assetService.ts`) and `/api/expenses` (`services/expenseService.ts`).
   - Assets are never deleted; every change appends to `history`. HR has `assets:manage`. Returning someone's last item ticks their open offboarding "return equipment" item.
   - Expense claims: draft → pending (stage manager, then finance) → approved → paid. Finance approval creates a non-taxable reimbursement `PayItem` with `source: { kind: 'ExpenseClaim', id }` in a month that passes `payrollRunService.assertMonthOpen`, then recalculates that draft run. `lockRun` calls `markPaidForMonth`. Receipt and age rules come from `getSettings().expenses`.
+- **Reports and analytics (3.9):** `/api/analytics` (`services/analyticsService.ts` reads only; `reportExportService.ts` builds Excel/PDF; `reportScheduleService.ts` + `cronJobs/reportSchedules.ts` email them).
+  - Month ends: use `addDays(new Date(end.getTime() + 1), -1)` from `parseMonthKey`, never `workDateOf(end)` (23:59 UTC is already the next day in Lagos).
+  - Payroll figures only with `payroll:read`; scheduled reports include them only if every recipient has it. Recipients are re-checked at send time.
+  - Client charts are in `features/analytics/charts.tsx`: single series in the brand token, a table view on every chart, separate charts instead of two axes.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.
