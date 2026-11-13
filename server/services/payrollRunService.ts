@@ -15,6 +15,7 @@ import { AppError } from '../lib/errors.js';
 import { formatMonthKey, parseMonthKey, workDateOf, monthKeyOf } from '../lib/time.js';
 import { withTransaction } from '../lib/transactions.js';
 import { recordAudit } from './auditService.js';
+import { notify } from './notifyService.js';
 import { planRange } from './scheduleService.js';
 import { listPolicies } from './leavePolicyService.js';
 import { configFor, rulesOf } from './payrollConfigService.js';
@@ -452,6 +453,24 @@ export const approveRun = async (req: Request | null, runId: Id) =>
 
 /** Paid: mark every payslip paid, record loan repayments, close the run. */
 export const lockRun = async (
+  req: Request | null,
+  runId: Id,
+  paymentMethod = 'Bank Transfer',
+) => {
+  const run = await lockRunTx(req, runId, paymentMethod);
+  // After commit: tell everyone paid [3.7]
+  const people = await Payroll.find({ run: run._id }).distinct('staff');
+  await notify(people as Id[], {
+    category: 'pay',
+    title: `Your payslip for ${formatMonthKey(run.month)} is ready`,
+    link: '/staff/payroll',
+    // The payslip PDF is emailed separately (payrollExportService)
+    inAppOnly: true,
+  });
+  return run;
+};
+
+const lockRunTx = async (
   req: Request | null,
   runId: Id,
   paymentMethod = 'Bank Transfer',

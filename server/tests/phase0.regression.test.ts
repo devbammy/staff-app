@@ -72,55 +72,61 @@ describe('SEC-05 / BUG-06 tickets', () => {
       messages: [{ senderRole: 'staff', message: 'hi' }],
     });
 
-  it("blocks staff from replying to or closing someone else's ticket", async () => {
+  // Rebuilt in [3.7]: someone else's ticket is simply not found
+  it("blocks staff from reading, replying to or closing someone else's ticket", async () => {
     const alice = await createStaff();
     const bob = await createStaff();
     const ticket = await makeTicket(bob);
-
-    for (const path of ['reply', 'resolve', 'close']) {
-      const res = await request(app)
-        .put(`/api/tickets/${path}/${ticket._id}`)
-        .set('Cookie', staffCookie(alice))
-        .send({ message: 'x' });
-      expect(res.status).toBe(403);
-    }
+    const as = (r) => r.set('Cookie', staffCookie(alice));
+    expect((await as(request(app).get(`/api/tickets/${ticket._id}`))).status).toBe(404);
+    expect(
+      (
+        await as(request(app).post(`/api/tickets/${ticket._id}/messages`)).send({
+          message: 'x',
+        })
+      ).status,
+    ).toBe(404);
+    expect((await as(request(app).post(`/api/tickets/${ticket._id}/close`))).status).toBe(
+      404,
+    );
   });
 
   it('ignores a client-supplied senderRole', async () => {
     const bob = await createStaff();
     const ticket = await makeTicket(bob);
     await request(app)
-      .put(`/api/tickets/reply/${ticket._id}`)
+      .post(`/api/tickets/${ticket._id}/messages`)
       .set('Cookie', staffCookie(bob))
-      .send({ message: 'x', senderRole: 'admin' })
+      .send({ message: 'x', senderRole: 'admin', internal: true })
       .expect(200);
 
     const saved = await Ticket.findById(ticket._id);
     expect(saved.messages.at(-1).senderRole).toBe('staff');
+    expect(saved.messages.at(-1).internal).toBe(false);
   });
 
-  it('lets an admin resolve a ticket (audited); staff cannot use the admin route', async () => {
+  it('lets an agent resolve a ticket (audited); staff cannot use the agent route', async () => {
     const bob = await createStaff();
     const ticket = await makeTicket(bob);
     await request(app)
-      .put(`/api/tickets/admin/status/${ticket._id}`)
+      .patch(`/api/tickets/${ticket._id}`)
       .set('Cookie', adminCookie())
       .send({ status: 'resolved' })
       .expect(200);
     expect((await Ticket.findById(ticket._id)).status).toBe('resolved');
 
     const denied = await request(app)
-      .put(`/api/tickets/admin/status/${ticket._id}`)
+      .patch(`/api/tickets/${ticket._id}`)
       .set('Cookie', staffCookie(bob))
       .send({ status: 'closed' });
     expect(denied.status).toBe(403);
   });
 
-  it('lets an admin reply on the admin route', async () => {
+  it('lets an agent reply', async () => {
     const bob = await createStaff();
     const ticket = await makeTicket(bob);
     await request(app)
-      .put(`/api/tickets/admin/reply/${ticket._id}`)
+      .post(`/api/tickets/${ticket._id}/messages`)
       .set('Cookie', adminCookie())
       .send({ message: 'on it' })
       .expect(200);

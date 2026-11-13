@@ -94,6 +94,11 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Requisition: draft → pending → approved → open → filled/closed. Approvers have `recruitment:approve` and never approve their own. Team leads raise requests for the department they lead and run their pipeline as hiring manager.
   - Hire only through `hireFromOffer` (accepted offer → Staff via `recordHire`, department, onboarding checklist, then a set-password invite from `authService.issuePasswordLink`). It hires once per offer.
   - Checklist items have an owner (`hr|it|manager|buddy|employee|finance`); `canTick` decides who ticks. The exit interview is HR-only and never audited in full. Fields may be populated, so compare ids with `idOf`.
+- **Engagement and communication (3.7):** `controllers/commsController.ts`, routes `/api/notifications` (inbox, preferences), `/api/announcements`, `/api/policies`, `/api/tickets`, `/api/engagement` (surveys, feedback, celebrations).
+  - Tell people things with `services/notifyService.notify(staffIds, { category, title, body, link })`. It follows each person's preferences and never throws. Use `inAppOnly` when the real thing is emailed separately. Only must-arrive emails (passwords, invitations, payslip PDFs, candidates) call `sendEmail` directly.
+  - Announcements resolve their audience into `recipients` when posted; read receipts and confirmations count against that list.
+  - Help desk deadlines come from `getSettings().helpdesk.sla` (calendar hours from when the ticket was raised). Internal notes are stripped for requesters in `presentTicket`.
+  - Anonymity is a hard rule: `SurveyResponse` and `Feedback` never store a person or a time (day only), results respect `minSurveyResponses`, and `/api/engagement/feedback*` and survey answers are excluded from the request log in `app.ts`. Don't audit them with `req`.
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

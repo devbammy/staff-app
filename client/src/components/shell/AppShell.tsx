@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/misc';
+import { NotificationBell } from '@/features/comms/NotificationBell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { isEmployee, useSession, useSignOut } from '@/features/auth/session';
@@ -300,6 +301,7 @@ export const AppShell = () => {
             >
               <Search />
             </Button>
+            <NotificationBell />
             <UserMenu session={session} />
           </div>
         </header>

@@ -3,7 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import Department from '../models/Department.js';
 import Staff from '../models/Staff.js';
-import Notification from '../models/Notification.js';
+import Announcement from '../models/Announcement.js';
 import { adminCookie, createStaff, staffCookie } from './helpers.js';
 
 const admin = (method, url) => request(app)[method](url).set('Cookie', adminCookie());
@@ -226,19 +226,22 @@ describe('staff self-service [SEC-11][SEC-14][SEC-15]', () => {
     expect(res.status).toBe(400);
   });
 
-  it('only recipients can mark a notification read', async () => {
+  it('only recipients can mark an announcement read', async () => {
     const a = await createStaff();
     const b = await createStaff();
-    const n = await Notification.create({
+    const n = await Announcement.create({
       title: 't',
-      message: 'm',
+      body: 'm',
       recipients: [a._id],
-      senderRole: 'Admin',
+      senderKind: 'hr',
     });
     const res = await request(app)
-      .patch(`/api/notifications/read-notification/${n._id}`)
+      .get(`/api/announcements/${n._id}`)
       .set('Cookie', staffCookie(b));
     expect(res.status).toBe(404);
-    expect((await Notification.findById(n._id)).readBy).toHaveLength(0);
+    await request(app)
+      .post(`/api/announcements/${n._id}/read`)
+      .set('Cookie', staffCookie(b));
+    expect((await Announcement.findById(n._id)).reads).toHaveLength(0);
   });
 });

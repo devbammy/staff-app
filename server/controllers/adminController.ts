@@ -18,7 +18,7 @@ import {
 import Staff, { type AdminRole, toPublicStaff } from '../models/Staff.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
-import Notification from '../models/Notification.js';
+import Announcement from '../models/Announcement.js';
 
 const handleRuleError = (res: Response, error: unknown, label: string) =>
   respondWithError(res, error, label, 'A staff member with that email already exists');
@@ -269,7 +269,10 @@ export const getDepartmentRecommendations: RequestHandler = async (req, res) => 
 
       const [tasks, notifications] = await Promise.all([
         Task.find({ assignedTo: { $in: memberIds } }),
-        Notification.find({ department: dept._id }),
+        // Announcements this department received [3.7]
+        Announcement.find({ recipients: { $in: memberIds }, status: 'published' }).select(
+          'recipients reads',
+        ),
       ]);
 
       // 🆕 Members exist but no task activity
@@ -310,10 +313,11 @@ export const getDepartmentRecommendations: RequestHandler = async (req, res) => 
         notifications.length === 0
           ? 0
           : notifications.reduce((sum, n) => {
-              const rate = n.recipients.length
-                ? (n.readBy.length / n.recipients.length) * 100
-                : 0;
-              return sum + rate;
+              // Of this department's members who got it, how many read it
+              const members = new Set(memberIds.map(String));
+              const got = n.recipients.filter((r) => members.has(String(r))).length;
+              const read = n.reads.filter((r) => members.has(String(r.staff))).length;
+              return sum + (got ? (read / got) * 100 : 0);
             }, 0) / notifications.length;
 
       const taskPerMember = tasks.length / memberIds.length;

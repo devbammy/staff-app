@@ -30,6 +30,11 @@ import kioskRoutes from './routes/kioskRoutes.js';
 import performanceRoutes from './routes/performanceRoutes.js';
 import recruitmentRoutes from './routes/recruitmentRoutes.js';
 import careersRoutes from './routes/careersRoutes.js';
+import {
+  announcementRoutes,
+  engagementRoutes,
+  policyRoutes,
+} from './routes/commsRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -69,7 +74,11 @@ app.use(
   pinoHttp({
     logger,
     autoLogging: {
-      ignore: (req) => /^\/(api\/health|keep-alive)/.test(req.url ?? ''),
+      // Anonymous feedback and survey answers aren't logged either: the IP
+      // and time could identify who sent them [3.7]
+      ignore: (req) =>
+        /^\/(api\/health|keep-alive)/.test(req.url ?? '') ||
+        /^\/api\/engagement\/(feedback|surveys\/[^/]+\/respond)/.test(req.url ?? ''),
     },
     customLogLevel: (_req, res, err) =>
       err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
@@ -121,6 +130,10 @@ app.use('/api/performance', performanceRoutes);
 app.use('/api/recruitment', recruitmentRoutes);
 // Public, no sign-in [3.6]
 app.use('/api/careers', careersRoutes);
+// Engagement and communication [3.7]
+app.use('/api/announcements', announcementRoutes);
+app.use('/api/policies', policyRoutes);
+app.use('/api/engagement', engagementRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

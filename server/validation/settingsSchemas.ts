@@ -159,11 +159,30 @@ export const leaveSettingsSchema = z.object({
   balancesStartYear: z.number().int().min(2000).max(2100).default(2026),
 });
 
+const slaHours = z.object({
+  // Hours (calendar time) to the first reply and to resolution
+  response: z.number().min(0.25).max(720),
+  resolve: z.number().min(0.5).max(2160),
+});
+
+/** Help desk deadlines by priority, and engagement privacy rules [3.7] */
+export const helpdeskSettingsSchema = z
+  .object({
+    sla: z.object({ urgent: slaHours, high: slaHours, normal: slaHours, low: slaHours }),
+    // Survey results (and each department's) are hidden below this many answers
+    minSurveyResponses: z.number().int().min(3).max(50).default(3),
+  })
+  .refine((h) => Object.values(h.sla).every((x) => x.resolve >= x.response), {
+    path: ['sla'],
+    message: 'Resolution time must be at least the response time',
+  });
+
 export const settingsSchema = z.object({
   attendance: attendanceSettingsSchema,
   offices: z.array(officeSchema).min(1, 'Keep at least one office location').max(20),
   leave: leaveSettingsSchema,
   clockIn: clockInSettingsSchema,
+  helpdesk: helpdeskSettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -178,5 +197,9 @@ export const settingsUpdateSchema = z
     offices: z.unknown().optional(),
     leave: z.unknown().optional(),
     clockIn: z.unknown().optional(),
+    helpdesk: z.unknown().optional(),
   })
-  .refine((v) => v.attendance || v.offices || v.leave || v.clockIn, 'Nothing to update');
+  .refine(
+    (v) => v.attendance || v.offices || v.leave || v.clockIn || v.helpdesk,
+    'Nothing to update',
+  );

@@ -114,6 +114,25 @@ export const router = createBrowserRouter([
               'AppraisalPage',
             ),
           },
+          // Notification centre, announcements and surveys [3.7]
+          {
+            path: '/notifications',
+            element: page(
+              () => import('@/features/comms/NotificationsPage'),
+              'NotificationsPage',
+            ),
+          },
+          {
+            path: '/announcements/:id',
+            element: page(
+              () => import('@/features/comms/AnnouncementPages'),
+              'AnnouncementPage',
+            ),
+          },
+          {
+            path: '/surveys/:id',
+            element: page(() => import('@/features/comms/EngagementPages'), 'SurveyPage'),
+          },
           {
             path: '/plans/:id',
             element: page(() => import('@/features/performance/StaffPages'), 'PipPage'),
@@ -213,13 +232,23 @@ export const router = createBrowserRouter([
               },
               {
                 path: '/staff/rules',
-                element: page(() => import('@/features/staff/MorePages'), 'PoliciesPage'),
+                element: page(
+                  () => import('@/features/comms/PoliciesPage'),
+                  'PoliciesPage',
+                ),
               },
               {
                 path: '/staff/announcements',
                 element: page(
-                  () => import('@/features/staff/MorePages'),
+                  () => import('@/features/comms/AnnouncementPages'),
                   'AnnouncementsPage',
+                ),
+              },
+              {
+                path: '/staff/feedback',
+                element: page(
+                  () => import('@/features/comms/EngagementPages'),
+                  'FeedbackPage',
                 ),
               },
               {
@@ -269,7 +298,7 @@ export const router = createBrowserRouter([
               {
                 path: '/staff/team-notifications',
                 element: page(
-                  () => import('@/features/team/TeamPages'),
+                  () => import('@/features/comms/AnnouncementPages'),
                   'TeamNoticesPage',
                 ),
               },
@@ -414,7 +443,7 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/manage-tickets',
                     element: page(
-                      () => import('@/features/admin/WorkPages'),
+                      () => import('@/features/helpdesk/AdminHelpDeskPage'),
                       'HelpDeskAdminPage',
                     ),
                   },
@@ -426,8 +455,27 @@ export const router = createBrowserRouter([
                   {
                     path: '/admin/notification',
                     element: page(
-                      () => import('@/features/admin/WorkPages'),
-                      'AnnouncementsAdminPage',
+                      () => import('@/features/comms/AnnouncementPages'),
+                      'ManageAnnouncementsPage',
+                    ),
+                  },
+                ],
+              },
+              {
+                element: <Gate allow={perm('engagement:manage')} />,
+                children: [
+                  {
+                    path: '/admin/engagement',
+                    element: page(
+                      () => import('@/features/comms/EngagementAdminPage'),
+                      'EngagementAdminPage',
+                    ),
+                  },
+                  {
+                    path: '/admin/engagement/surveys/:id',
+                    element: page(
+                      () => import('@/features/comms/EngagementAdminPage'),
+                      'SurveyResultsPage',
                     ),
                   },
                 ],

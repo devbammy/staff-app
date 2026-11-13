@@ -59,7 +59,7 @@ const todayApi =
       };
     if (path === '/tasks/my-tasks') return { body: { tasks: [] } };
     if (path === '/leave/my-leaves') return { body: { leaves: [] } };
-    if (path === '/notifications/get-notification') return { body: { data: [] } };
+    if (path === '/announcements/mine') return { body: { announcements: [] } };
     if (path === '/payroll/me/deductions') return { body: { total: 0, items: [] } };
     return undefined;
   };

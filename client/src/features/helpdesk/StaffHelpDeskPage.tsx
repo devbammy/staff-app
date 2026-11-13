@@ -3,31 +3,51 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Plus } from 'lucide-react';
-import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Badge, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, ErrorNote, Skeleton, Surface } from '@/components/ui/misc';
 import { PageHeader } from '@/components/ui/page';
 import { formatWhen } from '@/lib/format';
-import type { Ticket } from '@/lib/types';
+import {
+  STATUS_LABEL,
+  useCommsMutation,
+  useMyTickets,
+  useTicket,
+  type HelpTicket,
+  type TicketStatus,
+} from '@/features/comms/hooks';
 import { Conversation } from './Conversation';
-import { CATEGORY_LABEL } from './categories';
+import { CATEGORY_LABEL, CATEGORY_OPTIONS } from './categories';
 
-const useMyTickets = () =>
-  useQuery({
-    queryKey: ['tickets', 'mine'],
-    queryFn: async () =>
-      (await api.get<{ tickets: Ticket[] }>('/tickets/my-tickets')).tickets,
-  });
+const STATUS_TONE: Record<TicketStatus, Tone> = {
+  open: 'adire',
+  in_progress: 'adire',
+  waiting: 'late',
+  resolved: 'ontime',
+  closed: 'neutral',
+};
+export const TicketStatusBadge = ({
+  status,
+  viewer,
+}: {
+  status: TicketStatus;
+  viewer: 'staff' | 'admin';
+}) => (
+  <Badge tone={STATUS_TONE[status]}>
+    {viewer === 'staff' && status === 'waiting'
+      ? 'Waiting for your reply'
+      : STATUS_LABEL[status]}
+  </Badge>
+);
 
 const schema = z.object({
   title: z.string().trim().min(3, 'Give it a short title').max(200),
   category: z.string().min(1, 'Choose a category'),
+  priority: z.enum(['normal', 'high', 'low']),
   message: z.string().trim().min(5, 'Describe what you need').max(5000),
 });
 
@@ -38,24 +58,20 @@ const NewTicket = ({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) => {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { category: '' },
+    defaultValues: { category: '', priority: 'normal' },
   });
-  const create = useMutation({
-    mutationFn: (v: z.infer<typeof schema>) =>
-      api.post<{ ticket: Ticket }>('/tickets/create', v),
-    onSuccess: ({ ticket }) => {
-      qc.invalidateQueries({ queryKey: ['tickets'] });
-      toast.success('Ticket sent to HR');
-      form.reset({ category: '' });
+  const create = useCommsMutation(
+    (v: z.infer<typeof schema>) => api.post<{ ticket: HelpTicket }>('/tickets', v),
+    'Ticket sent to the help desk',
+    ({ ticket }) => {
+      form.reset({ category: '', priority: 'normal' });
       onOpenChange(false);
       navigate(`/staff/tickets/${ticket._id}`);
     },
-    onError: (e) => toast.error(e.message),
-  });
+  );
   const { errors } = form.formState;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -82,23 +98,41 @@ const NewTicket = ({
           <Field label="Title" error={errors.title?.message}>
             {(p) => <Input {...p} {...form.register('title')} />}
           </Field>
-          <Field label="Category" error={errors.category?.message}>
-            {(p) => (
-              <Select {...p} {...form.register('category')}>
-                <option value="" disabled>
-                  Choose
-                </option>
-                {Object.entries(CATEGORY_LABEL).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Category" error={errors.category?.message}>
+              {(p) => (
+                <Select {...p} {...form.register('category')}>
+                  <option value="" disabled>
+                    Choose
                   </option>
-                ))}
-              </Select>
-            )}
-          </Field>
+                  {CATEGORY_OPTIONS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="How urgent">
+              {(p) => (
+                <Select {...p} {...form.register('priority')}>
+                  <option value="low">Whenever you can</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">It’s stopping my work</option>
+                </Select>
+              )}
+            </Field>
+          </div>
           <Field label="Message" error={errors.message?.message}>
             {(p) => <Textarea {...p} rows={5} {...form.register('message')} />}
           </Field>
+          <p className="text-sm text-muted">
+            For anonymous feedback, use{' '}
+            <Link to="/staff/feedback" className="text-adire hover:underline">
+              Speak up
+            </Link>{' '}
+            instead.
+          </p>
         </form>
       </DialogContent>
     </Dialog>
@@ -112,7 +146,7 @@ export const StaffHelpDeskPage = () => {
     <>
       <PageHeader
         title="Help desk"
-        description="Questions and problems for HR. Replies show up here."
+        description="Questions and problems for HR and IT. Replies show up here and in your notifications."
         actions={
           <Button variant="primary" onClick={() => setOpen(true)}>
             <Plus />
@@ -136,13 +170,12 @@ export const StaffHelpDeskPage = () => {
               </Button>
             }
           >
-            Need help from HR? Open a ticket and they'll reply here.
+            Need help? Open a ticket and the help desk will reply here.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-line">
             {tickets.data.map((t) => {
               const last = t.messages.at(-1);
-              const awaitingYou = last?.senderRole === 'admin' && t.status === 'open';
               return (
                 <li key={t._id}>
                   <Link
@@ -153,11 +186,11 @@ export const StaffHelpDeskPage = () => {
                       <span className="block truncate font-[560]">{t.title}</span>
                       <span className="text-sm text-muted">
                         {CATEGORY_LABEL[t.category] ?? 'Other'},{' '}
-                        {awaitingYou ? 'HR replied' : 'updated'}{' '}
+                        {last?.senderRole === 'admin' ? 'help desk replied' : 'updated'}{' '}
                         {formatWhen(last?.createdAt ?? t.createdAt)}
                       </span>
                     </span>
-                    <StatusBadge status={t.status} />
+                    <TicketStatusBadge status={t.status} viewer="staff" />
                   </Link>
                 </li>
               );
@@ -171,26 +204,17 @@ export const StaffHelpDeskPage = () => {
 };
 
 export const StaffTicketPage = () => {
-  const { id } = useParams();
-  const qc = useQueryClient();
-  const tickets = useMyTickets();
+  const { id = '' } = useParams();
+  const q = useTicket(id);
   const [confirm, setConfirm] = useState(false);
-  const ticket = tickets.data?.find((t) => t._id === id);
-
-  const reply = useMutation({
-    mutationFn: (message: string) => api.put(`/tickets/reply/${id}`, { message }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['tickets'] }),
-    onError: (e) => toast.error(e.message),
-  });
-  const close = useMutation({
-    mutationFn: () => api.put(`/tickets/close/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tickets'] });
-      setConfirm(false);
-      toast.success('Ticket closed');
-    },
-    onError: (e) => toast.error(e.message),
-  });
+  const reply = useCommsMutation((message: string) =>
+    api.post(`/tickets/${id}/messages`, { message }),
+  );
+  const close = useCommsMutation(
+    () => api.post(`/tickets/${id}/close`),
+    'Ticket closed',
+    () => setConfirm(false),
+  );
 
   const back = (
     <Link
@@ -202,10 +226,8 @@ export const StaffTicketPage = () => {
     </Link>
   );
 
-  if (tickets.isPending) return <Skeleton className="h-40 w-full" />;
-  if (tickets.isError)
-    return <ErrorNote error={tickets.error} onRetry={() => tickets.refetch()} />;
-  if (!ticket) {
+  if (q.isPending) return <Skeleton className="h-40 w-full" />;
+  if (q.isError) {
     return (
       <>
         <PageHeader title="Ticket not found" back={back} />
@@ -213,17 +235,23 @@ export const StaffTicketPage = () => {
       </>
     );
   }
-
+  const ticket = q.data.ticket;
+  const answered = Boolean(ticket.firstResponseAt);
   return (
     <>
       <PageHeader
         title={ticket.title}
         back={back}
         description={
-          <span className="flex items-center gap-2">
-            <StatusBadge status={ticket.status} />
+          <span className="flex flex-wrap items-center gap-2">
+            <TicketStatusBadge status={ticket.status} viewer="staff" />
             {CATEGORY_LABEL[ticket.category] ?? 'Other'}, opened{' '}
             {formatWhen(ticket.createdAt)}
+            {!answered &&
+            ticket.responseDueAt &&
+            ['open', 'in_progress'].includes(ticket.status)
+              ? ` · Expect a reply by ${formatWhen(ticket.responseDueAt)}`
+              : ''}
           </span>
         }
         actions={
@@ -232,6 +260,12 @@ export const StaffTicketPage = () => {
           ) : null
         }
       />
+      {ticket.status === 'resolved' ? (
+        <p className="mb-4 rounded-control bg-ontime-soft px-4 py-3 text-sm">
+          The help desk marked this as resolved. Reply if it isn’t sorted and it will
+          reopen.
+        </p>
+      ) : null}
       <Surface className="p-5">
         <Conversation
           ticket={ticket}
@@ -244,10 +278,10 @@ export const StaffTicketPage = () => {
         open={confirm}
         onOpenChange={setConfirm}
         title="Close this ticket?"
-        description="Close it when your issue is sorted. You won't be able to reply after closing."
+        description="Close it when your issue is sorted. You won’t be able to reply after closing."
         confirmLabel="Close ticket"
         loading={close.isPending}
-        onConfirm={() => close.mutate()}
+        onConfirm={() => close.mutate(undefined)}
       />
     </>
   );

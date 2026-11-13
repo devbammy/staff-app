@@ -22,6 +22,7 @@ import {
 } from '@/features/attendance/hooks';
 import { useSession } from '@/features/auth/session';
 import { ChecklistCard } from '@/features/hiring/ChecklistPage';
+import { CelebrationsCard, SurveysCard } from '@/features/comms/EngagementPages';
 import {
   firstName,
   formatLongDay,
@@ -280,7 +281,7 @@ const NeedsYou = () => {
           {items.unread.map((n) => (
             <li key={n._id}>
               <Link
-                to="/staff/announcements"
+                to={`/announcements/${n._id}`}
                 className="flex items-start gap-3 px-5 py-3.5 hover:bg-surface-2"
               >
                 <Megaphone className="mt-0.5 size-4 shrink-0 text-adire" aria-hidden />
@@ -448,10 +449,16 @@ export const TodayPage = () => {
 
       {/* New starters, leavers, and their managers and buddies [3.6] */}
       <ChecklistCard />
+      {/* Open pulse surveys [3.7] */}
+      <SurveysCard />
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <NeedsYou />
-        <ThisMonth />
+        <div className="flex flex-col gap-6">
+          <ThisMonth />
+          {/* Birthdays and work anniversaries [3.7] */}
+          <CelebrationsCard />
+        </div>
       </div>
     </div>
   );

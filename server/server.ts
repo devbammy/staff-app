@@ -14,6 +14,7 @@ import { isEncryptionConfigured } from './lib/crypto.js';
 import startAutoAbsentJob from './utils/autoAbsentJob.js';
 import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
 import startLeaveAccrualJob from './cronJobs/leaveAccrual.js';
+import startCelebrationsJob from './cronJobs/celebrations.js';
 
 /**
  * 🚀 Bootstrap services in correct order
@@ -42,6 +43,7 @@ const bootstrap = async () => {
       startAutoAbsentJob();
       startAutoWeekendJob();
       startLeaveAccrualJob();
+      startCelebrationsJob();
       console.log('✅ Services & scheduled jobs initialized');
     } else {
       console.log(

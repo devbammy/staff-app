@@ -15,6 +15,7 @@ import { addMonths, workDateOf } from '../lib/time.js';
 import { withTransaction } from '../lib/transactions.js';
 import { recordAudit } from './auditService.js';
 import { issuePasswordLink } from './authService.js';
+import { notify, staffWithAdminRoles } from './notifyService.js';
 import { createChecklist } from './checklistService.js';
 import { setStaffDepartment } from './departmentService.js';
 import { assertValidManager, initialStage, recordHire } from './employmentService.js';
@@ -182,20 +183,15 @@ export const updateRequisition = async (
 };
 
 const notifyApprovers = async (r: RequisitionDoc) => {
-  const approvers = await Staff.find({
-    adminRole: { $in: ['super_admin', 'finance'] },
-    status: { $ne: 'terminated' },
-  })
-    .select('email name')
-    .lean();
-  for (const a of approvers) {
-    if (String(a._id) === String(r.requestedBy?.id)) continue;
-    void sendEmail({
-      to: a.email,
-      subject: `Approve a hire: ${r.title}`,
-      text: `Hello ${a.name.split(' ')[0]},\n\n${r.requestedBy?.name ?? 'Someone'} asked to hire ${r.headcount} × ${r.title}. Review it under Hiring in StarTech Staff.\n\nStarTech Staff`,
-    });
-  }
+  const approvers = (await staffWithAdminRoles(['super_admin', 'finance'])).filter(
+    (id) => id !== String(r.requestedBy?.id),
+  );
+  await notify(approvers, {
+    category: 'approvals',
+    title: `Approve a hire: ${r.title}`,
+    body: `${r.requestedBy?.name ?? 'Someone'} asked to hire ${r.headcount} × ${r.title}.`,
+    link: `/hiring/jobs/${r._id}`,
+  });
 };
 
 export const submitRequisition = async (req: Request, id: Id) => {
@@ -236,14 +232,15 @@ export const decideRequisition = async (
     before: { status: 'pending' },
     after: { status: decision, note: note ?? null },
   });
-  const requester = r.requestedBy?.id
-    ? await Staff.findById(r.requestedBy.id).select('email name').lean()
-    : null;
-  if (requester) {
-    void sendEmail({
-      to: requester.email,
-      subject: `${r.title}: ${decision === 'approved' ? 'approved' : 'not approved'}`,
-      text: `Hello ${requester.name.split(' ')[0]},\n\nYour request to hire ${r.title} was ${decision === 'approved' ? 'approved. HR will post it.' : 'not approved'}${note ? `: ${note}` : '.'}\n\nStarTech Staff`,
+  if (r.requestedBy?.id) {
+    await notify([String(r.requestedBy.id)], {
+      category: 'hiring',
+      title: `${r.title}: ${decision === 'approved' ? 'approved' : 'not approved'}`,
+      body:
+        decision === 'approved'
+          ? `HR will post it.${note ? ` Note: ${note}` : ''}`
+          : (note ?? undefined),
+      link: `/hiring/jobs/${r._id}`,
     });
   }
   return r;
@@ -557,13 +554,15 @@ export const scheduleInterview = async (
     after: { scheduledAt: input.scheduledAt, interviewers: people.map((p) => p.name) },
   });
   const where = input.location ? ` (${input.location})` : '';
-  for (const p of people) {
-    void sendEmail({
-      to: p.email,
-      subject: `Interview: ${candidate?.name}, ${r.title}`,
-      text: `Hello ${p.name.split(' ')[0]},\n\nYou're interviewing ${candidate?.name} for ${r.title} on ${when(input.scheduledAt)}${where}. Fill in your scorecard afterwards under Hiring → My interviews in StarTech Staff.\n\nStarTech Staff`,
-    });
-  }
+  await notify(
+    people.map((p) => p._id),
+    {
+      category: 'hiring',
+      title: `Interview: ${candidate?.name}, ${r.title}`,
+      body: `${when(input.scheduledAt)}${where}. Fill in your scorecard afterwards.`,
+      link: `/hiring/applications/${a._id}`,
+    },
+  );
   if (candidate) {
     void sendEmail({
       to: candidate.email,

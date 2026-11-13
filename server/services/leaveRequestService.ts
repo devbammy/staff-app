@@ -19,6 +19,7 @@ import {
   recordUsage,
 } from './leaveBalanceService.js';
 import { reconcileApprovedLeave } from './leaveService.js';
+import { notify, staffWithAdminRoles } from './notifyService.js';
 import type { Id } from '../types/common.js';
 
 /**
@@ -225,11 +226,30 @@ export const applyForLeave = async (
         days,
       },
     });
+    const when = `${dayText(input.startDate)} to ${dayText(input.endDate)}`;
+    await notify(
+      manager ? [manager] : await staffWithAdminRoles(['super_admin', 'hr_admin']),
+      {
+        category: 'approvals',
+        title: `${req.staff!.name} asked for ${policy.name.toLowerCase()}`,
+        body: `${when} (${days} working day${days === 1 ? '' : 's'})`,
+        link: manager ? '/staff/team-approvals' : '/admin/leaves',
+      },
+    );
     return leave;
   } finally {
     if (file?.path && fs.existsSync(file.path)) fs.unlinkSync(file.path);
   }
 };
+
+/** 'Mon 3 Mar' for a work date */
+const dayText = (d: Date) =>
+  d.toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
 
 // ---------- deciding ----------
 
@@ -250,6 +270,32 @@ export const canDecide = async (
  * usage, plus turning any past absences into leave. [BUG-12]
  */
 export const decideLeave = async (
+  req: Request,
+  leaveId: Id,
+  decision: 'approved' | 'rejected',
+  note?: string | null,
+) => {
+  const leave = await decideLeaveTx(req, leaveId, decision, note);
+  const what = `${leave.leaveType} from ${dayText(leave.startDate)} to ${dayText(leave.endDate)}`;
+  if (leave.status === 'pending' && leave.stage === 'hr') {
+    await notify(await staffWithAdminRoles(['super_admin', 'hr_admin']), {
+      category: 'approvals',
+      title: 'Leave to approve',
+      body: `${req.staff!.name} approved ${what}. HR has the final say.`,
+      link: '/admin/leaves',
+    });
+  } else {
+    await notify([leave.staff as Id], {
+      category: 'leave',
+      title: `Your leave was ${leave.status === 'approved' ? 'approved' : 'not approved'}`,
+      body: `${what}${note ? `. Note: ${note}` : ''}`,
+      link: '/staff/leave',
+    });
+  }
+  return leave;
+};
+
+const decideLeaveTx = async (
   req: Request,
   leaveId: Id,
   decision: 'approved' | 'rejected',
@@ -390,6 +436,22 @@ export const cancelLeave = async (req: Request, leaveId: Id) =>
  * line manager or HR does this; unused days go back to the balance.
  */
 export const recallLeave = async (
+  req: Request,
+  leaveId: Id,
+  returnDate: Date,
+  note?: string | null,
+) => {
+  const leave = await recallLeaveTx(req, leaveId, returnDate, note);
+  await notify([leave.staff as Id], {
+    category: 'leave',
+    title: 'Your leave was ended early',
+    body: `Please return on ${dayText(returnDate)}${note ? `. Note: ${note}` : ''}.`,
+    link: '/staff/leave',
+  });
+  return leave;
+};
+
+const recallLeaveTx = async (
   req: Request,
   leaveId: Id,
   returnDate: Date,

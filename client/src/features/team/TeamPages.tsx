@@ -1,15 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
-import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/dialog';
-import { Field, Input, Select, Textarea } from '@/components/ui/field';
+import { Field, Select } from '@/components/ui/field';
 import {
   Avatar,
   EmptyState,
@@ -22,7 +18,7 @@ import { FilterBar, PageHeader } from '@/components/ui/page';
 import { DayRibbon, type Arrival } from '@/features/attendance/DayRibbon';
 import { useAttendancePolicy } from '@/features/attendance/hooks';
 import { TaskForm, type TaskValues } from '@/features/tasks/TaskForm';
-import { formatTime, formatWhen, formatWorkDate, lagosNow, plural } from '@/lib/format';
+import { formatTime, formatWorkDate, lagosNow, plural } from '@/lib/format';
 import type { AttendanceStatus, Task, TaskStatus } from '@/lib/types';
 
 interface TeamMember {
@@ -323,140 +319,4 @@ export const TeamTasksPage = () => {
   );
 };
 
-// ---------------- Team notices ----------------
-interface TeamNotice {
-  _id: string;
-  title: string;
-  message: string;
-  createdAt: string;
-  recipients: string[];
-  readBy: Array<{ _id: string }>;
-  readRate: number;
-}
-
-const noticeSchema = z.object({
-  title: z.string().trim().min(3, 'Add a short title').max(200),
-  message: z.string().trim().min(3, 'Write the notice').max(5000),
-});
-
-export const TeamNoticesPage = () => {
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [deleting, setDeleting] = useState<TeamNotice | null>(null);
-  const notices = useQuery({
-    queryKey: ['team', 'notices'],
-    queryFn: async () =>
-      (await api.get<{ data: TeamNotice[] }>('/manager/get-notifications')).data,
-  });
-  const form = useForm<z.infer<typeof noticeSchema>>({
-    resolver: zodResolver(noticeSchema),
-  });
-  const send = useMutation({
-    mutationFn: (v: z.infer<typeof noticeSchema>) =>
-      api.post('/manager/post-notification', v),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['team', 'notices'] });
-      toast.success('Notice sent to your team');
-      form.reset();
-      setOpen(false);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.delete(`/manager/delete-notification/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['team', 'notices'] });
-      toast.success('Notice deleted');
-      setDeleting(null);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-  const { errors } = form.formState;
-
-  return (
-    <>
-      <PageHeader
-        title="Team notices"
-        description="Messages to everyone in your department, and who has read them."
-        actions={
-          <Button variant="primary" onClick={() => setOpen(true)}>
-            <Plus />
-            New notice
-          </Button>
-        }
-      />
-      <Surface>
-        {notices.isPending ? (
-          <div className="p-5">
-            <Skeleton className="h-12 w-full" />
-          </div>
-        ) : notices.isError ? (
-          <ErrorNote error={notices.error} onRetry={() => notices.refetch()} />
-        ) : !notices.data.length ? (
-          <EmptyState title="No notices sent">
-            Send your team a notice; it appears in their announcements.
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-line">
-            {notices.data.map((n) => (
-              <li key={n._id} className="flex items-start gap-4 px-5 py-4">
-                <div className="min-w-0 flex-1">
-                  <p className="font-[560]">{n.title}</p>
-                  <p className="line-clamp-2 text-sm">{n.message}</p>
-                  <p className="mt-1 text-xs text-muted tabular">
-                    Read by {n.readBy.length} of {n.recipients.length} ({n.readRate}%),
-                    sent {formatWhen(n.createdAt)}
-                  </p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => setDeleting(n)}>
-                  Delete
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Surface>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          title="New team notice"
-          description="Everyone in your department receives it."
-          footer={
-            <Button
-              variant="primary"
-              type="submit"
-              form="notice-form"
-              loading={send.isPending}
-            >
-              Send notice
-            </Button>
-          }
-        >
-          <form
-            id="notice-form"
-            className="flex flex-col gap-4"
-            noValidate
-            onSubmit={form.handleSubmit((v) => send.mutate(v))}
-          >
-            <Field label="Title" error={errors.title?.message}>
-              {(p) => <Input {...p} {...form.register('title')} />}
-            </Field>
-            <Field label="Message" error={errors.message?.message}>
-              {(p) => <Textarea {...p} rows={5} {...form.register('message')} />}
-            </Field>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete this notice?"
-        description="It disappears from your team's announcements."
-        confirmLabel="Delete notice"
-        danger
-        loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting._id)}
-      />
-    </>
-  );
-};
+// Team notices moved to features/comms (ManageAnnouncementsPage) [3.7]

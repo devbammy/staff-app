@@ -54,7 +54,6 @@ const main = async () => {
   const { default: Leave } = await import('../models/Leave.js');
   const { default: Task } = await import('../models/Task.js');
   const { default: Ticket } = await import('../models/Ticket.js');
-  const { default: Notification } = await import('../models/Notification.js');
   const { default: SalaryHistory } = await import('../models/SalaryHistory.js');
   const { ensureDefaultOrganization } = await import('../models/Organization.js');
   const payrollRuns = await import('../services/payrollRunService.js');
@@ -886,33 +885,260 @@ const main = async () => {
     await leaving.save();
   }
 
-  // Tickets and an announcement
-  await Ticket.create({
-    title: 'Clock-in says I am outside the office',
-    category: 'technical',
-    createdBy: staff.get('ifeanyi')!._id,
-    messages: [
+  // Engagement and communication [3.7]
+  {
+    const { default: Announcement } = await import('../models/Announcement.js');
+    const { default: Feedback } = await import('../models/Feedback.js');
+    const { default: InboxItem } = await import('../models/InboxItem.js');
+    const {
+      default: Survey,
+      SurveyParticipation,
+      SurveyResponse,
+    } = await import('../models/Survey.js');
+    const { default: Policy, PolicyAck } = await import('../models/Policy.js');
+    const { ensurePolicies } = await import('../services/policyService.js');
+    const { default: crypto } = await import('node:crypto');
+    const by = (h: string) => ({ id: staff.get(h)!._id, name: staff.get(h)!.name });
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000);
+    const sla = (from: Date, response: number, resolve: number) => ({
+      responseDueAt: new Date(from.getTime() + response * 3600_000),
+      resolveDueAt: new Date(from.getTime() + resolve * 3600_000),
+    });
+
+    // Help desk: one overdue and unassigned, one in progress with an internal note
+    const t1 = hoursAgo(80);
+    await Ticket.create({
+      title: 'Clock-in says I am outside the office',
+      category: 'it',
+      priority: 'high',
+      createdBy: staff.get('ifeanyi')!._id,
+      messages: [
+        {
+          senderRole: 'staff',
+          author: by('ifeanyi'),
+          message: 'I was at the front desk at 08:40 and it said 1.2 km away.',
+        },
+      ],
+      createdAt: t1,
+      ...sla(t1, 4, 24),
+    });
+    const t2 = hoursAgo(20);
+    await Ticket.create({
+      title: 'My October payslip is missing overtime',
+      category: 'payroll',
+      priority: 'normal',
+      status: 'in_progress',
+      assignee: staff.get('tunde')!._id,
+      createdBy: staff.get('musa')!._id,
+      firstResponseAt: hoursAgo(18),
+      messages: [
+        {
+          senderRole: 'staff',
+          author: by('musa'),
+          message: 'I worked 6 extra hours on the release weekend.',
+        },
+        {
+          senderRole: 'admin',
+          author: by('tunde'),
+          message: 'Thanks Musa, checking with Emeka now.',
+        },
+        {
+          senderRole: 'admin',
+          author: by('tunde'),
+          internal: true,
+          message:
+            'Overtime was approved on the 14th but after the run was locked. Add a pay item for November.',
+        },
+      ],
+      createdAt: t2,
+      ...sla(t2, 8, 72),
+    });
+    const t3 = hoursAgo(3);
+    await Ticket.create({
+      title: 'Suggestion: earlier clock-in on Fridays',
+      category: 'idea',
+      priority: 'low',
+      createdBy: staff.get('zainab')!._id,
+      messages: [
+        {
+          senderRole: 'staff',
+          author: by('zainab'),
+          message: 'Traffic on Fridays is lighter before 8.',
+        },
+      ],
+      createdAt: t3,
+      ...sla(t3, 24, 168),
+    });
+
+    // Announcements: one needing confirmation (half have), one team notice
+    const everyoneIds = everyone.map((p) => p._id);
+    const readers = everyoneIds.filter((_, i) => i % 2 === 0);
+    await Announcement.create({
+      title: 'New clock-in kiosk at reception',
+      body: 'From Monday you can clock in with the kiosk code at reception if your phone’s location is off. Ask Tunde if you need help.\n\nPlease confirm you’ve read this.',
+      audience: 'all',
+      recipients: everyoneIds,
+      reads: readers.map((s) => ({ staff: s, at: hoursAgo(10) })),
+      acks: readers.slice(0, 4).map((s) => ({ staff: s, at: hoursAgo(9) })),
+      requiresAck: true,
+      pinned: true,
+      senderKind: 'hr',
+      sender: by('tunde'),
+      createdAt: hoursAgo(26),
+    });
+    const engineering = everyone.filter((p) => String(p.department) === String(eng));
+    await Announcement.create({
+      title: 'Release freeze from Thursday',
+      body: 'No merges to main from Thursday 12:00 until the release is out on Monday.',
+      audience: 'departments',
+      departments: [eng],
+      recipients: engineering.map((p) => p._id),
+      senderKind: 'team',
+      sender: by('emeka'),
+      createdAt: hoursAgo(5),
+    });
+    await Announcement.create({
+      title: 'Office closed on Friday',
+      body: 'The office is closed this Friday for the public holiday. Clock-in is not required.',
+      audience: 'all',
+      recipients: everyoneIds,
+      reads: everyoneIds.slice(0, 10).map((s) => ({ staff: s, at: hoursAgo(40) })),
+      senderKind: 'hr',
+      sender: by('tunde'),
+      createdAt: hoursAgo(50),
+    });
+
+    // Policies: Funke and Chidi have accepted both; everyone else is waiting
+    await ensurePolicies();
+    for (const p of await Policy.find().lean()) {
+      for (const h of ['funke', 'chidi']) {
+        await PolicyAck.create({
+          policy: p._id,
+          version: p.version,
+          staff: staff.get(h)!._id,
+          at: hoursAgo(30),
+        });
+      }
+    }
+
+    // An open anonymous pulse survey with enough answers to show results
+    const survey = await Survey.create({
+      title: 'November pulse',
+      intro: 'Four quick questions. Anonymous: we only see totals.',
+      questions: [
+        { key: 'q1', kind: 'scale', text: 'I have what I need to do my job well' },
+        { key: 'q2', kind: 'scale', text: 'I feel recognised for good work' },
+        {
+          key: 'q3',
+          kind: 'enps',
+          text: 'How likely are you to recommend StarTech One as a place to work?',
+        },
+        { key: 'q4', kind: 'text', text: 'One thing we should change', required: false },
+      ],
+      anonymous: true,
+      audience: 'all',
+      recipients: everyoneIds,
+      status: 'open',
+      opensAt: hoursAgo(48),
+      closesAt: time.addDays(today, 7),
+      createdBy: by('tunde'),
+    });
+    const answerers = ['funke', 'musa', 'kemi', 'zainab', 'yemi', 'grace'];
+    const comments = [
+      'Faster laptops for designers',
+      'More notice before releases',
+      '',
+      'Monthly team lunch',
+      '',
+      '',
+    ];
+    for (const [i, h] of answerers.entries()) {
+      await SurveyParticipation.create({
+        survey: survey._id,
+        staff: staff.get(h)!._id,
+        day: today,
+      });
+      await SurveyResponse.create({
+        survey: survey._id,
+        // Read from the database: the in-memory map predates department assignment
+        department:
+          (await Staff.findById(staff.get(h)!._id).select('department').lean())
+            ?.department ?? null,
+        answers: [
+          { key: 'q1', value: [4, 3, 5, 4, 2, 4][i] },
+          { key: 'q2', value: [3, 2, 4, 3, 2, 4][i] },
+          { key: 'q3', value: [9, 6, 10, 8, 5, 9][i] },
+          ...(comments[i] ? [{ key: 'q4', value: comments[i] }] : []),
+        ],
+      });
+    }
+
+    // Anonymous feedback waiting for HR (its code isn't known to anyone)
+    await Feedback.create({
+      topic: 'concern',
+      message:
+        'Some of us are being asked to stay late before releases without it being recorded as overtime.',
+      codeHash: crypto.randomBytes(32).toString('hex'),
+      day: time.addDays(today, -1),
+    });
+
+    // Birthdays and anniversaries coming up (dates of birth for a few people)
+    for (const [h, inDays, year] of [
+      ['kemi', 0, 1998],
+      ['musa', 3, 1994],
+      ['grace', 9, 2000],
+    ] as const) {
+      const d = time.addDays(today, inDays);
+      await EmployeeProfile.updateOne(
+        { staff: staff.get(h)!._id },
+        {
+          $set: {
+            dateOfBirth: new Date(Date.UTC(year, d.getUTCMonth(), d.getUTCDate())),
+          },
+        },
+        { upsert: true },
+      );
+    }
+    const anniversary = time.addDays(today, 2);
+    await Staff.updateOne(
+      { _id: staff.get('zainab')!._id },
       {
-        senderRole: 'staff',
-        message: 'I was at the front desk at 08:40 and it said 1.2 km away.',
+        startDate: new Date(
+          Date.UTC(
+            anniversary.getUTCFullYear() - 3,
+            anniversary.getUTCMonth(),
+            anniversary.getUTCDate(),
+          ),
+        ),
       },
-    ],
-  });
-  await Ticket.create({
-    title: 'Suggestion: earlier clock-in on Fridays',
-    category: 'idea',
-    createdBy: staff.get('zainab')!._id,
-    messages: [
-      { senderRole: 'staff', message: 'Traffic on Fridays is lighter before 8.' },
-    ],
-  });
-  await Notification.create({
-    title: 'Office closed on Friday',
-    message:
-      'The office is closed this Friday for the public holiday. Clock-in is not required.',
-    recipients: everyone.map((p) => p._id),
-    senderRole: 'Admin',
-  });
+    );
+
+    // A few things in Chidi's bell
+    await InboxItem.create([
+      {
+        staff: staff.get('chidi')!._id,
+        category: 'approvals',
+        title: 'A colleague’s review needs your feedback',
+        link: '/staff/reviews',
+        createdAt: hoursAgo(2),
+      },
+      {
+        staff: staff.get('chidi')!._id,
+        category: 'announcements',
+        title: 'New clock-in kiosk at reception',
+        link: '/staff/announcements',
+        createdAt: hoursAgo(26),
+      },
+      {
+        staff: staff.get('chidi')!._id,
+        category: 'pay',
+        title: 'Your payslip for last month is ready',
+        link: '/staff/payroll',
+        createdAt: hoursAgo(72),
+        readAt: hoursAgo(70),
+      },
+    ]);
+  }
 
   app.listen(PORT, () => {
     console.log(

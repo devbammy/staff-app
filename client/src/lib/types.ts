@@ -20,6 +20,7 @@ export type Permission =
   | 'tasks:manage'
   | 'tickets:manage'
   | 'announcements:manage'
+  | 'engagement:manage'
   | 'reports:read'
   | 'insights:read'
   | 'audit:read'
@@ -316,17 +317,18 @@ export interface Ticket {
   _id: string;
   title: string;
   category: string;
-  status: 'open' | 'resolved' | 'closed';
+  // [3.7] adds in_progress and waiting
+  status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed';
   createdBy?: { _id: string; name: string; email?: string } | string;
   messages: Array<{ senderRole: 'admin' | 'staff'; message: string; createdAt: string }>;
   createdAt: string;
 }
 
+/** An announcement as listed on Today [3.7] */
 export interface Notification {
   _id: string;
   title: string;
   message: string;
-  senderRole: 'Admin' | 'Manager';
   isRead?: boolean;
   createdAt: string;
 }

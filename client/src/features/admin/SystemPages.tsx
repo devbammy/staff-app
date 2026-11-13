@@ -58,7 +58,7 @@ export const InsightsPage = () => {
             totalNotifications: number;
             readRate: number;
           }>;
-        }>('/notifications/analytics/departments')
+        }>('/announcements/analytics/departments')
       ).data,
   });
   const order = { attention: 0, healthy: 1, 'no-data': 2 };
@@ -463,6 +463,14 @@ interface Settings {
     maxBackdateDays: number;
     maxRequestDays: number;
     balancesStartYear: number;
+  };
+  // [3.7]
+  helpdesk: {
+    sla: Record<
+      'urgent' | 'high' | 'normal' | 'low',
+      { response: number; resolve: number }
+    >;
+    minSurveyResponses: number;
   };
 }
 
@@ -921,6 +929,92 @@ const LeaveSection = ({ value }: { value: Settings['leave'] }) => {
   );
 };
 
+/** Help desk deadlines by priority and the survey privacy threshold [3.7] */
+const HelpdeskSection = ({ value }: { value: Settings['helpdesk'] }) => {
+  const save = useSaveSection();
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const levels = [
+    ['urgent', 'Urgent'],
+    ['high', 'High'],
+    ['normal', 'Normal'],
+    ['low', 'Low'],
+  ] as const;
+  const setHours = (
+    level: (typeof levels)[number][0],
+    key: 'response' | 'resolve',
+    n: number,
+  ) => setV((s) => ({ ...s, sla: { ...s.sla, [level]: { ...s.sla[level], [key]: n } } }));
+  return (
+    <Surface aria-labelledby="s-helpdesk">
+      <SurfaceHeader id="s-helpdesk" title="Help desk and surveys">
+        Hours to the first reply and to resolution, counted from when a ticket is raised
+        (calendar hours, including nights and weekends).
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <table className="w-full max-w-xl text-sm">
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-2 font-normal">Priority</th>
+              <th className="py-2 font-normal">Reply within (hours)</th>
+              <th className="py-2 font-normal">Resolve within (hours)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {levels.map(([level, label]) => (
+              <tr key={level}>
+                <th scope="row" className="py-1.5 pr-3 text-left font-normal">
+                  {label}
+                </th>
+                {(['response', 'resolve'] as const).map((k) => (
+                  <td key={k} className="py-1.5 pr-3">
+                    <Input
+                      aria-label={`${label}: ${k === 'response' ? 'reply within' : 'resolve within'} hours`}
+                      type="number"
+                      min={k === 'response' ? 0.25 : 0.5}
+                      step={0.25}
+                      className="w-28"
+                      value={v.sla[level][k]}
+                      onChange={(e) => setHours(level, k, Number(e.target.value))}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Field
+          label="Fewest answers before survey results show"
+          hint="Applies to the whole survey and to each department, so no one can be singled out. At least 3."
+          className="max-w-sm"
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="number"
+              min={3}
+              max={50}
+              className="w-28"
+              value={v.minSurveyResponses}
+              onChange={(e) =>
+                setV((s) => ({ ...s, minSurveyResponses: Number(e.target.value) }))
+              }
+            />
+          )}
+        </Field>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ helpdesk: v })}
+        >
+          Save help desk and survey rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
+
 export const SettingsPage = () => {
   const settings = useQuery({
     queryKey: ['admin', 'settings'],
@@ -943,6 +1037,9 @@ export const SettingsPage = () => {
           <ClockInSection value={settings.data.clockIn} />
           <OfficesSection value={settings.data.offices} />
           <LeaveSection value={settings.data.leave} />
+          {settings.data.helpdesk ? (
+            <HelpdeskSection value={settings.data.helpdesk} />
+          ) : null}
         </div>
       )}
     </>

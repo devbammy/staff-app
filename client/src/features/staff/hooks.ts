@@ -14,11 +14,28 @@ export const useMyLeaves = () =>
     queryFn: async () => (await api.get<{ leaves: Leave[] }>('/leave/my-leaves')).leaves,
   });
 
+/** My announcements, in the shape Today uses [3.7] */
 export const useMyNotifications = () =>
   useQuery({
     queryKey: ['notifications', 'mine'],
-    queryFn: async () =>
-      (await api.get<{ data: Notification[] }>('/notifications/get-notification')).data,
+    queryFn: async (): Promise<Notification[]> =>
+      (
+        await api.get<{
+          announcements: Array<{
+            _id: string;
+            title: string;
+            body: string;
+            readAt: string | null;
+            createdAt: string;
+          }>;
+        }>('/announcements/mine')
+      ).announcements.map((a) => ({
+        _id: a._id,
+        title: a.title,
+        message: a.body,
+        isRead: Boolean(a.readAt),
+        createdAt: a.createdAt,
+      })),
   });
 
 export const useMyDeductions = (month?: string) =>

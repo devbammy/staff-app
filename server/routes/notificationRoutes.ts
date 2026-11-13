@@ -1,40 +1,19 @@
 import express from 'express';
-import {
-  sendNotificationToAll,
-  getStaffNotifications,
-  markAsRead,
-  getAllNotificationsWithReaders,
-  deleteNotification,
-} from '../controllers/notificationController.js';
-import { getDepartmentReadAnalytics } from '../controllers/notificationAnalyticsController.js';
-import { authorize } from '../middleware/auth.js';
 import isStaff from '../middleware/isStaff.js';
 import validate from '../middleware/validate.js';
-import { sendNotificationSchema } from '../validation/notificationSchemas.js';
+import * as c from '../controllers/commsController.js';
+import { markReadSchema, preferencesSchema } from '../validation/commsSchemas.js';
 
+/**
+ * The notification centre [3.7]: my in-app notifications and my
+ * preferences. Announcements live at /api/announcements.
+ */
 const router = express.Router();
 
-// Admin
-router.post(
-  '/send-notification',
-  authorize('announcements:manage'),
-  validate(sendNotificationSchema),
-  sendNotificationToAll,
-);
-router.get('/report', authorize('announcements:manage'), getAllNotificationsWithReaders);
-router.delete(
-  '/delete-notification/:id',
-  authorize('announcements:manage'),
-  deleteNotification,
-);
-router.get(
-  '/analytics/departments',
-  authorize('announcements:manage'),
-  getDepartmentReadAnalytics,
-);
-
-// Staff
-router.get('/get-notification', isStaff, getStaffNotifications);
-router.patch('/read-notification/:id', isStaff, markAsRead);
+router.get('/inbox', isStaff, c.inbox);
+router.get('/inbox/unread-count', isStaff, c.unreadCount);
+router.post('/inbox/read', isStaff, validate(markReadSchema), c.markInboxRead);
+router.get('/preferences', isStaff, c.getPreferences);
+router.put('/preferences', isStaff, validate(preferencesSchema), c.putPreferences);
 
 export default router;

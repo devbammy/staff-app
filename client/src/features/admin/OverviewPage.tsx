@@ -186,7 +186,7 @@ const NeedsDecision = () => {
   const tickets = useQuery({
     queryKey: ['admin', 'tickets', 'open'],
     queryFn: () =>
-      api.get<{ tickets: Ticket[]; meta: PageMeta }>('/tickets/all', {
+      api.get<{ tickets: Ticket[]; meta: PageMeta }>('/tickets', {
         status: 'open',
         page: 1,
         limit: 3,
@@ -295,7 +295,7 @@ const NeedsDecision = () => {
           {tickets.data?.tickets.map((t) => (
             <li key={t._id}>
               <Link
-                to={`/admin/manage-tickets?focus=${t._id}`}
+                to={`/admin/manage-tickets?open=${t._id}`}
                 className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2"
               >
                 <Inbox className="size-4 shrink-0 text-muted" aria-hidden />

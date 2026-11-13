@@ -10,10 +10,10 @@ import Staff from '../models/Staff.js';
 import Task from '../models/Task.js';
 import { AppError } from '../lib/errors.js';
 import { hasPermission } from '../lib/permissions.js';
-import { sendEmail } from '../lib/email.js';
 import { addDays, workDateOf } from '../lib/time.js';
 import { withTransaction } from '../lib/transactions.js';
 import { recordAudit } from './auditService.js';
+import { notify } from './notifyService.js';
 import { lineManagerOf } from './leaveRequestService.js';
 import type { Id } from '../types/common.js';
 
@@ -187,13 +187,17 @@ export const launchCycle = async (req: Request, cycleId: Id) => {
   });
 
   // Let people know (best effort)
-  for (const p of people) {
-    void sendEmail({
-      to: p.email,
-      subject: `${cycle.name}: your review has started`,
-      text: `Hello ${p.name.split(' ')[0]},\n\n${cycle.name} has started.${template.selfReview ? ' Please complete your self-review' + (cycle.selfDue ? ` by ${cycle.selfDue.toISOString().slice(0, 10)}` : '') + ' under Performance in StarTech Staff.' : ''}\n\nStarTech HR`,
-    });
-  }
+  await notify(
+    people.map((p) => p._id),
+    {
+      category: 'performance',
+      title: `${cycle.name} has started`,
+      body: template.selfReview
+        ? `Please complete your self-review${cycle.selfDue ? ` by ${cycle.selfDue.toISOString().slice(0, 10)}` : ''}.`
+        : undefined,
+      link: '/staff/reviews',
+    },
+  );
   return created;
 };
 
@@ -418,17 +422,20 @@ export const requestPeers = async (req: Request, id: Id, reviewerIds: string[]) 
   })
     .select('name email')
     .lean();
+  const asked: string[] = [];
   for (const r of valid) {
     if (String(r._id) === String(a.staff) || existing.has(String(r._id))) continue;
     a.peers.push({ reviewer: r._id, requestedBy: actor(req) });
-    void sendEmail({
-      to: r.email,
-      subject: 'A colleague asked for your feedback',
-      text: `Hello ${r.name.split(' ')[0]},\n\nYou've been asked for feedback on a colleague's performance. It takes a few minutes: open Performance in StarTech Staff.\n\nStarTech HR`,
-    });
+    asked.push(String(r._id));
   }
   if (a.peers.length > 8) throw new AppError('Ask up to 8 colleagues');
   await a.save();
+  await notify(asked, {
+    category: 'approvals',
+    title: 'A colleague’s review needs your feedback',
+    body: 'It takes a few minutes. They see what you write, not your name.',
+    link: `/reviews/${a._id}`,
+  });
   return a;
 };
 

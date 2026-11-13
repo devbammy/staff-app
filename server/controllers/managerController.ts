@@ -3,7 +3,7 @@ import { respondWithError } from '../lib/errors.js';
 import type { PopulatedPerson } from '../types/common.js';
 import Department from '../models/Department.js';
 import Task from '../models/Task.js';
-import Notification from '../models/Notification.js';
+import Announcement from '../models/Announcement.js';
 import Attendance from '../models/Attendance.js';
 import type { Types } from 'mongoose';
 import { parseWorkDate, workDateBounds, workDateOf } from '../lib/time.js';
@@ -161,17 +161,19 @@ export const getTeamLeadDashboard: RequestHandler = async (req, res) => {
     };
 
     /* ---------- NOTIFICATION READ RATE ---------- */
-    const notifications = await Notification.find({
+    // Team announcements this lead posted [3.7]
+    const notifications = await Announcement.find({
       recipients: { $in: memberIds },
-      sender: teamLeadId,
-    });
+      'sender.id': teamLeadId,
+      status: 'published',
+    }).select('recipients reads');
 
     const totalRecipients = notifications.reduce(
       (sum, n) => sum + n.recipients.length,
       0,
     );
 
-    const totalReads = notifications.reduce((sum, n) => sum + (n.readBy?.length || 0), 0);
+    const totalReads = notifications.reduce((sum, n) => sum + n.reads.length, 0);
 
     const readRate =
       totalRecipients === 0 ? 0 : Math.round((totalReads / totalRecipients) * 100);
@@ -276,98 +278,4 @@ export const getDepartmentMembers: RequestHandler = async (req, res) => {
   }
 };
 
-export const sendTeamNotification: RequestHandler = async (req, res) => {
-  try {
-    const teamLeadId = req.staff!.id;
-    const { title, message } = req.body;
-
-    const department = await Department.findOne({
-      teamLead: teamLeadId,
-    }).populate('members', '_id');
-
-    if (!department) {
-      return res.status(403).json({
-        success: false,
-        message: 'You are not assigned as a team lead',
-      });
-    }
-
-    const recipients = department.members.map((m) => m._id);
-
-    const notification = await Notification.create({
-      title,
-      message,
-      recipients,
-      senderRole: 'Manager',
-      sender: teamLeadId, // Staff ObjectId
-      department: department._id, // ✅ correct source
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: 'Notification sent to your team',
-      notification,
-    });
-  } catch (error) {
-    console.error('❌ Team Lead Notification:', error.message);
-    return res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
-export const getTeamNotifications: RequestHandler = async (req, res) => {
-  try {
-    const teamLeadId = req.staff!.id;
-
-    const notifications = await Notification.find({ sender: teamLeadId })
-      .populate('readBy', '_id')
-      .sort({ createdAt: -1 });
-
-    const data = notifications.map((n) => ({
-      ...n.toObject(),
-      readRate: n.recipients.length
-        ? Math.round((n.readBy.length / n.recipients.length) * 100)
-        : 0,
-    }));
-
-    res.status(200).json({ success: true, data });
-  } catch (error) {
-    console.error('❌ Team Lead Notifications:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
-
-export const deleteNotification: RequestHandler = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const staffId = req.staff!.id;
-    const role = req.staff?.role;
-
-    const notification = await Notification.findById(id);
-    if (!notification) {
-      return res.status(404).json({
-        success: false,
-        message: 'Notification not found',
-      });
-    }
-
-    const isSender = notification.sender?.toString() === staffId;
-    const isAdmin = role === 'admin';
-
-    if (!isSender && !isAdmin) {
-      return res.status(403).json({
-        success: false,
-        message: 'Not authorized to delete this notification',
-      });
-    }
-
-    await notification.deleteOne();
-
-    res.status(200).json({
-      success: true,
-      message: 'Notification deleted',
-    });
-  } catch (error) {
-    console.error('❌ Delete Notification Error:', error.message);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
+// Team notices moved to /api/announcements (team leads post to their department) [3.7]

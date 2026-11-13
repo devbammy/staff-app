@@ -156,12 +156,12 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Offboarding checklists: handover, exit interview (HR only, not copied into the audit log), equipment, access, final pay and recording the exit. Checklist templates are editable. Asset tracking itself comes in 3.8.
 
 ### 3.7 Engagement and communication
-- [ ] Announcements with targeting (all staff, a department, a role) and read receipts (existing feature, to be rebuilt).
-- [ ] Email and in-app notification centre, with per-user preferences.
-- [ ] Policy acknowledgement tracking for the HR policy PDFs already in `client/public`.
-- [ ] Helpdesk tickets with categories, assignee, SLA, and internal notes (existing feature, to be rebuilt).
-- [ ] Pulse surveys and anonymous feedback.
-- [ ] Birthdays and work anniversaries.
+- [x] Announcements with targeting (everyone, departments or job roles), read receipts and optional "please confirm", pinning, expiry, reminders and withdrawal. Team leads post to the department they lead (this replaces the old team notices). Rebuilt on a new `Announcement` model; the old `Notification` model and endpoints are gone.
+- [x] Notification centre: `notify()` writes an in-app item (the header bell) and/or an email per category, following each person's preferences ("approvals" always show in the app). Leave requests and decisions, help desk replies, payslips, reviews, hiring and policies now notify. Password, invitation, payslip PDF and candidate emails still always send.
+- [x] Policy acknowledgement: the two PDFs in `client/public` are versioned policies; staff accept the current version, a new version asks again, and HR sees who hasn't and can remind. Accepting every policy ticks the new starter's onboarding item.
+- [x] Help desk rebuilt: categories, priority, assignee (help desk agents only), reply and resolution deadlines from Settings → help desk, internal notes, statuses including "waiting on requester", and a requester's reply reopens it.
+- [x] Pulse surveys (scale, eNPS, choice, comments) and anonymous feedback with a private follow-up code. Anonymity: participation and answers are stored separately with no time link, results show only above a minimum group size (Settings, at least 3; also per department), and those requests aren't written to the request log. New permission `engagement:manage` (HR).
+- [x] Birthdays (day and month only; people can hide theirs) and work anniversaries on Today, with a daily note to the person and their department.
 
 ### 3.8 Assets and expenses
 - [ ] Asset register: laptops and so on, assigned to employees, returned at exit.
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-13: Phase 3.7 Engagement and communication complete: notification centre with preferences and a header bell, targeted announcements with read receipts and confirmations, versioned policy acknowledgement, rebuilt help desk with deadlines and internal notes, anonymous pulse surveys and feedback, birthdays and anniversaries. Old announcement, team notice and ticket endpoints were replaced (client updated in the same change). 220 server and 40 client tests pass.
 - 2026-11-13: Phase 3.6 Recruitment and onboarding complete: requisitions with approval, public careers page, applicant pipeline, interviews and scorecards, PDF offer letters, hire from offer (staff record, onboarding checklist, invitation email), and onboarding and offboarding checklists with an exit interview. New permissions `recruitment:manage` (HR) and `recruitment:approve` (super admin, finance). Also fixed flaky test timeouts in tests that fake Date (d2b5b9e) and a help desk crash in newer Chrome (7bcd821). 209 server and 34 client tests pass.
 - 2026-11-12: Phase 3.5 Performance complete: review templates and cycles, self, manager and 360 reviews, HR calibration, goals and OKRs, improvement plans, and task and attendance evidence. API at `/api/performance/*`; screens at Performance (staff), Team performance (team leads), Performance (HR), `/reviews/:id` and `/plans/:id`. 202 server and 29 client tests pass.
 - 2026-11-12: Phase 3.4 Payroll complete: salary structures, versioned statutory rules (approval blocked until confirmed), payroll runs with four-eyes approval, penalties, unpaid leave, overtime, loans and one-off items, PDF payslips by email, bank schedule and statutory reports. The old per-person generate and mark-paid endpoints were removed. 193 server and 25 client tests pass.

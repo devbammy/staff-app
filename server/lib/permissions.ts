@@ -28,6 +28,8 @@ export const PERMISSIONS = [
   'tasks:manage',
   'tickets:manage',
   'announcements:manage',
+  // Pulse surveys and anonymous feedback [3.7]
+  'engagement:manage',
   'reports:read',
   'insights:read',
   'audit:read',
@@ -54,6 +56,7 @@ const HR: Permission[] = [
   'tasks:manage',
   'tickets:manage',
   'announcements:manage',
+  'engagement:manage',
   'reports:read',
   'insights:read',
   'audit:read',

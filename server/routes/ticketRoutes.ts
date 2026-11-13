@@ -1,46 +1,28 @@
 import express from 'express';
-import {
-  createTicket,
-  getAllTickets,
-  getMyTickets,
-  replyTicket,
-  closeTicket,
-  resolveTicket,
-  adminSetTicketStatus,
-} from '../controllers/ticketController.js';
 import isStaff from '../middleware/isStaff.js';
 import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
+import * as c from '../controllers/commsController.js';
 import {
-  createTicketSchema,
-  replyTicketSchema,
-  ticketStatusSchema,
-} from '../validation/miscSchemas.js';
+  ticketCreateSchema,
+  ticketMessageSchema,
+  ticketUpdateSchema,
+} from '../validation/commsSchemas.js';
 
+/**
+ * Help desk [3.7]. Requesters see only their own tickets (and never
+ * internal notes) [SEC-05]; agents have `tickets:manage`.
+ */
 const router = express.Router();
+const agent = authorize('tickets:manage');
 
-// client/staff routes
-router.post('/create', isStaff, validate(createTicketSchema), createTicket);
-router.get('/my-tickets', isStaff, getMyTickets);
-router.put('/reply/:ticketId', isStaff, validate(replyTicketSchema), replyTicket);
-router.put('/resolve/:ticketId', isStaff, resolveTicket);
-router.put('/close/:ticketId', isStaff, closeTicket);
-
-// admin routes
-router.get('/all', authorize('tickets:manage'), getAllTickets);
-// Separate path: the old duplicate PUT /reply/:ticketId was shadowed by the
-// isStaff route above, so admins could never reply [BUG-06]
-router.put(
-  '/admin/reply/:ticketId',
-  authorize('tickets:manage'),
-  validate(replyTicketSchema),
-  replyTicket,
-);
-router.put(
-  '/admin/status/:ticketId',
-  authorize('tickets:manage'),
-  validate(ticketStatusSchema),
-  adminSetTicketStatus,
-);
+router.post('/', isStaff, validate(ticketCreateSchema), c.createTicket);
+router.get('/mine', isStaff, c.myTickets);
+router.get('/agents', agent, c.ticketAgents);
+router.get('/', agent, c.ticketQueue);
+router.get('/:id', isStaff, c.getTicket);
+router.post('/:id/messages', isStaff, validate(ticketMessageSchema), c.addTicketMessage);
+router.post('/:id/close', isStaff, c.closeTicket);
+router.patch('/:id', agent, validate(ticketUpdateSchema), c.updateTicket);
 
 export default router;
