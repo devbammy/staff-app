@@ -325,8 +325,10 @@ export const AppShell = () => {
 
         <main
           id="main"
+          // Focus target for the skip link
+          tabIndex={-1}
           className={cn(
-            'mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8',
+            'mx-auto w-full outline-none max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8',
             hasTabs && 'pb-28 lg:pb-8',
           )}
         >

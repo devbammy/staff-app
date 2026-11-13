@@ -23,7 +23,7 @@ export const Badge = ({
 }) => (
   <span
     className={cn(
-      'inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-[560]',
+      'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-[560]',
       tones[tone],
       className,
     )}

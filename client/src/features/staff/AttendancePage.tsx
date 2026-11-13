@@ -276,8 +276,11 @@ export const AttendancePage = () => {
                   key={r._id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
                 >
-                  <span className="w-28 font-[560]">{formatWorkDay(r.date)}</span>
-                  <span className="flex flex-1 flex-wrap items-center gap-1.5">
+                  <span className="flex-1 font-[560] sm:w-28 sm:flex-none">
+                    {formatWorkDay(r.date)}
+                  </span>
+                  {/* Phones: date, times and Fix on one line, badges below */}
+                  <span className="order-last flex basis-full flex-wrap items-center gap-1.5 sm:order-none sm:basis-0 sm:flex-1">
                     <StatusBadge status={r.status} />
                     <DayMarkers r={r} />
                   </span>

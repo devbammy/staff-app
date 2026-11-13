@@ -1025,7 +1025,7 @@ export const PayrollPage = () => {
           <p className="mt-3 text-sm text-muted">
             Lateness and absence penalties go into that month’s payroll. To correct one,
             approve an attendance fix or leave for the day; see{' '}
-            <Link to="/admin/time" className="text-adire hover:underline">
+            <Link to="/admin/time" className="text-adire underline underline-offset-2">
               Working time
             </Link>
             .

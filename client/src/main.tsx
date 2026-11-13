@@ -11,6 +11,14 @@ import '@/styles/globals.css';
 
 initTheme();
 
+// Installable app (add to home screen) for quick clock-in [Phase 4].
+// Production only, so the Vite dev server is never cached.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

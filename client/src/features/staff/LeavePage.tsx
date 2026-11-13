@@ -254,7 +254,7 @@ const Balances = ({ year }: { year: number }) => {
     return <ErrorNote error={balances.error} onRetry={() => balances.refetch()} />;
   if (!balances.data.length) return null;
   return (
-    <dl className="mb-6 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
       {balances.data.map((b) => (
         <div
           key={b.leaveType}

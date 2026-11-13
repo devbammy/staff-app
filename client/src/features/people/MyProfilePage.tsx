@@ -268,7 +268,10 @@ export const MyProfilePage = () => {
               />
               <p className="mt-3 text-sm text-muted">
                 Your salary is on the{' '}
-                <Link to="/staff/payroll" className="text-adire hover:underline">
+                <Link
+                  to="/staff/payroll"
+                  className="text-adire underline underline-offset-2"
+                >
                   Pay
                 </Link>{' '}
                 page.

@@ -185,7 +185,10 @@ export const ProfileDetails = ({ profile }: { profile: EmployeeProfile }) => {
                   <span className="text-muted"> ({c.relationship})</span>
                 ) : null}
                 ,{' '}
-                <a href={`tel:${c.phone}`} className="text-adire hover:underline">
+                <a
+                  href={`tel:${c.phone}`}
+                  className="text-adire underline underline-offset-2"
+                >
                   {c.phone}
                 </a>
               </li>

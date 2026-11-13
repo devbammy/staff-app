@@ -12,7 +12,7 @@ export const AuthLayout = ({
   children: ReactNode;
 }) => (
   <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(0,560px)]">
-    <aside className="relative hidden overflow-hidden bg-adire text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <aside className="relative hidden overflow-hidden bg-adire-deep text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
       <div className="flex items-center gap-3">
         <Brand onDark className="text-lg" />
       </div>

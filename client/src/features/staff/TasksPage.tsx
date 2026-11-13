@@ -7,7 +7,14 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Textarea } from '@/components/ui/field';
 import { EmptyState, ErrorNote, Skeleton, Surface } from '@/components/ui/misc';
-import { DetailList, PageHeader, Tab, Tabs, TabsList } from '@/components/ui/page';
+import {
+  DetailList,
+  PageHeader,
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
+} from '@/components/ui/page';
 import { formatWhen, formatWorkDate, lagosNow } from '@/lib/format';
 import type { Task, TaskStatus } from '@/lib/types';
 import { useMyTasks } from './hooks';
@@ -156,57 +163,66 @@ export const TasksPage = () => {
           <Tab value="open">To do ({groups.open.length})</Tab>
           <Tab value="done">Done ({groups.done.length})</Tab>
         </TabsList>
-      </Tabs>
-      <Surface>
-        {tasks.isPending ? (
-          <div className="flex flex-col gap-3 p-5">
-            <Skeleton className="h-5 w-2/3" />
-            <Skeleton className="h-5 w-1/2" />
-          </div>
-        ) : tasks.isError ? (
-          <ErrorNote error={tasks.error} onRetry={() => tasks.refetch()} />
-        ) : !rows.length ? (
-          <EmptyState
-            title={tab === 'open' ? 'Nothing to do right now' : 'No finished tasks yet'}
-          >
-            {tab === 'open'
-              ? 'When your team lead assigns you work, it appears here.'
-              : null}
-          </EmptyState>
-        ) : (
-          <ul className="divide-y divide-line">
-            {rows.map((t) => {
-              const overdue =
-                t.status !== 'completed' && t.dueDate && t.dueDate.slice(0, 10) < today;
-              return (
-                <li key={t._id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(t._id)}
-                    className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-surface-2"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-[560]">{t.title}</span>
-                      <span
-                        className={overdue ? 'text-sm text-absent' : 'text-sm text-muted'}
+        {/* The panel for the chosen tab (keeps aria-controls valid) */}
+        <TabsContent value={tab}>
+          <Surface>
+            {tasks.isPending ? (
+              <div className="flex flex-col gap-3 p-5">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-5 w-1/2" />
+              </div>
+            ) : tasks.isError ? (
+              <ErrorNote error={tasks.error} onRetry={() => tasks.refetch()} />
+            ) : !rows.length ? (
+              <EmptyState
+                title={
+                  tab === 'open' ? 'Nothing to do right now' : 'No finished tasks yet'
+                }
+              >
+                {tab === 'open'
+                  ? 'When your team lead assigns you work, it appears here.'
+                  : null}
+              </EmptyState>
+            ) : (
+              <ul className="divide-y divide-line">
+                {rows.map((t) => {
+                  const overdue =
+                    t.status !== 'completed' &&
+                    t.dueDate &&
+                    t.dueDate.slice(0, 10) < today;
+                  return (
+                    <li key={t._id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(t._id)}
+                        className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-surface-2"
                       >
-                        {t.dueDate
-                          ? `${overdue ? 'Was due' : 'Due'} ${formatWorkDate(t.dueDate)}`
-                          : 'No due date'}
-                        {t.assignedByName ? `, from ${t.assignedByName}` : ''}
-                        {t.comments?.length
-                          ? `, ${t.comments.length} comment${t.comments.length > 1 ? 's' : ''}`
-                          : ''}
-                      </span>
-                    </span>
-                    <StatusBadge status={t.status} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Surface>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-[560]">{t.title}</span>
+                          <span
+                            className={
+                              overdue ? 'text-sm text-absent' : 'text-sm text-muted'
+                            }
+                          >
+                            {t.dueDate
+                              ? `${overdue ? 'Was due' : 'Due'} ${formatWorkDate(t.dueDate)}`
+                              : 'No due date'}
+                            {t.assignedByName ? `, from ${t.assignedByName}` : ''}
+                            {t.comments?.length
+                              ? `, ${t.comments.length} comment${t.comments.length > 1 ? 's' : ''}`
+                              : ''}
+                          </span>
+                        </span>
+                        <StatusBadge status={t.status} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Surface>
+        </TabsContent>
+      </Tabs>
       {selected ? (
         <TaskSheet task={selected} onClose={() => setSelectedId(null)} />
       ) : null}

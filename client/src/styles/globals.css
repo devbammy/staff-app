@@ -19,7 +19,7 @@
   --on-adire: #ffffff;
   --ontime: #1d7a55;
   --ontime-soft: #e1f1e9;
-  --late: #a86c0f;
+  --late: #8f5a0a;
   --late-soft: #f7ecd9;
   --absent: #b23a30;
   --absent-soft: #f7e2df;
@@ -62,6 +62,8 @@
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-adire: var(--adire);
+  /* Same deep indigo in both themes (brand panels with white text) */
+  --color-adire-deep: #2d3c99;
   --color-adire-strong: var(--adire-strong);
   --color-adire-soft: var(--adire-soft);
   --color-on-adire: var(--on-adire);
@@ -92,6 +94,23 @@
 }
 
 @layer base {
+  /* Grid items may shrink below their content (truncated text, no-wrap
+     badges), so a column never pushes the page wider than a 320px phone
+     (WCAG 1.4.10 reflow) [Phase 4] */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Keep focused or scrolled-to items clear of the sticky header and the
+     phone bottom nav (WCAG 2.4.11 focus not obscured) [Phase 4] */
+  html {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 5rem;
+  }
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-bottom: 1rem;
+    }
+  }
   html {
     background: var(--paper);
     color: var(--ink);

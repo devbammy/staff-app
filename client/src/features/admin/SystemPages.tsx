@@ -952,7 +952,10 @@ const LeaveSection = ({ value }: { value: Settings['leave'] }) => {
       <SurfaceHeader id="s-leave" title="Leave rules">
         Entitlements, carry-over and which types can be requested afterwards are set per
         type under{' '}
-        <Link to="/admin/leaves?tab=types" className="text-adire hover:underline">
+        <Link
+          to="/admin/leaves?tab=types"
+          className="text-adire underline underline-offset-2"
+        >
           Leave → Leave types
         </Link>
         .
@@ -1044,37 +1047,39 @@ const HelpdeskSection = ({ value }: { value: Settings['helpdesk'] }) => {
         (calendar hours, including nights and weekends).
       </SurfaceHeader>
       <div className="flex flex-col gap-5 p-5">
-        <table className="w-full max-w-xl text-sm">
-          <thead>
-            <tr className="text-left text-muted">
-              <th className="py-2 font-normal">Priority</th>
-              <th className="py-2 font-normal">Reply within (hours)</th>
-              <th className="py-2 font-normal">Resolve within (hours)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {levels.map(([level, label]) => (
-              <tr key={level}>
-                <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                  {label}
-                </th>
-                {(['response', 'resolve'] as const).map((k) => (
-                  <td key={k} className="py-1.5 pr-3">
-                    <Input
-                      aria-label={`${label}: ${k === 'response' ? 'reply within' : 'resolve within'} hours`}
-                      type="number"
-                      min={k === 'response' ? 0.25 : 0.5}
-                      step={0.25}
-                      className="w-28"
-                      value={v.sla[level][k]}
-                      onChange={(e) => setHours(level, k, Number(e.target.value))}
-                    />
-                  </td>
-                ))}
+        <div className="overflow-x-auto">
+          <table className="w-full max-w-xl text-sm">
+            <thead>
+              <tr className="text-left text-muted">
+                <th className="py-2 font-normal">Priority</th>
+                <th className="py-2 font-normal">Reply within (hours)</th>
+                <th className="py-2 font-normal">Resolve within (hours)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {levels.map(([level, label]) => (
+                <tr key={level}>
+                  <th scope="row" className="py-1.5 pr-3 text-left font-normal">
+                    {label}
+                  </th>
+                  {(['response', 'resolve'] as const).map((k) => (
+                    <td key={k} className="py-1.5 pr-3">
+                      <Input
+                        aria-label={`${label}: ${k === 'response' ? 'reply within' : 'resolve within'} hours`}
+                        type="number"
+                        min={k === 'response' ? 0.25 : 0.5}
+                        step={0.25}
+                        className="w-28"
+                        value={v.sla[level][k]}
+                        onChange={(e) => setHours(level, k, Number(e.target.value))}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <Field
           label="Fewest answers before survey results show"
           hint="Applies to the whole survey and to each department, so no one can be singled out. At least 3."

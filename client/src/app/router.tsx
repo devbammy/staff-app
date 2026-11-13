@@ -3,6 +3,9 @@ import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router
 import { AppShell } from '@/components/shell/AppShell';
 import { homeFor } from '@/components/shell/nav';
 import { Skeleton } from '@/components/ui/misc';
+import { Button } from '@/components/ui/button';
+import { Brand } from '@/components/shell/Brand';
+import { ApiError } from '@/lib/api';
 import { can, isEmployee, useSession, useSessionEvents } from '@/features/auth/session';
 import {
   ChangePasswordPage,
@@ -33,13 +36,38 @@ const Lazy = ({ children }: { children: ReactNode }) => (
 /** Signed in (and password changed) → render; otherwise go to sign-in. */
 const RequireSession = () => {
   useSessionEvents();
-  const { data: session, isPending } = useSession();
+  const { data: session, isPending, error, refetch, isFetching } = useSession();
   const location = useLocation();
   if (isPending)
     return (
       <div className="p-8">
         <PageFallback />
       </div>
+    );
+  // Offline or server asleep: say so instead of sending them to sign in
+  if (
+    !session &&
+    error instanceof ApiError &&
+    (error.status === 0 || error.status >= 500)
+  )
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 px-4">
+        <Brand />
+        <h1 className="text-2xl font-bold">Can’t reach StarTech Staff</h1>
+        <p role="alert" className="text-muted">
+          {error.status === 0
+            ? 'Check your internet connection. You need to be online to clock in.'
+            : 'The server is starting up. Try again in a moment.'}
+        </p>
+        <Button
+          variant="primary"
+          size="lg"
+          loading={isFetching}
+          onClick={() => refetch()}
+        >
+          Try again
+        </Button>
+      </main>
     );
   if (!session)
     return (
