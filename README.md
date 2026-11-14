@@ -21,4 +21,6 @@ cd client && npm install && npm run dev   # http://localhost:5173
 - [docs/AUDIT.md](docs/AUDIT.md): known bugs and recommended fixes
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): current and target design
 - [docs/DECISIONS.md](docs/DECISIONS.md): decision log
+- [Staff guide](docs/guides/STAFF-GUIDE.md) and [HR, finance and admin guide](docs/guides/HR-GUIDE.md)
+- [docs/DATA-PROTECTION.md](docs/DATA-PROTECTION.md), [docs/BACKUPS.md](docs/BACKUPS.md), [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md), [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - [CLAUDE.md](CLAUDE.md): contributor and AI-assistant conventions
