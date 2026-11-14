@@ -32,8 +32,21 @@ const queryClient = new QueryClient({
   },
 });
 
+// Staging builds say so everywhere, so nobody mistakes them for the real
+// thing (set VITE_APP_ENV=staging on the staging Vercel project) [Phase 4]
+const STAGING = import.meta.env.VITE_APP_ENV === 'staging';
+if (STAGING) document.title = `[Staging] ${document.title}`;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    {STAGING ? (
+      <div
+        role="note"
+        className="bg-late py-1 text-center text-xs font-[560] text-white"
+      >
+        Staging: test data. Emails go to the test inbox.
+      </div>
+    ) : null}
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
         <RouterProvider router={router} />

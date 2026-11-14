@@ -21,6 +21,7 @@ const tick = async () => {
 };
 
 export default function startRetentionJob() {
-  cron.schedule('20 3 * * *', tick, { timezone: LAGOS_TZ });
+  // Checked hourly; runOnce makes it once a day
+  cron.schedule('25 * * * *', tick, { timezone: LAGOS_TZ });
   void tick();
 }

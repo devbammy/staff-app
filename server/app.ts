@@ -159,6 +159,10 @@ app.get('/api/health', (_, res) => {
     status: dbUp ? 'ok' : 'degraded',
     db: dbUp ? 'connected' : 'disconnected',
     uptimeSeconds: Math.round(process.uptime()),
+    // Which build is live (check after a deploy or rollback) [Phase 4]
+    env: process.env.APP_ENV || process.env.NODE_ENV || 'development',
+    commit:
+      (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '').slice(0, 7) || null,
   });
 });
 

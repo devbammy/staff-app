@@ -85,10 +85,21 @@ export const getEmailProvider = (): EmailProvider => {
   return provider;
 };
 
+/**
+ * Staging and drills: EMAIL_REDIRECT_TO sends every email to one inbox
+ * instead of the real person, so a copy of real data never emails staff or
+ * candidates [Phase 4].
+ */
+const redirected = (message: EmailMessage): EmailMessage => {
+  const to = process.env.EMAIL_REDIRECT_TO?.trim();
+  if (!to) return message;
+  return { ...message, to, subject: `[test → ${message.to}] ${message.subject}` };
+};
+
 /** Send, never throw: email failures are logged so the request still succeeds. */
 export const sendEmail = async (message: EmailMessage): Promise<boolean> => {
   try {
-    await getEmailProvider().send(message);
+    await getEmailProvider().send(redirected(message));
     return true;
   } catch (error) {
     logger.error({ err: error, to: message.to }, 'Email send failed');

@@ -130,3 +130,36 @@ describe('backup and restore drill [Phase 4]', () => {
     );
   });
 });
+
+describe('staging safety [Phase 4]', () => {
+  it('redirects every email when EMAIL_REDIRECT_TO is set', async () => {
+    const { sendEmail, sentEmails } = await import('../lib/email.js');
+    process.env.EMAIL_REDIRECT_TO = 'qa@startech.test';
+    try {
+      sentEmails().length = 0;
+      await sendEmail({
+        to: 'real.person@startech.test',
+        subject: 'Your payslip',
+        text: 'x',
+      });
+      expect(sentEmails()[0]).toMatchObject({
+        to: 'qa@startech.test',
+        subject: '[test → real.person@startech.test] Your payslip',
+      });
+    } finally {
+      delete process.env.EMAIL_REDIRECT_TO;
+    }
+  });
+
+  it('reports the environment and commit in the health check', async () => {
+    process.env.RENDER_GIT_COMMIT = 'abcdef1234567890';
+    process.env.APP_ENV = 'staging';
+    try {
+      const res = await request(app).get('/api/health');
+      expect(res.body).toMatchObject({ status: 'ok', env: 'staging', commit: 'abcdef1' });
+    } finally {
+      delete process.env.RENDER_GIT_COMMIT;
+      delete process.env.APP_ENV;
+    }
+  });
+});
