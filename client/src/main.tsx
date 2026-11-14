@@ -40,10 +40,7 @@ if (STAGING) document.title = `[Staging] ${document.title}`;
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {STAGING ? (
-      <div
-        role="note"
-        className="bg-late py-1 text-center text-xs font-[560] text-white"
-      >
+      <div role="note" className="bg-late py-1 text-center text-xs font-[560] text-white">
         Staging: test data. Emails go to the test inbox.
       </div>
     ) : null}
