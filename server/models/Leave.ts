@@ -83,6 +83,8 @@ const leaveSchema = new mongoose.Schema(
 );
 
 leaveSchema.index({ staff: 1, startDate: 1 });
+// Approval queues and "who's off" overlap queries [Phase 4: found with scripts/query-plans.ts]
+leaveSchema.index({ status: 1, startDate: 1, endDate: 1 });
 leaveSchema.plugin(tenantPlugin);
 
 const Leave = mongoose.model('Leave', leaveSchema);

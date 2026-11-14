@@ -39,6 +39,8 @@ const people = [
 const main = async () => {
   const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replSet.getUri());
+  // For local tooling (query-plan checks): print the in-memory database URI
+  if (process.env.DEMO_PRINT_URI) console.log(`DEMO_MONGO_URI=${replSet.getUri()}`);
 
   const [
     { default: app },

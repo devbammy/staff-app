@@ -39,6 +39,8 @@ const leaveLedgerSchema = new mongoose.Schema(
 );
 
 leaveLedgerSchema.index({ staff: 1, leaveType: 1, year: 1 });
+// Year-wide leave reports [Phase 4: found with scripts/query-plans.ts]
+leaveLedgerSchema.index({ year: 1, leaveType: 1 });
 leaveLedgerSchema.index(
   { staff: 1, leaveType: 1, key: 1 },
   { unique: true, partialFilterExpression: { key: { $type: 'string' } } },

@@ -93,6 +93,8 @@ const payrollSchema = new mongoose.Schema(
 // Prevent duplicate payroll for same staff & month
 payrollSchema.index({ staff: 1, month: 1 }, { unique: true });
 payrollSchema.index({ run: 1 });
+// Month-wide payroll reports and checks [Phase 4: found with scripts/query-plans.ts]
+payrollSchema.index({ month: 1, status: 1 });
 
 payrollSchema.plugin(tenantPlugin);
 

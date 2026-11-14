@@ -77,6 +77,9 @@ const appraisalSchema = new mongoose.Schema(
 
 appraisalSchema.index({ cycle: 1, staff: 1 }, { unique: true });
 appraisalSchema.index({ manager: 1, stage: 1 });
+// A person's own reviews, and reviews they were asked to give feedback on [Phase 4: found with scripts/query-plans.ts]
+appraisalSchema.index({ staff: 1, createdAt: -1 });
+appraisalSchema.index({ 'peers.reviewer': 1 });
 appraisalSchema.plugin(tenantPlugin);
 
 const Appraisal = mongoose.model('Appraisal', appraisalSchema);

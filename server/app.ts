@@ -7,6 +7,7 @@ import { logger } from './lib/logger.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
@@ -69,6 +70,9 @@ app.use(
   }),
 );
 
+// gzip JSON lists (staff are often on mobile data); skips small and
+// already-compressed responses such as Excel and PDF exports [Phase 4]
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 // Structured request logs; health/keep-alive pings are skipped to avoid noise

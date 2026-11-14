@@ -107,6 +107,7 @@ Env templates: `server/.env.example`, `client/.env.example`. **Never commit a re
   - Month ends: use `addDays(new Date(end.getTime() + 1), -1)` from `parseMonthKey`, never `workDateOf(end)` (23:59 UTC is already the next day in Lagos).
   - Payroll figures only with `payroll:read`; scheduled reports include them only if every recipient has it. Recipients are re-checked at send time.
   - Client charts are in `features/analytics/charts.tsx`: single series in the brand token, a table view on every chart, separate charts instead of two axes.
+- **Indexes:** a query on a collection that grows daily (attendance, leave, payroll, ledgers, tasks) needs an index; add the shape to `tests/indexes.test.ts`. `scripts/query-plans.ts` finds collection scans on the demo (`DEMO_PRINT_URI=1 npm run demo`).
 - **Lists:** opt-in pagination via `lib/pagination.ts`. `?page&limit` adds `meta` next to the existing keys.
 - **Client:**
   - React 19 + strict TypeScript + Tailwind v4 tokens + Radix + TanStack Query + React Hook Form/zod. The design rules are in `docs/DESIGN.md`.

@@ -7,12 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Brand } from '@/components/shell/Brand';
 import { ApiError } from '@/lib/api';
 import { can, isEmployee, useSession, useSessionEvents } from '@/features/auth/session';
-import {
-  ChangePasswordPage,
-  ForgotPasswordPage,
-  ResetPasswordPage,
-  SignInPage,
-} from '@/features/auth/pages';
 import type { Permission, Session } from '@/lib/types';
 
 const TodayPage = lazy(() =>
@@ -104,13 +98,23 @@ const page = <M extends Record<string, unknown>>(
 const perm = (p: Permission) => (s: Session) => can(s, p);
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <SignInPage /> },
+  // Loaded on demand: most visits are already signed in [Phase 4]
+  { path: '/login', element: page(() => import('@/features/auth/pages'), 'SignInPage') },
   // Old URLs from the previous app
   { path: '/staff/login', element: <Navigate to="/login" replace /> },
   { path: '/admin/login', element: <Navigate to="/login" replace /> },
-  { path: '/forgot-password', element: <ForgotPasswordPage /> },
-  { path: '/reset-password', element: <ResetPasswordPage /> },
-  { path: '/change-password', element: <ChangePasswordPage /> },
+  {
+    path: '/forgot-password',
+    element: page(() => import('@/features/auth/pages'), 'ForgotPasswordPage'),
+  },
+  {
+    path: '/reset-password',
+    element: page(() => import('@/features/auth/pages'), 'ResetPasswordPage'),
+  },
+  {
+    path: '/change-password',
+    element: page(() => import('@/features/auth/pages'), 'ChangePasswordPage'),
+  },
   // Public careers page: no sign-in [3.6]
   {
     path: '/careers',

@@ -64,6 +64,10 @@ const attendanceSchema = new mongoose.Schema(
 
 // One attendance per staff per day
 attendanceSchema.index({ staff: 1, date: 1 }, { unique: true });
+// Day and month views, reports and jobs read by date across everyone [Phase 4: found with scripts/query-plans.ts]
+attendanceSchema.index({ date: 1, status: 1 });
+// Overtime approval queues
+attendanceSchema.index({ overtimeStatus: 1, date: -1 });
 
 attendanceSchema.plugin(tenantPlugin);
 

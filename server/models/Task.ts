@@ -47,6 +47,9 @@ const taskSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// "My tasks" and team task lists [Phase 4: found with scripts/query-plans.ts]
+taskSchema.index({ assignedTo: 1, status: 1 });
+
 taskSchema.plugin(tenantPlugin);
 
 const Task = mongoose.model('Task', taskSchema);

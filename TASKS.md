@@ -178,7 +178,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Security pass: optional TOTP 2FA for admin roles (moved from 2A), dependency audit, and review of npm install scripts held back by `allowScripts`. Two-step sign-in for anyone (authenticator app, encrypted secret, 10 hashed one-use recovery codes, code reuse refused, wrong codes count towards lockout), a super-admin reset for lost phones, and a Settings switch that requires it for admin roles (the person switching it on must have it). Dependencies: axios removed, audit fixes, vitest 5, CI fails on runtime criticals; zod 3 and exceljs advisories accepted and logged (DEP-01, DEP-02). **Owner:** decide whether to switch on “Require two-step sign-in for admin roles” after launch.
 - [x] Mobile-first responsive pass. Consider a PWA for clock-in. Every screen checked at 390px and 320px with no sideways scrolling; attendance rows and leave balances reworked for phones. Installable app (manifest, brand icons, a service worker that never caches API data, an offline screen instead of the sign-in redirect). See `docs/ACCESSIBILITY.md`. **Owner:** try “Add to home screen” on a real Android phone and an iPhone.
 - [x] Accessibility audit (WCAG 2.2 AA). axe-core on 54 screens in light and dark: 0 violations after fixing amber contrast, the dark sign-in panel, links in text, tab panels, the skip link target, dialog focus return and focus hidden under sticky bars. Report in `docs/ACCESSIBILITY.md`. **Owner:** a real screen reader pass (NVDA, VoiceOver) is still worth doing.
-- [ ] Performance pass: indexes, query plans, bundle size.
+- [x] Performance pass: indexes, query plans, bundle size. Profiled every screen and job on the demo company (`scripts/query-plans.ts`); added indexes on the eight collections that grow daily, with an `explain()` regression test. API responses gzipped. First client load 212 → 183 KB gzipped (sign-in pages load on demand). See `docs/PERFORMANCE.md`.
 - [ ] Data protection: NDPA (Nigeria Data Protection Act) review, retention policy, data export and deletion requests, encryption of sensitive fields.
 - [ ] Backups and a restore drill.
 - [ ] User guide for HR and staff.
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-14: Phase 4 performance pass: indexes from profiling, query-plan test, gzip, smaller first load.
 - 2026-11-14: Phase 4 mobile pass, installable app (PWA) and WCAG 2.2 AA audit (0 axe violations on 54 screens in both themes).
 - 2026-11-14: Phase 4 security pass: TOTP two-step sign-in with recovery codes, admin reset and an optional admin requirement; dependency audit (axios removed, vitest 5, CI audit gate); install scripts reviewed.
 - 2026-11-13: Phase 3.9 Reports and analytics complete (Phase 3 done): HR and department dashboards with accessible charts (table view, dark mode), Excel and PDF exports, scheduled email reports with access checks at send time. 231 server and 46 client tests pass.

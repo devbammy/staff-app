@@ -46,6 +46,9 @@ const employeeDocumentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Daily expiry reminders [Phase 4: found with scripts/query-plans.ts]
+employeeDocumentSchema.index({ expiresAt: 1 });
+
 employeeDocumentSchema.plugin(tenantPlugin);
 
 const EmployeeDocument = mongoose.model('EmployeeDocument', employeeDocumentSchema);

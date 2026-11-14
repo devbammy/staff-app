@@ -12,6 +12,8 @@ const salaryHistorySchema = new mongoose.Schema({
 
 salaryHistorySchema.index({ staff: 1, date: 1, reason: 1 });
 salaryHistorySchema.index({ staff: 1, month: 1 });
+// Penalty reports by date range [Phase 4: found with scripts/query-plans.ts]
+salaryHistorySchema.index({ date: 1 });
 
 salaryHistorySchema.plugin(tenantPlugin);
 
