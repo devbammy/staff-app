@@ -5,3 +5,8 @@ node_modules
 # Environment files (keep templates)
 .env.*
 !.env.example
+
+# Database backups hold personal data: never commit them [Phase 4]
+backups/
+*.ndjson.gz
+*.ndjson.gz.enc

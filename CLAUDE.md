@@ -26,6 +26,7 @@ cd server && npm test            # vitest + supertest + in-memory MongoDB replic
 cd server && npm run typecheck   # tsc (strict) for app code and tests
 cd server && npm run lint && npm run format:check
 cd server && npm run smoke       # boots server.ts against in-memory Mongo, checks /api/health
+cd server && npm run backup / restore / verify-restore   # see docs/BACKUPS.md (pass URIs explicitly)
 cd client && npm run dev         # vite, http://localhost:5173
 cd client && npm run lint && npm run build
 ```

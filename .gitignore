@@ -1,0 +1,5 @@
+
+# Database backups hold personal data: never commit them [Phase 4]
+backups/
+*.ndjson.gz
+*.ndjson.gz.enc

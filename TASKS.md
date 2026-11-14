@@ -180,7 +180,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 - [x] Accessibility audit (WCAG 2.2 AA). axe-core on 54 screens in light and dark: 0 violations after fixing amber contrast, the dark sign-in panel, links in text, tab panels, the skip link target, dialog focus return and focus hidden under sticky bars. Report in `docs/ACCESSIBILITY.md`. **Owner:** a real screen reader pass (NVDA, VoiceOver) is still worth doing.
 - [x] Performance pass: indexes, query plans, bundle size. Profiled every screen and job on the demo company (`scripts/query-plans.ts`); added indexes on the eight collections that grow daily, with an `explain()` regression test. API responses gzipped. First client load 212 → 183 KB gzipped (sign-in pages load on demand). See `docs/PERFORMANCE.md`.
 - [x] Data protection: NDPA (Nigeria Data Protection Act) review, retention policy, data export and deletion requests, encryption of sensitive fields. `docs/DATA-PROTECTION.md` (data map, lawful bases, rights, retention, processors, owner checklist). "Download my data" for everyone and a full export for HR; data requests answered within 30 days (Privacy page); retention settings, a daily job that removes applicants' details, and super-admin anonymising of former employees after 6 years (payroll and attendance kept under a code name). Encryption reviewed; found and fixed the session cookie being written to logs (SEC-17). **Owner:** NDPC registration/DPO check, staff privacy notice, retention periods with a lawyer, processor agreements, rotate `JWT_SECRET` once after deploy.
-- [ ] Backups and a restore drill.
+- [x] Backups and a restore drill. Encrypted, portable backups (`npm run backup`, AES-256-GCM, works on the Atlas free tier), `npm run restore` (empty database only unless `--drop --confirm=<db>`), `npm run verify-restore` (runs the app against the copy and checks the encryption key). Nightly GitHub Actions backup kept 30 days. Drill done on the demo company and repeated by a CI test. See `docs/BACKUPS.md`. **Owner:** add `BACKUP_MONGO_URI` (read-only user) and `BACKUP_PASSPHRASE` secrets, store the passphrase and `FIELD_ENCRYPTION_KEY` offline, decide the Atlas tier, check Cloudinary backups, drill every 3 months.
 - [ ] User guide for HR and staff.
 - [ ] Staging environment, a runbook, and a rollback plan.
 
@@ -188,6 +188,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-14: Phase 4 backups: encrypted backup, restore and verify scripts, nightly workflow, restore drill (demo + CI test).
 - 2026-11-14: Phase 4 data protection: NDPA review, data export, data requests, retention job and anonymising, log redaction fix (SEC-17).
 - 2026-11-14: Phase 4 performance pass: indexes from profiling, query-plan test, gzip, smaller first load.
 - 2026-11-14: Phase 4 mobile pass, installable app (PWA) and WCAG 2.2 AA audit (0 axe violations on 54 screens in both themes).
