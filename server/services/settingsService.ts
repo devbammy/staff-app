@@ -10,6 +10,7 @@ import {
   helpdeskSettingsSchema,
   expensesSettingsSchema,
   securitySettingsSchema,
+  retentionSettingsSchema,
   leaveSettingsSchema,
   officeSchema,
   type Settings,
@@ -49,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   expenses: { receiptRequiredOver: 5000, maxAgeDays: 90 },
   security: { require2faForAdmins: false },
+  retention: { candidateMonths: 12, exitedYears: 6 },
 };
 
 /** 'HH:MM' → { hours, minutes } */
@@ -87,6 +89,11 @@ const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
     helpdesk: pick(helpdeskSettingsSchema, stored.helpdesk, DEFAULT_SETTINGS.helpdesk),
     expenses: pick(expensesSettingsSchema, stored.expenses, DEFAULT_SETTINGS.expenses),
     security: pick(securitySettingsSchema, stored.security, DEFAULT_SETTINGS.security),
+    retention: pick(
+      retentionSettingsSchema,
+      stored.retention,
+      DEFAULT_SETTINGS.retention,
+    ),
   };
 };
 
@@ -117,6 +124,7 @@ export const updateSettings = async (
     'helpdesk',
     'expenses',
     'security',
+    'retention',
   ] as const) {
     if (patch[key] !== undefined) next[key] = patch[key];
   }

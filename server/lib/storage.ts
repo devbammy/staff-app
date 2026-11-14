@@ -29,6 +29,26 @@ export const uploadPrivateFile = async (
   };
 };
 
+/**
+ * Permanently remove a stored file (retention clean-up) [Phase 4].
+ * Resolves false instead of throwing, so one missing file never stops a run.
+ */
+export const deletePrivateFile = async (file: {
+  publicId: string;
+  resourceType: string;
+}): Promise<boolean> => {
+  try {
+    const result = await cloudinary.uploader.destroy(file.publicId, {
+      resource_type: file.resourceType,
+      type: 'authenticated',
+      invalidate: true,
+    });
+    return result?.result === 'ok' || result?.result === 'not found';
+  } catch {
+    return false;
+  }
+};
+
 /** A download link that stops working after `ttlSeconds`. */
 export const signedDownloadUrl = (
   file: { publicId: string; resourceType: string; format?: string | null },

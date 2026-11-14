@@ -626,6 +626,19 @@ export const router = createBrowserRouter([
                   },
                 ],
               },
+              // Data requests and retention (NDPA) [Phase 4]
+              {
+                element: <Gate allow={perm('privacy:manage')} />,
+                children: [
+                  {
+                    path: '/admin/privacy',
+                    element: page(
+                      () => import('@/features/admin/PrivacyPage'),
+                      'PrivacyPage',
+                    ),
+                  },
+                ],
+              },
               {
                 element: <Gate allow={perm('settings:manage')} />,
                 children: [

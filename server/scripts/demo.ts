@@ -1483,6 +1483,16 @@ const main = async () => {
     const { runLeaveAccrual } = await import('../cronJobs/leaveAccrual.js');
     await runLeaveAccrual();
 
+    // A personal data request waiting for HR [Phase 4]
+    const { default: DataRequest } = await import('../models/DataRequest.js');
+    await DataRequest.create({
+      staff: staff.get('funke')!._id,
+      type: 'correction',
+      details:
+        'My home address changed in October. The new one is 12 Admiralty Way, Lekki.',
+      dueAt: time.addDays(today, 27),
+    });
+
     await ReportSchedule.create({
       name: 'Monday HR summary',
       report: 'hr',

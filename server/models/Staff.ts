@@ -81,6 +81,9 @@ const staffSchema = new mongoose.Schema(
       default: 'active',
     },
     terminatedAt: { type: Date },
+    // Personal details removed after the retention period (NDPA) [Phase 4].
+    // The row stays so payroll and attendance history keep their owner.
+    anonymisedAt: { type: Date, default: null },
 
     // ---- Employment details (Phase 3.1) ----
     // Dated changes go through EmploymentEvent (services/employmentService.ts);

@@ -36,6 +36,8 @@ export const PERMISSIONS = [
   'insights:read',
   'audit:read',
   'settings:manage',
+  // Data requests (access, correction, deletion) and retention [Phase 4]
+  'privacy:manage',
   // Grant/remove admin roles: super_admin only
   'roles:manage',
 ] as const;
@@ -64,6 +66,7 @@ const HR: Permission[] = [
   'insights:read',
   'audit:read',
   'settings:manage',
+  'privacy:manage',
 ];
 
 const FINANCE: Permission[] = [

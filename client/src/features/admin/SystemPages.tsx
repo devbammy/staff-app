@@ -476,7 +476,73 @@ interface Settings {
   expenses: { receiptRequiredOver: number; maxAgeDays: number };
   // [Phase 4]
   security?: { require2faForAdmins: boolean };
+  retention?: { candidateMonths: number; exitedYears: number };
 }
+
+/** How long personal data is kept (NDPA) [Phase 4] */
+const RetentionSection = ({
+  value,
+}: {
+  value: { candidateMonths: number; exitedYears: number };
+}) => {
+  const save = useSaveSection();
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return (
+    <Surface aria-labelledby="s-retention">
+      <SurfaceHeader id="s-retention" title="Keeping personal data">
+        Check these with your lawyer or accountant. Payroll and tax records are usually
+        kept for at least 6 years.
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Applicants not hired (months)"
+            hint="Their details and CV are removed automatically this long after their last application closed."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={1}
+                max={60}
+                value={v.candidateMonths}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, candidateMonths: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+          <Field
+            label="Former employees (years)"
+            hint="Listed on the Privacy page for a super admin to anonymise after this long."
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="number"
+                min={1}
+                max={20}
+                value={v.exitedYears}
+                onChange={(e) =>
+                  setV((s) => ({ ...s, exitedYears: Number(e.target.value) }))
+                }
+              />
+            )}
+          </Field>
+        </div>
+        <Button
+          variant="primary"
+          className="self-start"
+          loading={save.isPending}
+          onClick={() => save.mutate({ retention: v })}
+        >
+          Save retention rules
+        </Button>
+      </div>
+    </Surface>
+  );
+};
 
 /** Sign-in security [Phase 4] */
 const SecuritySection = ({ value }: { value: { require2faForAdmins: boolean } }) => {
@@ -1142,6 +1208,9 @@ export const SettingsPage = () => {
           ) : null}
           {settings.data.security ? (
             <SecuritySection value={settings.data.security} />
+          ) : null}
+          {settings.data.retention ? (
+            <RetentionSection value={settings.data.retention} />
           ) : null}
         </div>
       )}

@@ -92,7 +92,10 @@ export const CareerJobPage = () => {
   const { slug = '' } = useParams();
   const q = useQuery({
     queryKey: ['careers', slug],
-    queryFn: () => api.get<{ company: string; job: PublicJob }>(`/careers/${slug}`),
+    queryFn: () =>
+      api.get<{ company: string; job: PublicJob; retentionMonths?: number }>(
+        `/careers/${slug}`,
+      ),
     retry: false,
   });
   const [f, setF] = useState({
@@ -271,7 +274,12 @@ export const CareerJobPage = () => {
                   </Button>
                 </div>
                 <p className="text-xs text-muted">
-                  We use your details only to consider you for roles here.
+                  We use your details only to consider you for roles here. If you aren’t
+                  hired, we delete them{' '}
+                  {q.data?.retentionMonths
+                    ? `${q.data.retentionMonths} months after your application closes.`
+                    : 'once your application closes.'}{' '}
+                  To see or remove them sooner, reply to any email from us.
                 </p>
               </form>
             )}

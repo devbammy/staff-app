@@ -9,6 +9,7 @@ import { AppError, respondWithError } from '../lib/errors.js';
 import { hasPermission } from '../lib/permissions.js';
 import { signedDownloadUrl } from '../lib/storage.js';
 import { recordAudit } from '../services/auditService.js';
+import { getSettings } from '../services/settingsService.js';
 import {
   canSee,
   cancelChecklist,
@@ -435,7 +436,9 @@ export const careerJob = handle('Careers job', async (req, res) => {
     .lean();
   if (!job) throw new AppError('This job is no longer open', 404);
   const { _id, ...rest } = job;
-  ok(res, { company: rec.COMPANY, job: rest });
+  // Shown in the privacy note on the form [Phase 4]
+  const { candidateMonths } = (await getSettings()).retention;
+  ok(res, { company: rec.COMPANY, job: rest, retentionMonths: candidateMonths });
 });
 
 export const careerApply = handle('Apply', async (req, res) => {

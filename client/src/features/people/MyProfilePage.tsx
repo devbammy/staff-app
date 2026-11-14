@@ -34,6 +34,7 @@ import {
 } from './hooks';
 import { DocumentRow, HistoryList, ProfileDetails, StatutoryDetails } from './PersonPage';
 import { ProfileDialog } from './ProfileDialog';
+import { YourData } from './YourData';
 
 const contactSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(120),
@@ -317,11 +318,18 @@ export const MyProfilePage = () => {
               <p className="text-sm text-muted">
                 Changing your password signs you out on other devices.
               </p>
-              <Button asChild>
-                <Link to="/change-password">Change password</Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild>
+                  <Link to="/change-password">Change password</Link>
+                </Button>
+                <Button asChild variant="ghost">
+                  <Link to="/security">Two-step sign-in</Link>
+                </Button>
+              </div>
             </div>
           </Surface>
+
+          <YourData />
         </div>
       </div>
       <ProfileDialog

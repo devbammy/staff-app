@@ -30,6 +30,7 @@ import {
   Receipt,
   Laptop,
   type LucideIcon,
+  ShieldCheck,
 } from 'lucide-react';
 import type { Permission, Session } from '@/lib/types';
 import { can, isEmployee } from '@/features/auth/session';
@@ -372,6 +373,12 @@ export const navFor = (session: Session): NavGroup[] => {
         to: '/admin/audit-log',
         label: 'Audit log',
         icon: History,
+      }),
+      ...admin(session, 'privacy:manage', {
+        to: '/admin/privacy',
+        label: 'Privacy',
+        icon: ShieldCheck,
+        keywords: ['data request', 'NDPA', 'retention', 'anonymise'],
       }),
       ...admin(session, 'settings:manage', {
         to: '/admin/settings',

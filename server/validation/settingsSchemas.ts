@@ -185,6 +185,16 @@ export const expensesSettingsSchema = z.object({
   maxAgeDays: z.number().int().min(7).max(366).default(90),
 });
 
+/** How long personal data is kept (NDPA) [Phase 4] */
+export const retentionSettingsSchema = z.object({
+  // Applicants who weren't hired: details removed this long after their
+  // last application closed
+  candidateMonths: z.number().int().min(1).max(60).default(12),
+  // Former employees: listed for anonymising this long after they left
+  // (payroll and tax records are kept for at least 6 years)
+  exitedYears: z.number().int().min(1).max(20).default(6),
+});
+
 /** Sign-in security [Phase 4] */
 export const securitySettingsSchema = z.object({
   // Admin roles must use two-step sign-in to reach admin pages
@@ -199,6 +209,7 @@ export const settingsSchema = z.object({
   helpdesk: helpdeskSettingsSchema,
   expenses: expensesSettingsSchema,
   security: securitySettingsSchema,
+  retention: retentionSettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -216,6 +227,7 @@ export const settingsUpdateSchema = z
     helpdesk: z.unknown().optional(),
     expenses: z.unknown().optional(),
     security: z.unknown().optional(),
+    retention: z.unknown().optional(),
   })
   .refine(
     (v) =>
@@ -225,6 +237,7 @@ export const settingsUpdateSchema = z
       v.clockIn ||
       v.helpdesk ||
       v.expenses ||
-      v.security,
+      v.security ||
+      v.retention,
     'Nothing to update',
   );

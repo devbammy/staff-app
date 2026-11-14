@@ -26,6 +26,7 @@ export type Permission =
   | 'insights:read'
   | 'audit:read'
   | 'settings:manage'
+  | 'privacy:manage'
   | 'roles:manage';
 
 export interface DepartmentRef {

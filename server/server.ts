@@ -15,6 +15,7 @@ import startAutoWeekendJob from './cronJobs/autoWeekendMark.js';
 import startLeaveAccrualJob from './cronJobs/leaveAccrual.js';
 import startCelebrationsJob from './cronJobs/celebrations.js';
 import startReportScheduleJob from './cronJobs/reportSchedules.js';
+import startRetentionJob from './cronJobs/retention.js';
 
 /**
  * 🚀 Bootstrap services in correct order
@@ -45,6 +46,7 @@ const bootstrap = async () => {
       startLeaveAccrualJob();
       startCelebrationsJob();
       startReportScheduleJob();
+      startRetentionJob();
       console.log('✅ Services & scheduled jobs initialized');
     } else {
       console.log(
