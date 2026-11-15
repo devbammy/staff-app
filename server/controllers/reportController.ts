@@ -16,7 +16,7 @@ export const createReport: RequestHandler = async (req, res) => {
 
     // Upload the report file directly to Cloudinary
     const uploadedFile = await cloudinary.uploader.upload(file.path, {
-      folder: 'staff-reports',
+      folder: 'staff-app',
       resource_type: 'auto',
     });
 
