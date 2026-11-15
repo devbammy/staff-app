@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  BookOpen,
   Briefcase,
   Building2,
   Contact,
@@ -398,6 +399,19 @@ export const navFor = (session: Session): NavGroup[] => {
     }
     groups.push({ label: 'Administration', items });
   }
+
+  // Everyone: the docs show only the sections for this person's screens [Phase 4]
+  groups.push({
+    label: 'Help',
+    items: [
+      {
+        to: '/docs',
+        label: 'Docs',
+        icon: BookOpen,
+        keywords: ['help', 'guide', 'how to', 'manual', 'documentation', 'faq'],
+      },
+    ],
+  });
 
   return groups;
 };

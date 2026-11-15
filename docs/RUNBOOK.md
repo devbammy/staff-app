@@ -38,7 +38,8 @@ For whoever deploys and looks after the app. Keep it next to the password manage
    - `JWT_SECRET` → a **different** random value
    - `FIELD_ENCRYPTION_KEY` → the **same** as production only if staging will hold restored production data; otherwise a new one
    - `CORS_ORIGINS` and `APP_URL` → the staging client URL
-   - `KEEP_ALIVE=false` (let it sleep)
+   - `PING_URL` → the staging API's `/keep-alive` (with `NODE_ENV=production` the ping is always on; `KEEP_ALIVE=false` doesn't stop it)
+   - Full list of variables: [DEPLOYMENT.md](DEPLOYMENT.md)
 3. **Client:** in Vercel, a second project from this repo (root `client`), production branch `staging`, with `VITE_BACKEND_URL=<staging API>/api` and `VITE_APP_ENV=staging`.
 4. **Data:** either let it start empty (the bootstrap admin is created from `ADMIN_EMAIL`/`ADMIN_PASSWORD`), or restore last night's production backup into it (`docs/BACKUPS.md`). Restored data contains real people: keep staging access to the same admins, with `EMAIL_REDIRECT_TO` set.
 

@@ -39,6 +39,7 @@ import {
 import { assetRoutes, expenseRoutes } from './routes/assetExpenseRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import privacyRoutes from './routes/privacyRoutes.js';
+import docsRoutes from './routes/docsRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -149,6 +150,8 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/analytics', analyticsRoutes);
 // Personal data rights and retention (NDPA) [Phase 4]
 app.use('/api/privacy', privacyRoutes);
+// In-app documentation, filtered per viewer [Phase 4]
+app.use('/api/docs', docsRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

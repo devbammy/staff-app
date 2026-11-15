@@ -214,6 +214,11 @@ export const router = createBrowserRouter([
               'ChecklistPage',
             ),
           },
+          // How the system works; the server filters sections per person [Phase 4]
+          {
+            path: '/docs',
+            element: page(() => import('@/features/docs/DocsPage'), 'DocsPage'),
+          },
           {
             path: '/directory',
             element: page(
