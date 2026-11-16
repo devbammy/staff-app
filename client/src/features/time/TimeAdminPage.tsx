@@ -744,7 +744,7 @@ const Kiosks = () => {
               create.mutate();
             }}
           >
-            <Field label="Name" hint="Where the tablet is, e.g. Reception, Abuja office">
+            <Field label="Name" hint="Where the tablet is, e.g. Reception, Lokoja office">
               {(p) => (
                 <Input {...p} value={name} onChange={(e) => setName(e.target.value)} />
               )}

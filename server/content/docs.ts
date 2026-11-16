@@ -1005,7 +1005,7 @@ export const DOCS: DocSection[] = [
       '|---|---|---|',
       '| Clock-in and penalties | Clock-in opens, late after, clock-in closes, end of day, penalties, overtime threshold, how far back fixes can go | 08:30, 09:15, 09:30, 17:00; ₦500 late, ₦500 absent; 30 minutes; 30 days |',
       '| How clock-in proves someone is at the office | Location, office network, either, or both | Location |',
-      '| Office locations | Each office and the radius for location clock-in | Head office, 1,000 m |',
+      '| Office locations | Each office and the radius for location clock-in | Head office, Lokoja, 1,000 m |',
       '| Leave rules | Which types can be backdated and how far, longest request | Sick and emergency, 14 days; 120 days |',
       '| Help desk and surveys | Response and solve targets; answers needed before survey results show | See Help desk; 3 |',
       '| Expense claims | Receipt needed above; oldest expense that can be claimed | ₦5,000; 90 days |',

@@ -161,7 +161,7 @@ const main = async () => {
       employmentType: intern ? 'intern' : handle === 'segun' ? 'contract' : 'full_time',
       employmentStage: intern ? 'probation' : 'confirmed',
       probationEndDate: intern ? time.addDays(startDate, 60) : undefined,
-      workLocation: 'Abuja office',
+      workLocation: 'Lokoja office',
     });
     await person.save();
     await EmploymentEvent.create({
@@ -1380,7 +1380,7 @@ const main = async () => {
       await make(
         'zainab',
         'Courier for signed contracts',
-        [line(40, 'other', 'DHL to Abuja office', 12_000)],
+        [line(40, 'other', 'DHL to Lokoja office', 12_000)],
         {
           status: 'paid',
           manager: staff.get('ada')!._id,

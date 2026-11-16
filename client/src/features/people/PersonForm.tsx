@@ -235,7 +235,7 @@ export const PersonForm = ({
                 {(p) => (
                   <Input
                     {...p}
-                    placeholder="e.g. Abuja office"
+                    placeholder="e.g. Lokoja office"
                     {...form.register('workLocation')}
                   />
                 )}

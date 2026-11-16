@@ -48,7 +48,7 @@ import {
 
 const TEMPLATE =
   'Name,Email,Role,Department,Job title,Grade,Employment type,Start date,Probation end date,Manager email,Work location,Phone,Gender,Salary\r\n' +
-  'Ada Okafor,ada@example.com,Staff,Engineering,Developer,L2,Full time,2026-01-05,2026-07-05,lead@example.com,Abuja office,08030000000,female,250000\r\n';
+  'Ada Okafor,ada@example.com,Staff,Engineering,Developer,L2,Full time,2026-01-05,2026-07-05,lead@example.com,Lokoja office,08030000000,female,250000\r\n';
 
 const ImportDialog = ({
   open,

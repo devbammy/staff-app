@@ -33,7 +33,11 @@ export const DEFAULT_SETTINGS: Settings = {
     correctionWindowDays: 30,
     penalties: { late: 500, absent: 500 },
   },
-  offices: [{ name: 'Head office', lat: 9.0567, lng: 7.4969, radiusMeters: 1000 }],
+  // Zabham Plaza, NUJ Road, Lokoja (opposite the Lokoja National Museum,
+  // OpenStreetMap 7.8048, 6.7407). Check on site and fine-tune in Settings.
+  offices: [
+    { name: 'Head office, Lokoja', lat: 7.8048, lng: 6.7407, radiusMeters: 1000 },
+  ],
   leave: {
     backdatableTypes: ['sick leave', 'emergency leave'],
     maxBackdateDays: 14,
