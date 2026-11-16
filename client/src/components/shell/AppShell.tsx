@@ -139,7 +139,7 @@ const UserMenu = ({ session }: { session: Session }) => {
           </Menu.Item>
           <Menu.Separator className="my-1 h-px bg-line" />
           <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">Appearance</p>
-          {(['system', 'light', 'dark'] as const).map((t) => {
+          {(['light', 'dark', 'system'] as const).map((t) => {
             const Icon = ThemeIcon[t];
             return (
               <Menu.Item
