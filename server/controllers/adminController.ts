@@ -82,7 +82,7 @@ export const getAllStaff: RequestHandler = async (req, res) => {
     const { q, department, role } = req.query;
     if (typeof q === 'string' && q.trim()) {
       const rx = containsRegex(q.trim());
-      filter.$or = [{ name: rx }, { email: rx }];
+      filter.$or = [{ name: rx }, { email: rx }, { staffNumber: rx }];
     }
     if (typeof department === 'string' && department) filter.department = department;
     if (typeof role === 'string' && ['staff', 'manager', 'siwes'].includes(role)) {

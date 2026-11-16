@@ -37,6 +37,16 @@ export const documentUpload = multer({
   },
 });
 
+/** Profile photos: JPG, PNG or WebP up to 5MB [ID cards]. */
+export const photoUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Upload a JPG, PNG or WebP photo'));
+  },
+});
+
 /** Staff import: a CSV or XLSX file up to 1MB, kept in memory. */
 export const spreadsheetUpload = multer({
   storage: multer.memoryStorage(),

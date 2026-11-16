@@ -30,6 +30,8 @@ export const DEFAULT_CHECKLISTS: Record<ChecklistKind, { name: string; items: It
         { title: 'Collect signed offer letter and ID', owner: 'hr', dueOffsetDays: -5 },
         { title: 'Set up laptop, email and accounts', owner: 'it', dueOffsetDays: -2 },
         { title: 'Add to the right office for clock-in', owner: 'hr', dueOffsetDays: -1 },
+        // The card is issued automatically; this is printing and handing it over
+        { title: 'Print and hand over the ID card', owner: 'hr', dueOffsetDays: 0 },
         {
           title: 'Welcome and introductions to the team',
           owner: 'manager',

@@ -1505,6 +1505,10 @@ const main = async () => {
     });
   }
 
+  // ID cards for everyone, from their final details [ID cards]
+  const { issueMissingCards } = await import('../services/idCardService.js');
+  await issueMissingCards();
+
   app.listen(PORT, () => {
     console.log(
       `\n🧪 Demo API on http://localhost:${PORT}/api (in-memory, nothing saved)`,

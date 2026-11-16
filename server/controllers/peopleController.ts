@@ -311,7 +311,7 @@ export const getDirectory: RequestHandler = async (_req, res) => {
   try {
     const [people, departments] = await Promise.all([
       Staff.find(ACTIVE)
-        .select('name email jobTitle role department manager workLocation')
+        .select('name email jobTitle role department manager workLocation photo.version')
         .sort({ name: 1 })
         .lean(),
       Department.find().select('name teamLead').lean(),
@@ -335,6 +335,7 @@ export const getDirectory: RequestHandler = async (_req, res) => {
         jobTitle: p.jobTitle ?? null,
         role: p.role,
         workLocation: p.workLocation ?? null,
+        photoVersion: p.photo?.version ?? null,
         department: dept ? { _id: String(dept._id), name: dept.name } : null,
         managerId,
         managerSource:

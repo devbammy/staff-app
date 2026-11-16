@@ -5,6 +5,7 @@ import mongoose, {
   type Model,
 } from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { nextStaffNumber } from '../lib/staffNumber.js';
 
 export const STAFF_MODEL_ROLES = ['admin', 'manager', 'staff', 'siwes'] as const;
 export type StaffRole = (typeof STAFF_MODEL_ROLES)[number];
@@ -99,6 +100,23 @@ const staffSchema = new mongoose.Schema(
     // Reporting line. Falls back to the department team lead when unset.
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'Staff', default: null },
     workLocation: { type: String, trim: true },
+    // Permanent staff number, e.g. STO-0042 (lib/staffNumber.ts). Given on
+    // creation, never reused; the seeded system admin row has none.
+    staffNumber: { type: String, trim: true, uppercase: true },
+    // Profile photo (lib/storage.ts, private). `version` changes with each
+    // new photo, so image links can be cached forever.
+    photo: {
+      type: new mongoose.Schema(
+        {
+          publicId: { type: String, required: true },
+          format: { type: String },
+          version: { type: Number, required: true },
+          updatedAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     // Working pattern [3.2]; null = department's, else the company default
     schedule: {
       type: mongoose.Schema.Types.ObjectId,
@@ -148,6 +166,27 @@ export interface StaffMethods {
 export type StaffModel = Model<StaffFields, object, StaffMethods>;
 export type StaffDocument = HydratedDocument<StaffFields, StaffMethods>;
 
+// Responses carry only the photo version; images come from /api/people/:id/photo
+staffSchema.set('toJSON', {
+  transform: (_doc, ret: Record<string, unknown>) => {
+    const photo = ret.photo as { version?: number } | undefined;
+    ret.photoVersion = photo?.version ?? null;
+    delete ret.photo;
+    return ret;
+  },
+});
+
+staffSchema.index(
+  { staffNumber: 1 },
+  { unique: true, partialFilterExpression: { staffNumber: { $type: 'string' } } },
+);
+
+// Every new person gets the next staff number, in the same transaction
+staffSchema.pre('save', async function () {
+  if (!this.isNew || this.staffNumber || this.role === 'admin') return;
+  this.staffNumber = await nextStaffNumber(this.$session() ?? null);
+});
+
 // Hash password before saving
 staffSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
@@ -173,9 +212,11 @@ export const toPublicStaff = (doc: StaffDocument) => {
     failedLoginAttempts: _failed,
     lockedUntil: _locked,
     twoFactor: _twoFactor,
+    photo,
     ...rest
   } = doc.toObject();
-  return rest;
+  // Only the version: images are read through /api/people/:id/photo
+  return { ...rest, photoVersion: photo?.version ?? null };
 };
 
 staffSchema.plugin(tenantPlugin);

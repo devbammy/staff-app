@@ -40,6 +40,7 @@ import { assetRoutes, expenseRoutes } from './routes/assetExpenseRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import privacyRoutes from './routes/privacyRoutes.js';
 import docsRoutes from './routes/docsRoutes.js';
+import verifyRoutes from './routes/verifyRoutes.js';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:5173',
@@ -152,6 +153,8 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/privacy', privacyRoutes);
 // In-app documentation, filtered per viewer [Phase 4]
 app.use('/api/docs', docsRoutes);
+// Public ID card check from the QR code [ID cards]
+app.use('/api/verify', verifyRoutes);
 
 // Health check
 // Health: 200 only when the database is connected (usable by Render's

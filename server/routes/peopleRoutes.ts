@@ -2,7 +2,14 @@ import express from 'express';
 import isStaff from '../middleware/isStaff.js';
 import { authorize } from '../middleware/auth.js';
 import validate from '../middleware/validate.js';
-import { documentUpload, spreadsheetUpload } from '../config/multer.js';
+import { documentUpload, photoUpload, spreadsheetUpload } from '../config/multer.js';
+import * as card from '../controllers/idCardController.js';
+import {
+  markPrintedSchema,
+  photoUploadSchema,
+  reissueCardSchema,
+  replaceCardSchema,
+} from '../validation/idCardSchemas.js';
 import {
   approveChangeRequest,
   archiveDocument,
@@ -53,8 +60,30 @@ router.post(
 );
 router.post('/me/change-requests/:requestId/cancel', isStaff, cancelMyChangeRequest);
 
+// Own photo and ID card [ID cards]
+router.put(
+  '/me/photo',
+  isStaff,
+  photoUpload.single('photo'),
+  validate(photoUploadSchema),
+  card.uploadMyPhoto,
+);
+router.delete('/me/photo', isStaff, card.removeMyPhoto);
+router.get('/me/id-card', isStaff, card.myIdCard);
+router.get('/me/id-card.pdf', isStaff, card.myIdCardPdf);
+router.post(
+  '/me/id-card/replace',
+  isStaff,
+  validate(replaceCardSchema),
+  card.requestReplacement,
+);
+
 // Everyone: directory and org chart
 router.get('/directory', isStaff, getDirectory);
+
+// HR: cards waiting to be printed, and the A4 sheet [ID cards]
+router.get('/id-cards', authorize('staff:manage'), card.toPrint);
+router.get('/id-cards/sheet.pdf', authorize('staff:manage'), card.sheet);
 
 // ---- HR ----
 router.get('/alerts', authorize('staff:read'), getAlerts);
@@ -112,6 +141,32 @@ router.post(
   documentUpload.single('file'),
   validate(documentUploadSchema),
   uploadDocument,
+);
+
+// Photos: anyone signed in can see a colleague's [ID cards]
+router.get('/:id/photo', isStaff, card.getPhoto);
+router.put(
+  '/:id/photo',
+  authorize('staff:manage'),
+  photoUpload.single('photo'),
+  validate(photoUploadSchema),
+  card.uploadPhoto,
+);
+router.delete('/:id/photo', authorize('staff:manage'), card.removePhotoFor);
+router.get('/:id/id-card', authorize('staff:read'), card.idCard);
+router.get('/:id/id-card.pdf', authorize('staff:manage'), card.idCardPdf);
+router.post(
+  '/:id/id-card/reissue',
+  authorize('staff:manage'),
+  validate(reissueCardSchema),
+  card.reissue,
+);
+// Also adds it to the asset register
+router.post(
+  '/:id/id-card/printed',
+  authorize('staff:manage', 'assets:manage'),
+  validate(markPrintedSchema),
+  card.printed,
 );
 
 export default router;

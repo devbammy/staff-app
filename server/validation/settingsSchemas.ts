@@ -201,6 +201,13 @@ export const securitySettingsSchema = z.object({
   require2faForAdmins: z.boolean().default(false),
 });
 
+/** ID cards: the "if found, return to" text on the back [ID cards] */
+export const DEFAULT_RETURN_ADDRESS =
+  'Suite 29, Zabham Plaza, along NUJ, Lokoja, Kogi State, Nigeria';
+export const idCardSettingsSchema = z.object({
+  returnAddress: z.string().trim().min(5).max(160).default(DEFAULT_RETURN_ADDRESS),
+});
+
 export const settingsSchema = z.object({
   attendance: attendanceSettingsSchema,
   offices: z.array(officeSchema).min(1, 'Keep at least one office location').max(20),
@@ -210,6 +217,7 @@ export const settingsSchema = z.object({
   expenses: expensesSettingsSchema,
   security: securitySettingsSchema,
   retention: retentionSettingsSchema,
+  idCard: idCardSettingsSchema,
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -228,6 +236,7 @@ export const settingsUpdateSchema = z
     expenses: z.unknown().optional(),
     security: z.unknown().optional(),
     retention: z.unknown().optional(),
+    idCard: z.unknown().optional(),
   })
   .refine(
     (v) =>
@@ -238,6 +247,7 @@ export const settingsUpdateSchema = z
       v.helpdesk ||
       v.expenses ||
       v.security ||
-      v.retention,
+      v.retention ||
+      v.idCard,
     'Nothing to update',
   );

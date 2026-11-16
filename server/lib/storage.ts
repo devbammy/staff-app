@@ -30,6 +30,53 @@ export const uploadPrivateFile = async (
 };
 
 /**
+ * A private photo [ID cards]. Stored re-encoded as a JPEG of at most
+ * 1200px: the incoming transformation drops hidden metadata such as the
+ * location a phone records in its photos.
+ */
+export const uploadPrivateImage = async (
+  path: string,
+  folder: string,
+): Promise<StoredFile> => {
+  const result = await cloudinary.uploader.upload(path, {
+    folder,
+    type: 'authenticated',
+    resource_type: 'image',
+    format: 'jpg',
+    transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto:good' }],
+  });
+  return {
+    publicId: result.public_id,
+    resourceType: result.resource_type,
+    format: result.format,
+    bytes: result.bytes,
+  };
+};
+
+/**
+ * A square JPEG of a stored photo, `size` pixels wide, centred on the face.
+ * Read by the server only (the signed link never reaches a browser).
+ */
+export const fetchImage = async (
+  file: { publicId: string },
+  size: number,
+): Promise<Buffer> => {
+  const url = cloudinary.url(file.publicId, {
+    type: 'authenticated',
+    resource_type: 'image',
+    sign_url: true,
+    secure: true,
+    format: 'jpg',
+    transformation: [
+      { width: size, height: size, crop: 'fill', gravity: 'face', quality: 'auto:good' },
+    ],
+  });
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`Image fetch failed (${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
+};
+
+/**
  * Permanently remove a stored file (retention clean-up) [Phase 4].
  * Resolves false instead of throwing, so one missing file never stops a run.
  */

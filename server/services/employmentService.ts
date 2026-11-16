@@ -8,6 +8,7 @@ import { workDateOf } from '../lib/time.js';
 import { withTransaction } from '../lib/transactions.js';
 import { recordAudit } from './auditService.js';
 import { departmentLedBy, setStaffDepartment } from './departmentService.js';
+import { issueCard, revokeCards } from './idCardService.js';
 import type { EmploymentEventInput } from '../validation/peopleSchemas.js';
 import type { Id } from '../types/common.js';
 
@@ -115,6 +116,8 @@ export const recordHire = async (
     ],
     { session },
   );
+  // Every new person gets an ID card, in the same transaction [ID cards]
+  await issueCard(req, staff._id, { session });
 };
 
 /** The stage a new hire starts in: probation when an end date is set. */
@@ -348,6 +351,11 @@ export const applyEmploymentEvent = async (
       },
       { session },
     );
+
+    // A leaver's card stops verifying; someone who rejoins gets a new one [ID cards]
+    if (input.type === 'exited') await revokeCards(req, staff._id, 'Left', session);
+    if (input.type === 'rejoined')
+      await issueCard(req, staff._id, { session, reason: 'Rejoined' });
 
     return event;
   });

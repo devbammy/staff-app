@@ -14,7 +14,7 @@ export const notFound: RequestHandler = (_req, res) => {
 const uploadLimitFor = (url: string): string =>
   /\/api\/people\/import/.test(url)
     ? '1MB'
-    : /\/api\/people\/[^/]+\/documents|\/api\/leave\/apply/.test(url)
+    : /\/api\/people\/[^/]+\/(documents|photo)|\/api\/leave\/apply/.test(url)
       ? '5MB'
       : '500KB';
 
@@ -29,7 +29,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
   if (
     err?.message === 'Unsupported file type' ||
-    err?.message === 'Upload a .csv or .xlsx file'
+    err?.message === 'Upload a .csv or .xlsx file' ||
+    err?.message === 'Upload a JPG, PNG or WebP photo'
   ) {
     return res.status(400).json({ success: false, message: err.message });
   }

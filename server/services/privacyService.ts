@@ -28,6 +28,9 @@ import Application, { OPEN_STAGES } from '../models/Application.js';
 import Interview from '../models/Interview.js';
 import Offer from '../models/Offer.js';
 import Checklist from '../models/Checklist.js';
+import IdCard from '../models/IdCard.js';
+import { photoBytes } from './photoService.js';
+import { revokeCards } from './idCardService.js';
 import DataRequest, {
   DATA_REQUEST_DAYS,
   type DataRequestType,
@@ -163,6 +166,20 @@ export const exportPersonData = async (
     Checklist.find(by).select('-exitInterview').lean(),
     DataRequest.find(by).lean(),
   ]);
+  // ID cards without their verify codes; the photo itself as an image [ID cards]
+  const idCards = await IdCard.find(by)
+    .select('version status details issuedAt printedAt endedAt endReason')
+    .sort({ version: 1 })
+    .lean();
+  let photo: { updatedAt: Date; image?: string; note?: string } | null = null;
+  if (staff.photo) {
+    photo = { updatedAt: staff.photo.updatedAt };
+    try {
+      photo.image = `data:image/jpeg;base64,${(await photoBytes(staff.photo, 'l')).toString('base64')}`;
+    } catch {
+      photo.note = 'The photo couldn’t be fetched just now. Download it again later.';
+    }
+  }
 
   // The person's own history only, from shared asset records
   const assetView = assets.map((a) => ({
@@ -184,7 +201,13 @@ export const exportPersonData = async (
     generatedAt: new Date(),
     about:
       'Personal data StarTech One holds about you in StarTech Staff, under the Nigeria Data Protection Act 2023. Anonymous survey answers and feedback are not linked to anyone, so they cannot be included. Ask HR if anything is wrong or missing.',
-    account: { ...staff, twoFactorEnabled: Boolean(staff.twoFactorEnabled) },
+    account: {
+      ...staff,
+      photo: undefined,
+      twoFactorEnabled: Boolean(staff.twoFactorEnabled),
+    },
+    photo,
+    idCards,
     profile: decryptProfile(profile as Record<string, unknown> | null),
     employmentHistory: events,
     documents,
@@ -428,6 +451,13 @@ export const anonymiseFormerEmployee = async (req: Request, staffId: string) => 
     if (!ok)
       throw new AppError('A document file couldn’t be deleted. Try again later.', 502);
   }
+  if (staff.photo) {
+    const ok = await deletePrivateFile({
+      publicId: staff.photo.publicId,
+      resourceType: 'image',
+    });
+    if (!ok) throw new AppError('The photo couldn’t be deleted. Try again later.', 502);
+  }
 
   const pseudonym = `Former employee ${String(staff._id).slice(-6).toUpperCase()}`;
   await withTransaction(async (session) => {
@@ -451,10 +481,21 @@ export const anonymiseFormerEmployee = async (req: Request, staffId: string) => 
           twoFactor: 1,
           passwordResetTokenHash: 1,
           passwordResetExpires: 1,
+          photo: 1,
         },
       },
       opts,
     );
+    // Cards stop verifying and no longer carry the name [ID cards]
+    await IdCard.updateMany(
+      { staff: staff._id },
+      {
+        $set: { 'details.name': pseudonym, 'details.photoVersion': null },
+        $unset: { issuedBy: 1, printedBy: 1 },
+      },
+      opts,
+    );
+    await revokeCards(null, staff._id, 'Anonymised', session);
     await EmployeeProfile.deleteOne({ staff: staff._id }, opts);
     await EmployeeDocument.updateMany(
       { staff: staff._id },

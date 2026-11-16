@@ -11,6 +11,8 @@ import {
   expensesSettingsSchema,
   securitySettingsSchema,
   retentionSettingsSchema,
+  idCardSettingsSchema,
+  DEFAULT_RETURN_ADDRESS,
   leaveSettingsSchema,
   officeSchema,
   type Settings,
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expenses: { receiptRequiredOver: 5000, maxAgeDays: 90 },
   security: { require2faForAdmins: false },
   retention: { candidateMonths: 12, exitedYears: 6 },
+  idCard: { returnAddress: DEFAULT_RETURN_ADDRESS },
 };
 
 /** 'HH:MM' → { hours, minutes } */
@@ -94,6 +97,7 @@ const merge = (stored: Partial<Record<keyof Settings, unknown>>): Settings => {
       stored.retention,
       DEFAULT_SETTINGS.retention,
     ),
+    idCard: pick(idCardSettingsSchema, stored.idCard, DEFAULT_SETTINGS.idCard),
   };
 };
 
@@ -125,6 +129,7 @@ export const updateSettings = async (
     'expenses',
     'security',
     'retention',
+    'idCard',
   ] as const) {
     if (patch[key] !== undefined) next[key] = patch[key];
   }
