@@ -59,6 +59,9 @@ export interface Staff {
   manager?: { _id: string; name: string; jobTitle?: string | null } | string | null;
   workLocation?: string | null;
   schedule?: string | null;
+  // [ID cards]
+  staffNumber?: string | null;
+  photoVersion?: number | null;
 }
 
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern';
@@ -447,6 +450,37 @@ export interface DirectoryPerson {
   department: DepartmentRef | null;
   managerId: string | null;
   managerSource: 'explicit' | 'team_lead' | null;
+  photoVersion?: number | null;
+}
+
+/** A staff ID card and what changed since it was issued [ID cards] */
+export interface IdCardInfo {
+  _id: string;
+  version: number;
+  status: 'active' | 'replaced' | 'revoked';
+  issuedAt: string;
+  issuedBy: string | null;
+  printedAt: string | null;
+  printedBy: string | null;
+  asset: string | null;
+  endedAt: string | null;
+  endReason: string | null;
+}
+
+export interface IdCardView {
+  person: {
+    _id: string;
+    name: string;
+    jobTitle: string | null;
+    department: string | null;
+    staffNumber: string | null;
+    photoVersion: number | null;
+    status: 'active' | 'terminated';
+  };
+  company: string;
+  returnAddress: string;
+  card: (IdCardInfo & { verifyUrl: string; changes: string[] }) | null;
+  history?: IdCardInfo[];
 }
 
 export interface PeopleAlerts {

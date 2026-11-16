@@ -9,6 +9,16 @@ if (!BASE_URL && import.meta.env.DEV) {
   console.warn('VITE_BACKEND_URL is not set. API calls will fail.');
 }
 
+/** A full API address, for <img src> and links the browser loads itself. */
+export const apiUrl = (path: string) => `${BASE_URL}${path}`;
+
+/**
+ * A person's photo. `v` makes each new photo a new address, so the browser
+ * can keep each one cached for good. s = 128px, m = 320px, l = 800px.
+ */
+export const photoUrl = (id: string, version: number, size: 's' | 'm' | 'l' = 's') =>
+  apiUrl(`/people/${id}/photo?size=${size}&v=${version}`);
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;

@@ -124,6 +124,11 @@ export const router = createBrowserRouter([
     path: '/careers/:slug',
     element: page(() => import('@/features/hiring/CareersPages'), 'CareerJobPage'),
   },
+  // ID card check from the QR code: public, no sign-in [ID cards]
+  {
+    path: '/verify/:token',
+    element: page(() => import('@/features/people/VerifyPage'), 'VerifyPage'),
+  },
   // Reception tablet: no user session, authenticated by its kiosk token [3.2]
   {
     path: '/kiosk',

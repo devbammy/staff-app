@@ -44,7 +44,7 @@ export const getMyProfile: RequestHandler = async (req, res) => {
     const profile = await EmployeeProfile.findOne({ staff: req.staff!.id });
     const me = await Staff.findById(req.staff!.id)
       .select(
-        'name email phone role jobTitle grade employmentType startDate probationEndDate employmentStage workLocation department manager',
+        'name email phone role jobTitle grade employmentType startDate probationEndDate employmentStage workLocation department manager staffNumber photo',
       )
       .populate('department', 'name')
       .populate('manager', 'name jobTitle');

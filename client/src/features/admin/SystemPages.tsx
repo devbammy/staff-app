@@ -477,7 +477,51 @@ interface Settings {
   // [Phase 4]
   security?: { require2faForAdmins: boolean };
   retention?: { candidateMonths: number; exitedYears: number };
+  // [ID cards]
+  idCard?: { returnAddress: string };
 }
+
+/** What the back of every ID card says [ID cards] */
+const IdCardSection = ({ value }: { value: { returnAddress: string } }) => {
+  const save = useSaveSection();
+  const [address, setAddress] = useState(value.returnAddress);
+  useEffect(() => setAddress(value.returnAddress), [value.returnAddress]);
+  const tooShort = address.trim().length < 5;
+  return (
+    <Surface aria-labelledby="s-idcard">
+      <SurfaceHeader id="s-idcard" title="ID cards">
+        Printed on the back of every card. Cards printed before a change keep the old
+        address.
+      </SurfaceHeader>
+      <div className="flex flex-col gap-5 p-5">
+        <Field
+          label="If found, please return to"
+          hint="Keep it short: it has to fit on the card (160 characters at most)."
+          error={tooShort ? 'Enter the address' : undefined}
+        >
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={2}
+              maxLength={160}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          )}
+        </Field>
+        <Button
+          variant="primary"
+          className="self-start"
+          disabled={tooShort}
+          loading={save.isPending}
+          onClick={() => save.mutate({ idCard: { returnAddress: address.trim() } })}
+        >
+          Save card address
+        </Button>
+      </div>
+    </Surface>
+  );
+};
 
 /** How long personal data is kept (NDPA) [Phase 4] */
 const RetentionSection = ({
@@ -1212,6 +1256,7 @@ export const SettingsPage = () => {
           {settings.data.retention ? (
             <RetentionSection value={settings.data.retention} />
           ) : null}
+          {settings.data.idCard ? <IdCardSection value={settings.data.idCard} /> : null}
         </div>
       )}
     </>

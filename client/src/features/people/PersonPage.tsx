@@ -9,6 +9,7 @@ import { Badge, StatusBadge, type Tone } from '@/components/ui/badge';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/field';
 import {
+  Avatar,
   EmptyState,
   ErrorNote,
   Skeleton,
@@ -56,6 +57,8 @@ import {
 import { PersonForm } from './PersonForm';
 import { ProfileDialog } from './ProfileDialog';
 import { RecordChangeDialog } from './RecordChangeDialog';
+import { PersonIdCard } from './IdCard';
+import { PhotoDialog } from './PhotoDialog';
 import { StructureCard } from '@/features/payroll/StructureCard';
 import { HeldAssets } from '@/features/assets/AssetPages';
 
@@ -771,6 +774,7 @@ export const PersonPage = () => {
   const tab = params.get('tab') ?? 'overview';
   const [editing, setEditing] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const person = useQuery({
     queryKey: ['admin', 'staff', id],
     queryFn: () => api.get<Staff>(`/admin/get-staff/${id}`),
@@ -804,8 +808,35 @@ export const PersonPage = () => {
       <PageHeader
         back={back}
         title={s.name}
+        media={
+          manage && s.status !== 'terminated' ? (
+            <button
+              type="button"
+              onClick={() => setPhotoOpen(true)}
+              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adire focus-visible:ring-offset-2"
+              aria-label={
+                s.photoVersion ? `Change ${s.name}’s photo` : `Add a photo of ${s.name}`
+              }
+            >
+              <Avatar
+                name={s.name}
+                size={56}
+                photo={{ id: s._id, version: s.photoVersion }}
+              />
+            </button>
+          ) : (
+            <Avatar
+              name={s.name}
+              size={56}
+              photo={{ id: s._id, version: s.photoVersion }}
+            />
+          )
+        }
         description={
           <span className="flex flex-wrap items-center gap-2">
+            {s.staffNumber ? (
+              <span className="font-[560] text-ink">{s.staffNumber}</span>
+            ) : null}
             {subtitle || s.email}
             <StageBadge person={s} />
             {s.adminRole ? (
@@ -840,6 +871,7 @@ export const PersonPage = () => {
             <Tab value="documents">Documents</Tab>
           ) : null}
           <Tab value="history">History</Tab>
+          <Tab value="id-card">ID card</Tab>
         </TabsList>
         <TabsContent value="overview">
           <div className="flex flex-col gap-6">
@@ -868,7 +900,16 @@ export const PersonPage = () => {
             )}
           </Surface>
         </TabsContent>
+        {/* [ID cards] */}
+        <TabsContent value="id-card">
+          <PersonIdCard
+            personId={s._id}
+            canManage={manage}
+            onAddPhoto={() => setPhotoOpen(true)}
+          />
+        </TabsContent>
       </Tabs>
+      <PhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} person={s} />
       <PersonForm person={s} open={editing} onOpenChange={setEditing} />
       <RecordChangeDialog person={s} open={recording} onOpenChange={setRecording} />
     </>

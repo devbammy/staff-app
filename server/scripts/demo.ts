@@ -12,6 +12,8 @@ process.env.JWT_SECRET ??= 'demo-secret';
 process.env.KEEP_ALIVE = 'false';
 // Demo-only key so bank and statutory fields work in the demo
 process.env.FIELD_ENCRYPTION_KEY ??= 'ZGVtby1vbmx5LWtleS1ub3QtZm9yLXJlYWwtZGF0YSE=';
+// Photos kept in memory: no Cloudinary account needed [ID cards]
+process.env.STORAGE_DRIVER = 'memory';
 
 const PASSWORD = 'Demo-pass1';
 // 5001 so it never collides with a real dev server on 5000

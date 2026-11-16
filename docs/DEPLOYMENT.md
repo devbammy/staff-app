@@ -67,6 +67,7 @@ A long random `JWT_SECRET` can come from the same command with `64` instead of `
 | `PORT` | Render sets it. |
 | `RENDER_GIT_COMMIT` | Render sets it; `/api/health` shows the deployed commit from it (`GIT_COMMIT` elsewhere). |
 | `EMAIL_REDIRECT_TO` | Staging only: it sends **every** email to one inbox. |
+| `STORAGE_DRIVER` | Demo only (`memory`). On a server, photos would vanish on restart. It's ignored when `NODE_ENV=production`. |
 
 ## Vercel (client)
 
@@ -128,5 +129,7 @@ A second Render service and Vercel project, set up as above, except:
 - [ ] Server and client deployed **together**
 - [ ] `/api/health` shows `"status":"ok"` and the new `commit`
 - [ ] Sign in as `ADMIN_EMAIL`, change the password and turn on two-step sign-in
+- [ ] `APP_URL` is the final address before printing ID cards: the QR codes on printed cards point to it
+- [ ] Only if you bring over people from an older database: give them staff numbers and ID cards once, with `TARGET_URI="<connection string>" npx tsx scripts/number-staff.ts` (from `server/`)
 
 The rest of the launch checklist (settings, payroll rules, holidays, backups, data protection) is in [RUNBOOK.md](RUNBOOK.md#first-launch-of-the-hris-upgrade-owner-checklist).

@@ -190,6 +190,7 @@ Each module ships with: model, migrations, API, validation, tests, UI, permissio
 
 ## Log
 <!-- Newest first. Format: YYYY-MM-DD — what — commit -->
+- 2026-11-16: Staff numbers (STO-0001…), profile photos with in-browser cropping, and automatic ID cards: card-size PDF and A4 batch sheets (9 per page, cut marks, mirrored backs), reissue when details change, public QR check page, print → asset register, replacement requests, return address in Settings, NDPA export and anonymising. Docs page updated.
 - 2026-11-15: In-app Docs page (`/docs`, `GET /api/docs`): sections filtered on the server by job role, team lead, timesheet and admin permissions; super admins and HR read all. `docs/DEPLOYMENT.md` lists every Render, Vercel and GitHub variable.
 - 2026-11-14: Phase 4 complete (all TASKS.md items done): runbook, rollback plan and staging safety switches. Ready for the owner's launch checklist, then push and PR.
 - 2026-11-14: Phase 4 user guides for staff and for HR, finance and admins.

@@ -6,7 +6,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { Download, Plus, Search, Upload } from 'lucide-react';
+import { Download, Plus, Printer, Search, Upload } from 'lucide-react';
+import { PrintCardsDialog } from '@/features/people/IdCard';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -442,6 +443,7 @@ export const PeoplePage = () => {
   const [adding, setAdding] = useState(params.get('new') === '1');
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const depts = useDepartments();
   const manage = can(session, 'staff:manage');
   const tab = params.get('tab') === 'requests' && manage ? 'requests' : 'people';
@@ -509,6 +511,10 @@ export const PeoplePage = () => {
             </Button>
             {manage ? (
               <>
+                <Button onClick={() => setPrinting(true)}>
+                  <Printer />
+                  Print ID cards
+                </Button>
                 <Button onClick={() => setImporting(true)}>
                   <Upload />
                   Import
@@ -636,7 +642,10 @@ export const PeoplePage = () => {
                       header: 'Name',
                       cell: (s) => (
                         <span className="flex items-center gap-3">
-                          <Avatar name={s.name} />
+                          <Avatar
+                            name={s.name}
+                            photo={{ id: s._id, version: s.photoVersion }}
+                          />
                           <span className="min-w-0">
                             <span className="flex flex-wrap items-center gap-2 font-[560]">
                               {s.name}
@@ -706,6 +715,7 @@ export const PeoplePage = () => {
         }}
       />
       <ImportDialog open={importing} onOpenChange={setImporting} />
+      <PrintCardsDialog open={printing} onOpenChange={setPrinting} />
     </>
   );
 };

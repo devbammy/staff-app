@@ -42,7 +42,7 @@ const countAll = (n: Node): number => n.reports.reduce((s, r) => s + 1 + countAl
 
 const PersonLine = ({ p }: { p: DirectoryPerson }) => (
   <span className="flex min-w-0 items-center gap-3">
-    <Avatar name={p.name} />
+    <Avatar name={p.name} photo={{ id: p._id, version: p.photoVersion }} />
     <span className="min-w-0">
       <span className="block truncate font-[560]">{p.name}</span>
       <span className="block truncate text-sm text-muted">

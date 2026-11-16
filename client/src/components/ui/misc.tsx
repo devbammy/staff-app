@@ -1,8 +1,21 @@
 import type { ReactNode } from 'react';
 import * as A from '@radix-ui/react-avatar';
 import { cn } from '@/lib/cn';
+import { photoUrl } from '@/lib/api';
 
-export const Avatar = ({ name, size = 32 }: { name?: string; size?: number }) => {
+/**
+ * A person's photo, or their initials when there's none (or it can't load).
+ * Pass `photo` with their id and photo version to show the picture.
+ */
+export const Avatar = ({
+  name,
+  size = 32,
+  photo,
+}: {
+  name?: string;
+  size?: number;
+  photo?: { id: string; version?: number | null } | null;
+}) => {
   const initials =
     name
       ?.trim()
@@ -15,7 +28,14 @@ export const Avatar = ({ name, size = 32 }: { name?: string; size?: number }) =>
       className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-adire-soft font-[560] text-adire"
       style={{ width: size, height: size, fontSize: size * 0.38 }}
     >
-      <A.Fallback>{initials}</A.Fallback>
+      {photo?.version ? (
+        <A.Image
+          src={photoUrl(photo.id, photo.version, size > 64 ? 'm' : 's')}
+          alt={name ?? ''}
+          className="size-full object-cover"
+        />
+      ) : null}
+      <A.Fallback delayMs={photo?.version ? 400 : 0}>{initials}</A.Fallback>
     </A.Root>
   );
 };

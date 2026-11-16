@@ -16,6 +16,8 @@ Prepared 2026-11-14 during Phase 4. It describes what StarTech Staff stores, why
 | Leave, including sick leave and documents | Staff | Contract; legal obligation | `Leave`, private files | Sick notes are private files with 5-minute signed links |
 | Reviews, goals, PIPs | Staff | Legitimate interest (performance management) | `Appraisal`, `Goal`, `Pip` | Manager review hidden from the person until done |
 | Documents (contract, ID, certificates) | Staff | Contract; legal obligation | Cloudinary `authenticated` files | No public URLs; signed links; HR-only by default |
+| Profile photo, staff number | Staff | Contract; legitimate interest (identification, site security) | `Staff.photo` (Cloudinary `authenticated`), `Staff.staffNumber` | Re-encoded on upload (removes phone location data); shown only to signed-in staff through the API; removed when a former employee is anonymised |
+| ID cards (what was printed, when, verify code) | Staff | Legitimate interest (site security) | `IdCard` | The public QR check page shows photo, name, job title and department only while the card is valid, and nothing once it's replaced or the person leaves; codes are random and rate-limited; not included in exports |
 | Sign-in data: password hash, failed attempts, 2FA secret | Staff | Security (legitimate interest) | `Staff` | bcrypt; 2FA secret encrypted; recovery codes hashed |
 | Audit log | Staff, HR | Legal obligation and accountability | `AuditLog` (append-only) | Changed fields only; secrets redacted |
 | Applicants: name, email, phone, CV, cover note, interview notes | Applicants | Steps before a contract, at their request | `Candidate`, `Application`, `Interview`, private CV files | Removed automatically after the retention period |
@@ -28,7 +30,7 @@ Prepared 2026-11-14 during Phase 4. It describes what StarTech Staff stores, why
 | Right | How |
 |---|---|
 | Be informed | **Owner:** publish a staff privacy notice (policy acknowledgement in Policies can track who read it). The careers form already tells applicants what happens to their details and for how long. |
-| Access and portability | **My profile → Your data → Download my data**: one JSON file with everything the person can see in the app (profile with identifiers readable, attendance, leave, payslips, reviews, tasks, expenses, equipment, tickets, requests). HR can download the full set for a formal request (Privacy page; needs `privacy:manage` and `staff:sensitive`). Both are audited. |
+| Access and portability | **My profile → Your data → Download my data**: one JSON file with everything the person can see in the app (profile with identifiers readable, photo, ID cards, attendance, leave, payslips, reviews, tasks, expenses, equipment, tickets, requests). HR can download the full set for a formal request (Privacy page; needs `privacy:manage` and `staff:sensitive`). Both are audited. |
 | Correction | Self-service profile changes (HR approves), or a data request. |
 | Erasure, restriction, objection | A data request ("Delete something", "Stop using my data for something"). HR decides, because employment and tax law often require keeping records. The answer and reason are shown to the person. |
 | Response time | Requests are due **30 days** after they are made; overdue ones are flagged on the Privacy page. HR is notified of each new request. |
@@ -40,7 +42,7 @@ Set in **Settings → Keeping personal data**.
 | Data | Kept for | What happens |
 |---|---|---|
 | Applicants not hired | **12 months** after their last application closed (default) | A daily job removes name, contact details, CV file, cover note and interview notes. Stage history stays for hiring statistics. |
-| Former employees | **6 years** after leaving (default) | Listed on **Privacy → Former employees**. A super admin anonymises them: name and email become a code name, and phone, personal profile, document files, exit interview and change requests are removed. Payslips, tax, pension and attendance records stay under the code name. This can't be undone and is audited without the old name. |
+| Former employees | **6 years** after leaving (default) | Listed on **Privacy → Former employees**. A super admin anonymises them: name and email become a code name, ID cards are turned off, and phone, photo, personal profile, document files, exit interview and change requests are removed. Payslips, tax, pension and attendance records stay under the code name. This can't be undone and is audited without the old name. |
 | Read notifications | 90 days | Removed automatically (database TTL). |
 | Audit log | Kept | Needed for accountability. **Owner:** confirm a period, for example 6 years. |
 | Payroll and tax records | At least 6 years | Never removed by the app. **Owner:** confirm with your accountant. |
@@ -64,7 +66,7 @@ Anonymising former employees is deliberately a person's decision, not a job, so 
 | MongoDB Atlas | Database | Everything above | **Owner:** check the cluster region |
 | Render | API hosting | Passes through; request logs | Region chosen at setup |
 | Vercel | Web app hosting | No personal data stored | Global edge |
-| Cloudinary | Private files | Documents, CVs, receipts, sick notes | **Owner:** check account region |
+| Cloudinary | Private files | Documents, CVs, receipts, sick notes, profile photos | **Owner:** check account region |
 | Resend (when enabled) | Email | Names, emails, message content | US |
 
 These are transfers outside Nigeria. The NDPA allows them where the destination gives adequate protection or appropriate safeguards are in place (for example contract terms with the provider). **Owner:** keep each provider's data processing agreement on file.

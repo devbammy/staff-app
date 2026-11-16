@@ -96,7 +96,10 @@ const UserMenu = ({ session }: { session: Session }) => {
           className="flex items-center gap-2.5 rounded-control p-1.5 text-left hover:bg-ink/5"
           aria-label="Account menu"
         >
-          <Avatar name={session.user.name} />
+          <Avatar
+            name={session.user.name}
+            photo={{ id: session.user._id, version: session.user.photoVersion }}
+          />
           <span className="hidden min-w-0 flex-col leading-tight lg:flex">
             <span className="truncate text-sm font-[560]">{session.user.name}</span>
             <span className="truncate text-xs text-muted">{roleLabel(session)}</span>

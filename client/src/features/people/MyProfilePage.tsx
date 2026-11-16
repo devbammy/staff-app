@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff } from 'lucide-react';
+import { Camera, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,8 @@ import {
 import { DocumentRow, HistoryList, ProfileDetails, StatutoryDetails } from './PersonPage';
 import { ProfileDialog } from './ProfileDialog';
 import { YourData } from './YourData';
+import { MyIdCard } from './IdCard';
+import { PhotoDialog } from './PhotoDialog';
 
 const contactSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(120),
@@ -69,6 +71,7 @@ export const MyProfilePage = () => {
   const [editingContact, setEditingContact] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [showNumbers, setShowNumbers] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const form = useForm<ContactValues>({ resolver: zodResolver(contactSchema) });
 
   const save = useMutation({
@@ -123,10 +126,30 @@ export const MyProfilePage = () => {
               }
             />
             <div className="flex items-center gap-4 px-5 pt-5">
-              <Avatar name={s.name} size={56} />
-              <div>
+              <button
+                type="button"
+                onClick={() => setPhotoOpen(true)}
+                className="group relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-adire focus-visible:ring-offset-2"
+                aria-label={s.photoVersion ? 'Change your photo' : 'Add a photo'}
+              >
+                <Avatar
+                  name={s.name}
+                  size={64}
+                  photo={{ id: s._id, version: s.photoVersion }}
+                />
+                <span
+                  aria-hidden
+                  className="absolute -right-0.5 -bottom-0.5 flex size-6 items-center justify-center rounded-full border-2 border-surface bg-adire text-on-adire"
+                >
+                  <Camera className="size-3" />
+                </span>
+              </button>
+              <div className="min-w-0">
                 <p className="text-lg font-bold">{s.name}</p>
-                <p className="text-sm text-muted">{s.email}</p>
+                <p className="truncate text-sm text-muted">{s.email}</p>
+                {s.staffNumber ? (
+                  <p className="text-sm text-muted">Staff number {s.staffNumber}</p>
+                ) : null}
               </div>
             </div>
             {editingContact ? (
@@ -161,6 +184,9 @@ export const MyProfilePage = () => {
               </div>
             )}
           </Surface>
+
+          {/* [ID cards] */}
+          <MyIdCard />
 
           <Surface aria-labelledby="personal">
             <SurfaceHeader
@@ -338,6 +364,7 @@ export const MyProfilePage = () => {
         open={requesting}
         onOpenChange={setRequesting}
       />
+      <PhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} person={s} self />
     </>
   );
 };

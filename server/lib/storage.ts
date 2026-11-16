@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { v2 as cloudinary } from 'cloudinary';
 
 /**
@@ -30,6 +31,15 @@ export const uploadPrivateFile = async (
 };
 
 /**
+ * The demo (scripts/demo.ts sets STORAGE_DRIVER=memory) keeps photos in
+ * memory, so they can be tried without a Cloudinary account. Never set it
+ * on a real server: photos would vanish on restart.
+ */
+const memory = new Map<string, Buffer>();
+const inMemory = () =>
+  process.env.STORAGE_DRIVER === 'memory' && process.env.NODE_ENV !== 'production';
+
+/**
  * A private photo [ID cards]. Stored re-encoded as a JPEG of at most
  * 1200px: the incoming transformation drops hidden metadata such as the
  * location a phone records in its photos.
@@ -38,6 +48,11 @@ export const uploadPrivateImage = async (
   path: string,
   folder: string,
 ): Promise<StoredFile> => {
+  if (inMemory()) {
+    const publicId = `${folder}/${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+    memory.set(publicId, await readFile(path));
+    return { publicId, resourceType: 'image', format: 'jpg' };
+  }
   const result = await cloudinary.uploader.upload(path, {
     folder,
     type: 'authenticated',
@@ -61,6 +76,11 @@ export const fetchImage = async (
   file: { publicId: string },
   size: number,
 ): Promise<Buffer> => {
+  if (inMemory()) {
+    const buf = memory.get(file.publicId);
+    if (!buf) throw new Error('Image not found');
+    return buf;
+  }
   const url = cloudinary.url(file.publicId, {
     type: 'authenticated',
     resource_type: 'image',
@@ -84,6 +104,7 @@ export const deletePrivateFile = async (file: {
   publicId: string;
   resourceType: string;
 }): Promise<boolean> => {
+  if (inMemory() && memory.has(file.publicId)) return memory.delete(file.publicId);
   try {
     const result = await cloudinary.uploader.destroy(file.publicId, {
       resource_type: file.resourceType,
