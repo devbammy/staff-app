@@ -92,8 +92,8 @@ export const useSessionEvents = () => {
 };
 
 export const can = (session: Session | null | undefined, permission: Permission) =>
-  Boolean(session?.permissions.includes(permission));
+  Boolean(session?.permissions?.includes(permission));
 
 /** Seeded system admin accounts have no staff self-service (no clock-in, pay…). */
 export const isEmployee = (session: Session | null | undefined) =>
-  Boolean(session && session.user.role !== 'admin');
+  Boolean(session && session?.user?.role !== 'admin');

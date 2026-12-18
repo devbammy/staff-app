@@ -86,7 +86,7 @@ export const navFor = (session: Session): NavGroup[] => {
           icon: CalendarCheck2,
           keywords: ['history'],
         },
-        ...(['contract', 'part_time'].includes(session.user.employmentType ?? '')
+        ...(['contract', 'part_time'].includes(session.user?.employmentType ?? '')
           ? [
               {
                 to: '/staff/timesheets',

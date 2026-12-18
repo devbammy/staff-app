@@ -82,7 +82,19 @@ async function request<T>(
     throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
   }
 
-  const isJson = res.headers.get('content-type')?.includes('application/json');
+  const contentType = res.headers.get('content-type') ?? '';
+  // The API never answers with a web page. One means the address is wrong
+  // (VITE_BACKEND_URL unset, so Vite serves index.html with 200) or a proxy
+  // page got in the way. Fail here, or every caller gets a Blob as "data".
+  if (contentType.includes('text/html')) {
+    if (import.meta.env.DEV) {
+      console.error(
+        `Got a web page instead of the API from ${res.url}. Set VITE_BACKEND_URL in client/.env (see client/.env.example) and restart Vite.`,
+      );
+    }
+    throw new ApiError("Can't reach the server. Check your connection and try again.", 0);
+  }
+  const isJson = contentType.includes('application/json');
   const data = isJson ? await res.json().catch(() => ({})) : undefined;
 
   if (!res.ok) {

@@ -97,8 +97,8 @@ const UserMenu = ({ session }: { session: Session }) => {
           aria-label="Account menu"
         >
           <Avatar
-            name={session.user.name}
-            photo={{ id: session.user._id, version: session.user.photoVersion }}
+            name={session?.user?.name}
+            photo={{ id: session?.user?._id, version: session.user.photoVersion }}
           />
           <span className="hidden min-w-0 flex-col leading-tight lg:flex">
             <span className="truncate text-sm font-[560]">{session.user.name}</span>
