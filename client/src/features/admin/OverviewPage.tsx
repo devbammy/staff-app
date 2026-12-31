@@ -137,13 +137,13 @@ const TodayAtWork = () => {
         </div>
       )}
 
-      {staff.data && notIn.length && !policy.data?.isWeekend ? (
+      {staff.data && day.data && policy.data && !policy.data.isWeekend && notIn.length ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted">
-            {now < new Date(policy.data!.window.closesAt)
-              ? `Not in yet (${notIn.length}). Clock-in closes at ${policy.data!.times.clockInCloses}.`
-              : now < new Date(policy.data!.window.absentAt)
-                ? `${plural(notIn.length, 'person', 'people')} will be marked absent at ${policy.data!.times.absentJobAt} unless they're on leave.`
+            {now < new Date(policy.data.window.closesAt)
+              ? `Not in yet (${notIn.length}). Clock-in closes at ${policy.data.times.clockInCloses}.`
+              : now < new Date(policy.data.window.absentAt)
+                ? `${plural(notIn.length, 'person', 'people')} will be marked absent at ${policy.data.times.absentJobAt} unless they're on leave.`
                 : `Not in today (${notIn.length})`}
           </p>
           <ul className="flex flex-wrap gap-2">
